@@ -14,6 +14,7 @@
   let arbitrationTurn = 0;
   let pendingVerdict = null;
   let pendingExpiresAt = 0;
+  let inFlight = false;
   let disposed = false;
   const removers = [];
 
@@ -33,13 +34,33 @@
     }
   }
 
+  function hasSafeIndependentApi() {
+    const hub = host.__dndApiHub || globalThis.__dndApiHub;
+    if (!hub?.callAi) return { ok: false, reason: '未检测到统一 API 设置中心' };
+    const eff = hub.getEffectiveConfig ? hub.getEffectiveConfig('arbiter') : null;
+    if (!eff) return { ok: false, reason: '未读取到盲骰仲裁 API 配置' };
+    if (eff.mode === 'custom' && String(eff.baseUrl || '').trim()) return { ok: true, mode: 'custom' };
+    if (eff.mode === 'st_profile' && String(eff.profileId || '').trim()) return { ok: true, mode: 'st_profile' };
+    return { ok: false, reason: '请在「API设置 → 盲骰仲裁」配置独立自定义 API 或酒馆预设（直连主 API 会与生成锁死锁）' };
+  }
+
   function isEnabled() { return enabled; }
   function setEnabled(val) {
     arbitrationTurn++;
     pendingVerdict = null;
     enabled = Boolean(val);
     try { host.localStorage?.setItem(STORAGE_KEY, enabled ? '1' : '0'); } catch {}
-    showToast(enabled ? '🎲 两段式盲骰仲裁已开启（检定将先盲定DC再真随机掷骰）' : '🎲 两段式盲骰仲裁已关闭（使用分池骰子序列）', 2200);
+    if (enabled) {
+      const apiState = hasSafeIndependentApi();
+      showToast(
+        apiState.ok
+          ? '🎲 两段式盲骰仲裁已开启（检定将先盲定DC再真随机掷骰）'
+          : ('⚠️ 盲骰仲裁已开启，但' + apiState.reason),
+        apiState.ok ? 2400 : 4200
+      );
+    } else {
+      showToast('🎲 两段式盲骰仲裁已关闭（使用分池骰子序列）', 2200);
+    }
     return enabled;
   }
   function toggle() { return setEnabled(!enabled); }
@@ -108,21 +129,28 @@
   }
 
   async function runBlindArbitration() {
+    if (!enabled || inFlight || disposed) return;
     const turn = ++arbitrationTurn;
     pendingVerdict = null;
-    if (disposed || !enabled) return;
+    // Skip if combat sub-brain is currently active in combat
     if (host.__dndCombatBrain?.busy) return;
     const userMsg = getLastUserMessage();
     if (!userMsg || userMsg.length < 2) return;
-    if (/\[BG3真随机检定已锁定\]/.test(userMsg)) return;
+    // Skip if already rolled via BG3 3D check bar or direct combat declaration
+    if (userMsg.includes('[BG3真随机检定已锁定]') || userMsg.includes('【行动宣言 · 直接开战】') || userMsg.startsWith('【免检定行动 · ')) return;
+
+    const apiState = hasSafeIndependentApi();
+    if (!apiState.ok) {
+      showToast('⚠️ 盲骰仲裁已跳过：' + apiState.reason, 3600);
+      return;
+    }
 
     const hub = host.__dndApiHub || globalThis.__dndApiHub;
-    const callAi = hub?.callAi
-      ? (messages) => hub.callAi({ moduleKey: 'arbiter', messages, maxTokens: 512, temperature: 0.2, should_silence: true })
-      : null;
-    if (!callAi) return;
+    const callAi = (messages) => hub.callAi({ moduleKey: 'arbiter', messages, maxTokens: 512, temperature: 0.2, should_silence: true });
 
-    showToast('🎲 盲骰仲裁：正在盲判 DC（无骰子透视）…', 0);
+    inFlight = true;
+    showToast('🎲 盲骰仲裁：正在盲判 DC（最多等待 12 秒）…', 0);
+    let timeoutId = null;
     try {
       const sys = [
         '你是 D&D 2024 盲骰检定预判器。你完全看不到任何骰子结果，只需公允判断玩家最新发言是否触发需要掷 d20 的检定（技能检定、属性检定、豁免或交涉；若正在激烈回合制战斗中或只是纯日常闲聊无需掷骰，返回 needCheck:false）。',
@@ -131,7 +159,13 @@
         '说明：adv 仅限 "normal"|"adv"|"dis"；mod 为估算或已知调整值（不确定填 0，由主DM核对角色卡最终加值）；最多返回 2 个最核心检定。'
       ].join('\n');
       const usr = '最近对话上下文：\n' + getRecentSummary() + '\n\n请判断玩家最新行动是否需要检定，并给出公允 DC 与失败后果 JSON。';
-      const raw = await callAi([{ role: 'system', content: sys }, { role: 'user', content: usr }]);
+      const timeoutPromise = new Promise((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error('盲骰仲裁超时(12s)')), 12000);
+      });
+      const raw = await Promise.race([
+        callAi([{ role: 'system', content: sys }, { role: 'user', content: usr }]),
+        timeoutPromise
+      ]);
       if (disposed || !enabled || arbitrationTurn !== turn) return;
       const parsed = extractJson(raw);
       if (!parsed || !parsed.needCheck || !Array.isArray(parsed.checks) || !parsed.checks.length) {
@@ -176,7 +210,10 @@
       showToast('🎲 盲骰锁定：' + toastParts.join(' · '), 4000);
     } catch (err) {
       console.warn('[DND Blind Arbiter]', err);
-      if (toastEl) toastEl.hidden = true;
+      showToast('⚠️ 盲骰仲裁已自动跳过（' + (err?.message || '请求异常') + '），继续主生成', 3000);
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+      inFlight = false;
     }
   }
 
@@ -190,7 +227,7 @@
   }
 
   observe('GENERATION_AFTER_COMMANDS', async (type, options = {}, dry = false) => {
-    if (dry || type === 'quiet' || options?.quiet_prompt) return;
+    if (dry || type === 'quiet' || type === 'impersonate' || type === 'swipe' || options?.quiet_prompt) return;
     await runBlindArbitration();
   });
 

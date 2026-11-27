@@ -154,7 +154,7 @@ function planDndWorldbook(book, patches, kept = [], additions = []) {
     // The DM selector rewrites these blocks on startup. They are user settings,
     // not upstream rule changes; compare the rule body and retain the settings.
     const dm = patch.uid === 207976 || patch.uid === 781426;
-    const ruleText = text => dm ? text.replace(/\r?\n?<(DM存在感模式|自定义DM人设)>[\s\S]*?<\/\1>/g, '').trim() : text;
+    const ruleText = text => dm ? text.replace(/\r?\n?<(DM存在感模式|自定义DM人设)>[\s\S]*?<\/\1>/g, '').replace(/\s*<\/DM人设规则>\s*$/, '</DM人设规则>').trim() : text;
     const action = ruleText(entry.content) === ruleText(patch.content) ? 'current' : kept.includes(patch.uid) ? 'keep' : ruleText(entry.content) === ruleText(patch.previous) ? 'replace' : '';
     let content = patch.content;
     if (dm) for (const tag of ['DM存在感模式', '自定义DM人设']) {
@@ -189,6 +189,51 @@ function planDndWorldbook(book, patches, kept = [], additions = []) {
       before: entry?.content, template, action: !entry ? 'add' : entry.content === template.content ? 'current' : kept.includes(entry.uid) ? 'keep' : ''});
   }
   return plan;
+}
+
+function planDirectorWorldbook(book, plan, release, kept) {
+  // Replace the earlier baseline in the plan so each rule is written and verified once.
+  const rows = new Map(plan.map(row => [row.uid, row]));
+  for (const patch of release.patches) {
+    if (![2, 4, 5, 12, 781504].includes(patch.uid)) throw Error('未知的导演台规则');
+    const old = plan.find(row => row.uid === patch.uid || row.template?.uid === patch.uid);
+    const uid = old?.uid ?? patch.uid;
+    const entry = book.entries[uid];
+    if (!entry && !old) continue;
+    const before = entry?.content;
+    const action = !entry ? 'add' : before === patch.content ? 'current' : kept.includes(uid) ? 'keep' :
+      before === patch.previous || (old && ['current','replace'].includes(old.action)) ? 'replace' : '';
+    rows.set(uid, {...patch, uid, before, action, ...(old?.template ? {template:{...old.template, content:patch.content}} : {})});
+  }
+  const used = new Set([...Object.keys(book.entries).map(Number), ...rows.keys(), 781507, 781508, 781509]);
+  const removeMode = text => String(text).replace(/\s*<DM存在感模式>[\s\S]*?<\/DM存在感模式>/g, '').replace(/\s*<\/DM人设规则>\s*$/, '</DM人设规则>').trim();
+  for (const template of Object.values(release.entries)) {
+    const uid = template.uid;
+    if (![781507,781508,781509].includes(uid)) throw Error('未知的新增导演台规则');
+    const isPersona = uid === 781507;
+    const marker = uid === 781508 ? '<新版奇械师规则>' : '<慢节奏带团守则>';
+    const matches = Object.values(book.entries).filter(e => e.comment === template.comment ||
+      (isPersona ? /^\[DM人设\] konata ·/.test(e.comment || '') ||
+        [removeMode(template.content), removeMode(release.previousKonata)].includes(removeMode(e.content)) :
+        e.content?.trimStart().startsWith(marker)));
+    if (matches.length > 1) throw Error('发现重复的世界书条目：' + template.comment);
+    const entry = matches[0];
+    const target = entry?.uid ?? (book.entries[uid] || rows.has(uid) ? Math.max(...used) + 1 : uid);
+    used.add(target);
+    const before = entry?.content;
+    let content = template.content;
+    if (isPersona && entry) {
+      const mode = before.match(/<DM存在感模式>[\s\S]*?<\/DM存在感模式>/);
+      if (mode) content = content.replace(/<DM存在感模式>[\s\S]*?<\/DM存在感模式>/, () => mode[0]);
+    }
+    const same = isPersona ? removeMode(before) === removeMode(content) : before === content;
+    const action = !entry ? 'add' : same ? 'current' : kept.includes(target) ? 'keep' :
+      isPersona && removeMode(before) === removeMode(release.previousKonata) ? 'replace' : '';
+    rows.set(target, {uid:target, name:template.comment, content, before, action, template:{...template,uid:target}});
+  }
+  if (book.entries[13]?.content === release.retiredMonsterRule)
+    rows.set(13, {uid:13, name:'移除旧怪物数据提示', before:release.retiredMonsterRule, action:'remove'});
+  return [...rows.values()];
 }
 
 function dndVersionIsNewer(next, current) {
@@ -310,13 +355,19 @@ function dndVersionIsNewer(next, current) {
     if (api('getCharWorldbookNames')('current').primary !== name) throw Error('绑定世界书已切换，请重新检查更新');
     const receipt = current().data.extensions.dnd_component_updates?.worldbook;
     const same = receipt?.name === name && receipt.version === candidate.version;
-    const entries = planDndWorldbook(book, patches, same ? receipt.kept : [], additions);
+    const kept = same ? receipt.kept || [] : [];
+    let entries = planDndWorldbook(book, patches, kept, additions);
+    if (candidate.worldbook_director_path) {
+      if (candidate.worldbook_director_path !== 'src/worldbook/沙盒与行动规则.json') throw Error('导演台规则路径无效');
+      const rules = JSON.parse(await github(candidate.worldbook_director_path, candidate.version)); guard(start);
+      entries = planDirectorWorldbook(book, entries, rules, kept);
+    }
     bookPlan = {name, entries, pending: entries.some(entry => entry.action === 'add' || entry.action === 'replace' || entry.action === 'remove' || !entry.action)};
     const box = dialog.querySelector('.dpu-worldbook'), title = doc.createElement('p');
     title.textContent = '世界书 · ' + name; box.append(title);
     for (const entry of entries) {
       const row = doc.createElement('div');
-      row.textContent = entry.name + ' · ' + ({current:'已同步', keep:'沿用个人修改', replace:'更新正文', remove:'删除旧条目', add:'补入新条目（常开）'}[entry.action] || '发现个人修改');
+      row.textContent = entry.name + ' · ' + ({current:'已同步', keep:'沿用个人修改', replace:'更新正文', remove:'删除旧条目', add:'补入新条目'}[entry.action] || '发现个人修改');
       box.append(row);
       if (entry.action) continue;
       const details = doc.createElement('details'), summary = doc.createElement('summary');

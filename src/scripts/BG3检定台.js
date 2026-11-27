@@ -1371,7 +1371,15 @@
     const actorName = String(opts.actor || '主角').trim();
     const desc = String(opts.desc || '拔出武器发动攻击，立刻进入战斗').trim();
     const msg = '【行动宣言 · 直接开战】' + actorName + ' 选择直接开战：' + desc + '（请立刻进入战斗流程，投掷先攻并输出战斗面板！）';
-    sendOrFillChat(msg, true);
+    sendOrFillChat(msg, opts.autoSend !== false);
+  }
+
+  function sendDirectAction(opts = {}) {
+    const actorName = String(opts.actor || '主角').trim();
+    const label = String(opts.skill || '行动').trim();
+    const desc = String(opts.desc || '').trim();
+    const msg = '【免检定行动 · ' + actorName + ' · ' + label + '】' + (desc || (actorName + ' 选择直接执行该行动'));
+    sendOrFillChat(msg, opts.autoSend !== false);
   }
 
   function dispose() {
@@ -1382,7 +1390,7 @@
     if (globalThis.__dndBg3Check?.dispose === dispose) delete globalThis.__dndBg3Check;
   }
 
-  host.__dndBg3Check = { open, startCombat, readMvuParty, scanPartyBuffs, computeBaseMod, resolveSkillInfo, dispose };
+  host.__dndBg3Check = { open, startCombat, sendDirectAction, readMvuParty, scanPartyBuffs, computeBaseMod, resolveSkillInfo, dispose };
   globalThis.__dndBg3Check = host.__dndBg3Check;
   if (typeof window !== 'undefined') window.addEventListener('pagehide', dispose, { once: true });
 })();

@@ -6,27 +6,56 @@
 <style>
   *{box-sizing:border-box}body{margin:0;padding:4px 0;background:transparent;font:13px/1.45 'Noto Sans SC','Microsoft YaHei',sans-serif;color:#eee3cc}
   .wrap{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:linear-gradient(145deg,rgba(22,26,34,.92),rgba(13,16,22,.94));border:1px solid rgba(234,185,99,.32)}
-  .hdr{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#dfb974;letter-spacing:.08em;font-weight:600}
+  .hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#dfb974;letter-spacing:.06em;font-weight:600}
+  .mode-toggle{flex:0 0 auto;padding:2px 8px;border-radius:999px;border:1px solid rgba(234,185,99,.38);background:rgba(234,185,99,.12);color:#ffe4a8;font-size:11px;font-weight:600;cursor:pointer;letter-spacing:0;transition:all .15s}
+  .mode-toggle:hover{background:rgba(234,185,99,.24)}
+  .mode-toggle[data-mode="fill"]{border-color:rgba(142,202,230,.46);background:rgba(120,168,192,.18);color:#cfe9f7}
   .opt{width:100%;display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.035);color:#f0e5ce;cursor:pointer;text-align:left;transition:all .16s}
   .opt:hover{border-color:#eab963;background:rgba(234,185,99,.14);transform:translateY(-1px)}
+  .opt.direct{border-color:rgba(130,175,196,.26);background:rgba(110,152,175,.07)}
+  .opt.direct:hover{border-color:#8ecae6;background:rgba(130,185,212,.18);transform:translateY(-1px)}
   .opt.combat{border-color:rgba(224,79,79,.42);background:rgba(165,36,36,.16)}
   .opt.combat:hover{border-color:#ff6b6b;background:rgba(204,46,46,.28);transform:translateY(-1px)}
   .badge{flex:0 0 auto;padding:3px 8px;border-radius:6px;background:rgba(234,185,99,.18);border:1px solid rgba(234,185,99,.42);color:#ffe4a3;font-size:11.5px;font-weight:700;white-space:nowrap}
+  .badge.direct{background:rgba(120,168,192,.18);border-color:rgba(142,202,230,.38);color:#cfe9f7}
   .badge.combat{background:rgba(214,51,51,.26);border-color:rgba(255,107,107,.55);color:#ffd0d0}
   .desc{flex:1 1 auto;font-size:12.5px;color:#e5dcc8}
   .dc{flex:0 0 auto;font-size:11.5px;color:#b8c0c8;white-space:nowrap}
+  .dc.direct{color:#9fc5d8;font-weight:500}
   .dc.combat{color:#ffa8a8;font-weight:600}
 </style>
 </head>
 <body>
 <textarea id="src" hidden>$1</textarea>
 <div class="wrap">
-  <div class="hdr"><span>🎲 检定选项</span></div>
+  <div class="hdr">
+    <span>🎲 行动与检定选项</span>
+    <button type="button" id="sendModeToggle" class="mode-toggle" title="切换点击行动或开战选项时：直接发送 / 仅填入输入框">📤 直接发送</button>
+  </div>
   <div id="list" style="display:flex;flex-direction:column;gap:6px;"></div>
 </div>
 <script>
 (() => {
   const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const MODE_KEY = 'dnd2024_bg3check_autosend';
+  const getStore = () => { try { return window.top?.localStorage || localStorage; } catch { return localStorage; } };
+  const getAutoSend = () => { try { return getStore().getItem(MODE_KEY) !== '0'; } catch { return true; } };
+  const toggleBtn = document.getElementById('sendModeToggle');
+  const syncToggle = () => {
+    if (!toggleBtn) return;
+    const auto = getAutoSend();
+    toggleBtn.dataset.mode = auto ? 'send' : 'fill';
+    toggleBtn.textContent = auto ? '📤 直接发送' : '✏️ 仅填充';
+  };
+  syncToggle();
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', () => {
+      const next = !getAutoSend();
+      try { getStore().setItem(MODE_KEY, next ? '1' : '0'); } catch {}
+      syncToggle();
+    });
+  }
+
   const raw = (document.getElementById('src')?.value || '').trim();
   const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const list = document.getElementById('list');
@@ -35,24 +64,35 @@
     if (parts.length < 2) continue;
     const actor = parts[0] || '主角';
     const skill = parts[1] || '属性检定';
-    const isCombat = /直接开战|直接战斗|进入战斗|开战|先手攻击|直接攻击|combat/i.test(skill) || /^战斗$|^开战$/i.test(parts[2] || '');
-    const dcMatch = (parts[2] || '').match(/\d+/);
+    const dcRaw = parts[2] || '';
+    const isCombat = /直接开战|直接战斗|进入战斗|开战|先手攻击|直接攻击|combat/i.test(skill) || /^战斗$|^开战$/i.test(dcRaw);
+    const dcMatch = dcRaw.match(/\d+/);
+    const isDirect = !isCombat && (/^(无|免检定|无需检定|直接|none|no|-|—|0)$/i.test(dcRaw) || (!dcMatch && /^(行动|对话|直接行动|稳妥|交谈|离开|无检定|跳过)$/i.test(skill)));
     const dc = dcMatch ? Number(dcMatch[0]) : 12;
     const adv = parts[3] || '普通';
-    const desc = parts.slice(4).join(' | ') || (isCombat ? (actor + ' 拔出武器直接开战') : (actor + ' 进行 ' + skill + ' 检定'));
+    const desc = parts.slice(4).join(' | ') || (isCombat ? (actor + ' 拔出武器直接开战') : (isDirect ? (actor + ' 直接执行该行动') : (actor + ' 进行 ' + skill + ' 检定')));
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = isCombat ? 'opt combat' : 'opt';
+    btn.className = isCombat ? 'opt combat' : (isDirect ? 'opt direct' : 'opt');
     if (isCombat) {
       btn.innerHTML = '<span class="badge combat">⚔️ ' + esc(actor) + ' · 直接开战</span><span class="desc">' + esc(desc) + '</span><span class="dc combat">⚔️ 进入战斗</span>';
+    } else if (isDirect) {
+      btn.innerHTML = '<span class="badge direct">💬 ' + esc(actor) + ' · ' + esc(skill) + '</span><span class="desc">' + esc(desc) + '</span><span class="dc direct">无需检定</span>';
     } else {
       btn.innerHTML = '<span class="badge">🎲 ' + esc(actor) + ' · ' + esc(skill) + '</span><span class="desc">' + esc(desc) + '</span><span class="dc">DC ' + dc + (adv && adv !== '普通' ? (' · ' + esc(adv)) : '') + '</span>';
     }
     btn.addEventListener('click', () => {
       const hub = window.top?.__dndBg3Check || window.parent?.__dndBg3Check || window.__dndBg3Check;
+      const autoSend = getAutoSend();
       if (isCombat) {
         if (hub?.startCombat) {
-          hub.startCombat({ actor, desc });
+          hub.startCombat({ actor, desc, autoSend });
+        } else {
+          alert('BG3 检定台尚未加载，请刷新页面或确认已开启 D&D BG3检定台脚本。');
+        }
+      } else if (isDirect) {
+        if (hub?.sendDirectAction) {
+          hub.sendDirectAction({ actor, skill, desc, autoSend });
         } else {
           alert('BG3 检定台尚未加载，请刷新页面或确认已开启 D&D BG3检定台脚本。');
         }

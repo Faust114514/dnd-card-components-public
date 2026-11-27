@@ -12,7 +12,8 @@
     { key: 'statusbar', label: '🪄 状态栏AI', desc: '状态栏小扳手AI补全（特性/法术/物品/传记）' },
     { key: 'combat', label: '⚔️ 战术副脑', desc: '战斗副脑推演与严查审核' },
     { key: 'arbiter', label: '🎲 盲骰仲裁', desc: '两段式盲骰预判（建议配快速小模型）' },
-    { key: 'moduleRunner', label: '🗺️ 模组地图', desc: '模组地图AI联动功能' },
+    { key: 'moduleRunner', label: '🗺️ 模组地图', desc: '模组地图AI联动与沙盒导演推演' },
+    { key: 'mapImage', label: '🎨 地图生图', desc: '可选：OpenAI兼容生图接口（如 gpt-image-1 / dall-e-3），用于沙盒战术底图美化' },
   ];
 
   const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -37,6 +38,7 @@
         combat: defaultEndpoint('inherit'),
         arbiter: defaultEndpoint('inherit'),
         moduleRunner: defaultEndpoint('inherit'),
+        mapImage: { ...defaultEndpoint('custom'), model: 'gpt-image-1' },
       },
     };
   }
@@ -159,6 +161,34 @@
     });
   }
 
+  async function callImageGen({ prompt, size = '1024x1024' } = {}) {
+    const cfg = loadConfig();
+    const imgCfg = cfg.modules?.mapImage || {};
+    const eff = (imgCfg.mode === 'custom' && imgCfg.baseUrl) ? imgCfg : (cfg.global?.mode === 'custom' && cfg.global?.baseUrl ? cfg.global : null);
+    if (!eff || !String(eff.baseUrl || '').trim()) {
+      throw new Error('请先在「API设置 → 🎨 地图生图」填写兼容 /v1/images/generations 的自定义生图 API 地址与密钥');
+    }
+    const baseUrl = String(eff.baseUrl || '').trim().replace(/[/]+$/, '').replace(/[/]chat[/]completions$/i, '');
+    const endpoint = /[/]images[/]generations$/i.test(baseUrl)
+      ? baseUrl
+      : (/[/]v1$/i.test(baseUrl) ? (baseUrl + '/images/generations') : (baseUrl + '/v1/images/generations'));
+    const headers = { 'Content-Type': 'application/json' };
+    if (eff.apiKey) headers['Authorization'] = 'Bearer ' + eff.apiKey;
+    const model = String(imgCfg.model || 'gpt-image-1').trim() || 'gpt-image-1';
+    const body = { model, prompt: String(prompt || '').trim(), n: 1, size };
+    if (!/gpt-image/i.test(model)) body.response_format = 'b64_json';
+    const resp = await host.fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(body) });
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => '');
+      throw new Error('生图 API 请求失败 (' + resp.status + '): ' + errText.slice(0, 180));
+    }
+    const data = await resp.json();
+    const first = data?.data?.[0];
+    if (first?.b64_json) return 'data:image/png;base64,' + first.b64_json;
+    if (first?.url) return first.url;
+    throw new Error('生图 API 未返回图片数据');
+  }
+
   let modal = null;
   let activeTab = 'global';
   let keydownHandler = null;
@@ -182,17 +212,19 @@
           #dnd-api-hub-modal[data-open="true"]{display:flex!important}
           #dnd-api-hub-modal *{box-sizing:border-box}
           .dah-shell{--ink:#efe5d0;--muted:#a7ada7;--gold:#dfb974;--line:rgba(223,185,116,.22);width:min(700px,calc(100vw - 16px));max-height:90dvh;border:1px solid rgba(223,185,116,.42);border-radius:16px;background:linear-gradient(155deg,#1d2228,#12161b);color:var(--ink);box-shadow:0 24px 80px rgba(0,0,0,.86);overflow:hidden;display:flex;flex-direction:column}
-          .dah-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+          .dah-hd{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+          .dah-hd>div{min-width:0;flex:1 1 auto}
           .dah-hd h3{margin:0;font-size:17px;color:#f4dfa8;letter-spacing:.04em}
           .dah-hd p{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
-          .dah-mode-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 20px;background:rgba(223,185,116,.07);border-bottom:1px solid var(--line)}
+          .dah-close-btn{flex:0 0 auto;white-space:nowrap;min-height:34px;padding:6px 12px;border-color:rgba(235,120,120,.48)!important;background:rgba(185,48,58,.24)!important;color:#ffd9dc!important;font-weight:600}
+          .dah-mode-bar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 20px;background:rgba(223,185,116,.07);border-bottom:1px solid var(--line)}
           .dah-seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#101418}
           .dah-seg button{border:none;background:transparent;color:var(--muted);padding:6px 12px;font-size:12px;cursor:pointer}
           .dah-seg button[aria-pressed="true"]{background:rgba(223,185,116,.24);color:#fff1cc;font-weight:600}
-          .dah-tabs{display:flex;gap:6px;padding:10px 20px 0;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+          .dah-tabs{flex:0 0 auto;display:flex;gap:6px;padding:10px 20px 0;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
           .dah-tab{flex:0 0 auto;border:1px solid transparent;border-bottom:none;border-radius:8px 8px 0 0;background:transparent;color:var(--muted);padding:7px 12px;font-size:12.5px;cursor:pointer;white-space:nowrap}
           .dah-tab[aria-selected="true"]{background:rgba(255,255,255,.05);border-color:var(--line);color:#f4dfa8;font-weight:600}
-          .dah-body{flex:1 1 auto;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+          .dah-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 20px;display:flex;flex-direction:column;gap:12px}
           .dah-card{padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.025)}
           .dah-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
           .dah-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#cfc7b4}
@@ -201,19 +233,24 @@
           .dah-btn{padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:#e9d7ad;font-size:12.5px;cursor:pointer}
           .dah-btn:hover{background:rgba(223,185,116,.16)}
           .dah-btn-primary{background:linear-gradient(135deg,#c9943d,#8e6320);border-color:#eab963;color:#fff9ec;font-weight:600}
-          .dah-ft{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 20px;border-top:1px solid var(--line);background:#14191f}
+          .dah-ft{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 20px;border-top:1px solid var(--line);background:#14191f}
           .dah-status{font-size:12px;color:#a8d5ba}
-          @media(max-width:600px){
-            .dah-shell{width:calc(100vw - 8px);max-height:94dvh;border-radius:12px}
-            .dah-hd,.dah-mode-bar,.dah-body,.dah-ft{padding-left:12px;padding-right:12px}
+          @media(max-width:640px){
+            #dnd-api-hub-modal{padding:0;align-items:stretch;justify-content:stretch}
+            .dah-shell{width:100vw;height:100vh;height:100dvh;max-height:100dvh;border-radius:0;border:0}
+            .dah-hd{padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px;gap:8px}
+            .dah-hd h3{font-size:15px}
+            .dah-hd p{display:none}
+            .dah-mode-bar,.dah-body{padding-left:12px;padding-right:12px}
             .dah-tabs{padding-left:12px;padding-right:12px}
+            .dah-ft{padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
             .dah-grid{grid-template-columns:1fr}
           }
         </style>
         <div class="dah-shell">
         <div class="dah-hd">
-          <div><h3>⚙️ D&D 统一 API 设置中心</h3><p>管理创建面板、自定义DM、状态栏AI、战术副脑、盲骰仲裁与模组地图的 AI 接口</p></div>
-          <button type="button" class="dah-btn" data-dah-close>关闭</button>
+          <div><h3>⚙️ D&D 统一 API 设置中心</h3><p>管理创建面板、自定义DM、状态栏AI、战术副脑、盲骰仲裁、模组地图与地图生图接口</p></div>
+          <button type="button" class="dah-btn dah-close-btn" data-dah-close>✕ 退出</button>
         </div>
         <div class="dah-mode-bar">
           <span style="font-size:12.5px;color:#dfd2b5;">配置模式：</span>
@@ -226,14 +263,16 @@
         <div class="dah-body"></div>
         <div class="dah-ft">
           <span class="dah-status" data-dah-status></span>
-          <div style="display:flex;gap:8px;margin-left:auto;">
-            <button type="button" class="dah-btn" data-dah-test>测试当前连接</button>
+          <div style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap;">
+            <button type="button" class="dah-btn" data-dah-close-ft>退出</button>
+            <button type="button" class="dah-btn" data-dah-test>测试连接</button>
             <button type="button" class="dah-btn dah-btn-primary" data-dah-save>保存设置</button>
           </div>
         </div>
         </div>`;
         doc.body.appendChild(modal);
         modal.querySelector('[data-dah-close]').addEventListener('click', closeSettings);
+        modal.querySelector('[data-dah-close-ft]').addEventListener('click', closeSettings);
         modal.addEventListener('click', (e) => { if (e.target === modal) closeSettings(); });
         if (!keydownHandler) {
           keydownHandler = (e) => { if (e.key === 'Escape' && modal?.getAttribute('data-open') === 'true') closeSettings(); };
@@ -260,12 +299,12 @@
 
         const tabsEl = modal.querySelector('.dah-tabs');
         tabsEl.innerHTML = MODULE_DEFS.map((m) => {
-          const disabled = draft.sharedMode && m.key !== 'global';
+          const disabled = draft.sharedMode && m.key !== 'global' && m.key !== 'mapImage';
           return `<button type="button" class="dah-tab" data-tab="${m.key}" aria-selected="${activeTab === m.key}" ${disabled ? 'style="opacity:0.45;"' : ''}>${m.label}</button>`;
         }).join('');
         tabsEl.querySelectorAll('.dah-tab').forEach((b) => {
           b.onclick = () => {
-            if (draft.sharedMode && b.dataset.tab !== 'global') {
+            if (draft.sharedMode && b.dataset.tab !== 'global' && b.dataset.tab !== 'mapImage') {
               draft.sharedMode = false;
             }
             activeTab = b.dataset.tab;
@@ -277,6 +316,7 @@
         const def = MODULE_DEFS.find((m) => m.key === activeTab) || MODULE_DEFS[0];
         const ep = activeTab === 'global' ? draft.global : draft.modules[activeTab];
         const profiles = getProfiles();
+        modal.querySelector('[data-dah-test]').hidden = activeTab === 'mapImage';
 
         bodyEl.innerHTML = `
           <div class="dah-card">
@@ -342,6 +382,9 @@
         `;
 
         const modeSel = bodyEl.querySelector('[data-field="mode"]');
+        if (activeTab === 'mapImage') {
+          for (const opt of modeSel.querySelectorAll('option[value="st_default"],option[value="st_profile"]')) opt.remove();
+        }
         modeSel.value = ep.mode;
         modeSel.onchange = () => { ep.mode = modeSel.value; render(); };
 
@@ -432,6 +475,7 @@
     getEffectiveConfig,
     getProfiles,
     callAi,
+    callImageGen,
     openSettings,
     dispose,
   };

@@ -1919,7 +1919,7 @@ function enrichSpellVariables(variables) {
 </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>D&D 2024 角色卡 (VF.0.6.20)</title>
+    <title>D&D 2024 角色卡 (VF.0.6.21)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css" rel="stylesheet">
     <style>
@@ -2998,23 +2998,336 @@ body:not(.fvtt-dark) .fvtt-spell-detail-meta span b { color: #741827; }
 .fvtt-cp-ft { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 16px; background: #171a24; border-top: 1px solid rgba(255,255,255,0.08); }
 
 /* ===== Left Sidebar Temporary Effects Quick-Bar ===== */
-.fvtt-temp-box { margin-top: 10px; border-radius: 8px; border: 1px solid rgba(212,175,106,0.32); background: #171a23; overflow: hidden; }
-body:not(.fvtt-dark) .fvtt-temp-box { background: rgba(250,242,226,0.9); border-color: rgba(152,118,79,0.38); }
-.fvtt-temp-hd { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; background: linear-gradient(90deg, rgba(116,24,39,0.85), rgba(30,24,36,0.9)); border-bottom: 1px solid rgba(212,175,106,0.28); font-size: 11.5px; font-weight: 700; color: #f7e4bc; }
-.fvtt-temp-add-btn { padding: 2px 7px; border-radius: 5px; border: 1px solid rgba(212,175,106,0.52); background: rgba(212,175,106,0.16); color: #ffe8b5; font-size: 11px; font-weight: 700; cursor: pointer; }
-.fvtt-temp-pills { padding: 7px 8px; display: flex; flex-wrap: wrap; gap: 5px; }
-.fvtt-temp-empty { width: 100%; font-size: 11px; color: #7e8798; text-align: center; padding: 2px 0; }
-.fvtt-temp-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px; border-radius: 6px; font-size: 11px; background: rgba(132,28,44,0.34); border: 1px solid rgba(226,98,116,0.52); color: #fff0f2; cursor: pointer; max-width: 100%; }
-body:not(.fvtt-dark) .fvtt-temp-pill { color: #3a1920; background: rgba(132,28,44,0.14); }
-.fvtt-temp-pill.is-disabled { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.14); color: #8c94a4; text-decoration: line-through; opacity: 0.65; }
-.fvtt-temp-pill-tags { font-size: 10px; color: #f3d595; font-weight: 600; }
-body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
-.fvtt-temp-pill-del { background: none; border: none; color: #f4a4ae; font-size: 12px; line-height: 1; cursor: pointer; padding: 0 2px; }
-.fvtt-temp-drawer { padding: 8px; border-top: 1px solid rgba(255,255,255,0.08); background: #11141c; display: flex; flex-direction: column; gap: 6px; }
-.fvtt-temp-presets { display: flex; flex-wrap: wrap; gap: 4px; }
-.fvtt-temp-preset-btn { padding: 2px 6px; border-radius: 5px; border: 1px solid rgba(212,175,106,0.34); background: #202432; color: #ece4d5; font-size: 10.5px; cursor: pointer; }
-.fvtt-temp-custom-row { display: flex; gap: 4px; flex-wrap: wrap; }
-.fvtt-temp-custom-row input { flex: 1 1 84px; min-width: 0; padding: 3px 6px; border-radius: 5px; border: 1px solid rgba(212,175,106,0.32); background: #0d0f15; color: #f3ede2; font-size: 11px; }
+.fvtt-temp-box {
+  margin-top: 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(212,175,106,0.32);
+  background: #171a23;
+  overflow: hidden;
+}
+.fvtt-temp-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  background: linear-gradient(90deg, rgba(116,24,39,0.85), rgba(30,24,36,0.9));
+  border-bottom: 1px solid rgba(212,175,106,0.28);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f7e4bc;
+}
+.fvtt-temp-add-btn {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(212,175,106,0.52);
+  background: rgba(212,175,106,0.16);
+  color: #ffe8b5;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fvtt-temp-add-btn:hover { background: rgba(212,175,106,0.34); color: #fff; }
+.fvtt-temp-pills {
+  padding: 7px 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.fvtt-temp-empty {
+  width: 100%;
+  font-size: 11px;
+  color: #7e8798;
+  text-align: center;
+  padding: 2px 0;
+}
+.fvtt-temp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  background: rgba(132,28,44,0.34);
+  border: 1px solid rgba(226,98,116,0.52);
+  color: #fff0f2;
+  cursor: pointer;
+  max-width: 100%;
+}
+.fvtt-temp-pill.is-disabled {
+  background: rgba(255,255,255,0.04);
+  border-color: rgba(255,255,255,0.14);
+  color: #8c94a4;
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+.fvtt-temp-pill-tags {
+  font-size: 10px;
+  color: #f3d595;
+  font-weight: 600;
+}
+.fvtt-temp-pill-del {
+  background: none;
+  border: none;
+  color: #f4a4ae;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.fvtt-temp-pill-del:hover { color: #fff; }
+.fvtt-temp-drawer {
+  padding: 8px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  background: #11141c;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fvtt-temp-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.fvtt-temp-preset-btn {
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(212,175,106,0.34);
+  background: #202432;
+  color: #ece4d5;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+.fvtt-temp-preset-btn:hover { background: #2d3347; border-color: #e5be78; color: #fff; }
+.fvtt-temp-custom-row {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.fvtt-temp-custom-row input {
+  flex: 1 1 84px;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(212,175,106,0.32);
+  background: #0d0f15;
+  color: #f3ede2;
+  font-size: 11px;
+}
+/* ===== Zero-Noise Tag View Chips & Minimalist Wrench-Mode Tag Bar ===== */
+.fvtt-tag-chips-view {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+.fvtt-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: rgba(212,175,106,0.16);
+  border: 1px solid rgba(212,175,106,0.45);
+  color: #ffe6ae;
+}
+.fvtt-tag-editor-bar {
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.fvtt-tag-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(212,175,106,0.32);
+  background: rgba(24,28,38,0.86);
+  color: #c8bfa8;
+  font-size: 11px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.fvtt-tag-trigger-btn:hover {
+  border-color: rgba(212,175,106,0.72);
+  background: rgba(212,175,106,0.14);
+  color: #ffe6ae;
+}
+.fvtt-tag-trigger-btn.has-tags {
+  border-color: rgba(212,175,106,0.58);
+  background: rgba(212,175,106,0.16);
+  color: #ffe6ae;
+}
+.fvtt-tag-ed-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.fvtt-tag-ed-input {
+  flex: 1 1 150px;
+  min-width: 120px;
+  padding: 5px 9px !important;
+  border-radius: 6px !important;
+  font-size: 12px !important;
+  height: 30px;
+}
+.fvtt-tag-quick-btn {
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(255,255,255,0.14);
+  background: #222634;
+  color: #c5ccd9;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+.fvtt-tag-quick-btn:hover { background: #30364a; color: #ffe6ae; border-color: rgba(212,175,106,0.48); }
+.fvtt-tag-quick-btn.active {
+  background: rgba(212,175,106,0.22);
+  border-color: rgba(212,175,106,0.72);
+  color: #ffe6ae;
+  font-weight: 700;
+}
+#fvtt-tag-editor-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(560px, calc(100vw - 24px));
+  max-height: min(680px, 88vh);
+  margin: 0;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(212,175,106,0.55);
+  background: #141720;
+  color: #f3ede2;
+  box-shadow: 0 28px 80px rgba(0,0,0,0.92);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+#fvtt-tag-editor-modal:not([open]) { display: none !important; }
+#fvtt-tag-editor-modal::backdrop { background: rgba(5,7,10,0.78); backdrop-filter: blur(4px); }
+.fvtt-tm-hd {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: linear-gradient(90deg, rgba(116,24,39,0.75), rgba(24,28,40,0.95));
+  border-bottom: 1px solid rgba(212,175,106,0.32);
+}
+.fvtt-tm-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.fvtt-tm-guide {
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: rgba(212,175,106,0.08);
+  border: 1px solid rgba(212,175,106,0.28);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #d8d0c0;
+}
+.fvtt-tm-guide code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(0,0,0,0.38);
+  color: #ffe6ae;
+  font-size: 11px;
+}
+.fvtt-tm-sec-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e8cc8e;
+  margin-bottom: 5px;
+}
+.fvtt-tm-ft {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  background: #10131b;
+  border-top: 1px solid rgba(255,255,255,0.08);
+}
+.fvtt-act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(212,175,106,0.48);
+  background: rgba(212,175,106,0.12);
+  color: #ffe6ae;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  margin-left: auto;
+  margin-right: 6px;
+  transition: all 0.14s ease;
+}
+.fvtt-act-btn:hover {
+  background: rgba(212,175,106,0.26);
+  border-color: rgba(212,175,106,0.85);
+}
+.fvtt-act-btn.is-on {
+  border-color: rgba(74,222,128,0.72);
+  background: rgba(22,101,52,0.42);
+  color: #bbf7d0;
+  box-shadow: 0 0 8px rgba(74,222,128,0.22);
+}
+.fvtt-act-btn.is-on:hover {
+  background: rgba(127,29,29,0.48);
+  border-color: rgba(248,113,113,0.72);
+  color: #fecaca;
+}
+.fvtt-temp-pill-dur {
+  font-size: 9.5px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(147,197,253,0.14);
+  color: #93c5fd;
+  border: 1px solid rgba(147,197,253,0.28);
+}
+.fvtt-tm-act-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.fvtt-tm-mode-btn {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.16);
+  background: #1d2130;
+  color: #b8c0cf;
+  font-size: 11px;
+  cursor: pointer;
+}
+.fvtt-tm-mode-btn.active {
+  background: rgba(212,175,106,0.22);
+  border-color: rgba(212,175,106,0.75);
+  color: #ffe6ae;
+  font-weight: 700;
+}
 </style>
 </head>
 <body class="fvtt-dark">
@@ -3038,7 +3351,7 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
                 <div id="status-ai-assist-panel" style="display:none; margin-top:10px; padding:10px 12px; border-radius:8px; background:rgba(212,175,55,0.10); border:1px solid rgba(212,175,55,0.45); text-align:left;">
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
                         <span style="font-weight:700; font-size:13px; color:#eab963;">✨ 编辑模式 · AI 帮填助手</span>
-                        <span style="font-size:11.5px; color:#b8ad98;">可按想法自动补全属性/特性/法术/物品/背景/传记（退出编辑自动隐藏）</span>
+                        <span style="font-size:11.5px; color:#b8ad98;">装备和传记参考近期剧情，特性与法术参考规则库（退出编辑自动隐藏）</span>
                     </div>
                     <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                         <input id="status-ai-concept" type="text" placeholder="输入想法或方向（可选），例如：补全3级圣武士法术与特性、加一把焰舌长剑、写一段退役老兵传记..." style="flex:1 1 240px; min-width:200px; padding:6px 10px; border-radius:6px; border:1px solid rgba(212,175,55,0.35); background:rgba(15,13,11,0.75); color:#f0e6d2; font-size:12.5px;">
@@ -4027,6 +4340,7 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
                     raw.攻击加值覆盖 ?? raw.攻击加值 ?? raw.命中加值 ?? raw.命中加值覆盖 ?? raw.attackBonusOverride
                 );
                 return {
+                    ...fvttSettings(raw),
                     name,
                     attackStat,
                     damage: normalizeString(raw.伤害公式, ''),
@@ -4059,6 +4373,7 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
                     armorType = 'light';
                 }
                 const base = {
+                    ...fvttSettings(raw),
                     name,
                     category,
                     type: category === 'armor' ? 'armor' : 'item',
@@ -4100,6 +4415,7 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
 
             function convertWeaponToSchema(item) {
                 const payload = {
+                    ...fvttSettings(item),
                     描述: normalizeString(item.details, ''),
                     数量: normalizeNumber(item.quantity, 1),
                     重量: normalizeNumber(item.weight, 0),
@@ -4129,6 +4445,7 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
 
             function convertEquipmentToSchema(item, category) {
                 const base = {
+                    ...fvttSettings(item),
                     描述: normalizeString(item.details, ''),
                     数量: normalizeNumber(item.quantity, 1),
                     重量: normalizeNumber(item.weight, 0),
@@ -4162,6 +4479,14 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
                 base.effects = effects;
 
                 return base;
+            }
+
+            function fvttSettings(value) {
+                const fields = {};
+                for (const key of ['fvttTags', 'fvttTagsCleared', 'fvttActivation']) {
+                    if (value && Object.hasOwn(value, key)) fields[key] = value[key];
+                }
+                return fields;
             }
 
             function schemaToInternalCharacter(id, schemaChar = {}) {
@@ -4418,6 +4743,7 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
 
                 const featData = schemaChar.特性 || {};
                 base.features.class = Object.entries(featData.职业 || {}).map(([name, info]) => ({
+                    ...fvttSettings(info),
                     name,
                     details: normalizeString(info.描述, ''),
                     source: normalizeString(info.来源, ''),
@@ -4426,6 +4752,7 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
                     effects: [...normalizeEffects(info?.effects ?? info?.效果).filter(e=>!String(e.id).includes('__tag__')), ...getEffectsFromEffectTags(info?.规则标签 || [])]
                 }));
                 base.features.race = Object.entries(featData.种族 || {}).map(([name, info]) => ({
+                    ...fvttSettings(info),
                     name,
                     details: normalizeString(info.描述, ''),
                     source: normalizeString(info.来源, ''),
@@ -4434,6 +4761,7 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
                     effects: [...normalizeEffects(info?.effects ?? info?.效果).filter(e=>!String(e.id).includes('__tag__')), ...getEffectsFromEffectTags(info?.规则标签 || [])]
                 }));
                 base.features.feats = Object.entries(featData.专长 || {}).map(([name, info]) => ({
+                    ...fvttSettings(info),
                     name,
                     details: normalizeString(info.描述, ''),
                     source: normalizeString(info.来源, ''),
@@ -4441,7 +4769,9 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
                     effectTags: normalizeEffectTagList(info?.规则标签 ?? info?.effectTags ?? info?.效果标签, info?.标签 ?? ''),
                     effects: [...normalizeEffects(info?.effects ?? info?.效果).filter(e=>!String(e.id).includes('__tag__')), ...getEffectsFromEffectTags(info?.规则标签 || [])]
                 }));
-                base.temporaryEffects = normalizeEffects(schemaChar.临时效果 ?? schemaChar.temporaryEffects);
+                base.temporaryEffects = normalizeEffects(schemaChar.临时效果 ?? schemaChar.temporaryEffects).filter(effect => effect.id !== 'dnd-archive-fvtt-totals');
+                base.fvttTempEffects = Array.isArray(schemaChar.临时增益) ? schemaChar.临时增益 : [];
+                base.concentrationSpell = String(schemaChar.专注法术 || '');
 
                 const appearance = schemaChar.外貌 || {};
                 base.appearance = {
@@ -4710,6 +5040,7 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
                 (char.features?.class || []).forEach(feature => {
                     if (!feature || !feature.name) return;
                     assignUniqueKey(schemaChar.特性.职业, feature.name, {
+                        ...fvttSettings(feature),
                         描述: normalizeString(feature.details, ''),
                         来源: normalizeString(feature.source, ''),
                         标签: normalizeString(feature.tags, ''),
@@ -4720,6 +5051,7 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
                 (char.features?.race || []).forEach(feature => {
                     if (!feature || !feature.name) return;
                     assignUniqueKey(schemaChar.特性.种族, feature.name, {
+                        ...fvttSettings(feature),
                         描述: normalizeString(feature.details, ''),
                         来源: normalizeString(feature.source, ''),
                         标签: normalizeString(feature.tags, ''),
@@ -4730,6 +5062,7 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
                 (char.features?.feats || []).forEach(feature => {
                     if (!feature || !feature.name) return;
                     assignUniqueKey(schemaChar.特性.专长, feature.name, {
+                        ...fvttSettings(feature),
                         描述: normalizeString(feature.details, ''),
                         来源: normalizeString(feature.source, ''),
                         标签: normalizeString(feature.tags, ''),
@@ -4738,6 +5071,17 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
                     });
                 });
                 schemaChar.临时效果 = serializeEffects(char.temporaryEffects);
+                const tags = evaluateFvttTagSystem(char);
+                const nativeAc = DndArmor.calculate(char).total;
+                const changes = [
+                    {target: 'ac.bonus', mode: 'add', value: archiveTagAcBonus(char, tags, nativeAc)},
+                    {target: 'initiative.bonus', mode: 'add', value: tags.initiative}
+                ].filter(change => change.value !== 0);
+                if (changes.length) {
+                    schemaChar.临时效果.push(canonicalDndEffect({id: 'dnd-archive-fvtt-totals', name: '档案标签', changes}, schemaChar.临时效果.length));
+                }
+                if (char.fvttTempEffects?.length || char.__mvuSource?.临时增益) schemaChar.临时增益 = char.fvttTempEffects || [];
+                if (char.concentrationSpell || char.__mvuSource?.专注法术) schemaChar.专注法术 = char.concentrationSpell || '';
 
                 (char.notes || []).forEach(note => {
                     if (!note || !note.title) return;
@@ -5205,7 +5549,11 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
                 return Math.floor(Math.random() * sides) + 1;
             }
 
-            function getEffectiveStat(key) { return applyNumericEffects(characterData.stats[key] ?? 10, ['stat.'+key]); }
+            function getEffectiveStat(key) {
+                const base = applyNumericEffects(characterData.stats[key] ?? 10, ['stat.'+key]);
+                const tags = evaluateFvttTagSystem(characterData);
+                return Math.max(base, tags.abilityFloor[key] || 0) + (tags.abilityAdd[key] || 0);
+            }
             function getStatLabel(statKey) {
                 return STAT_LABELS[statKey] || statKey.toUpperCase();
             }
@@ -5744,9 +6092,11 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
             }
 
             function getEffectiveMaxHp() {
+                /* __dnd2024ComplianceAutoV1 */
                 const base = normalizeNumber(characterData?.maxHp, 1) + normalizeNumber(characterData?.tempMaxHp, 0);
                 const value = applyNumericEffects(base, ['hp.max']);
-                return Math.max(1, Math.floor(value));
+                const tagHpBonus = typeof evaluateFvttTagSystem === 'function' ? (Number(evaluateFvttTagSystem(characterData)?.maxHpBonus) || 0) : 0;
+                return Math.max(1, Math.floor(value + tagHpBonus));
             }
 
             function getEffectiveTempHp() {
@@ -6052,7 +6402,7 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
 
             function calculateInitiative(includeEffects = true) {
                 const result = DndArmor.initiative(characterData);
-                return includeEffects ? result.total : result.base;
+                return includeEffects ? result.total + evaluateFvttTagSystem(characterData).initiative : result.base;
             }
 
             function parseSpeedValue(raw) {
@@ -6068,7 +6418,8 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
                     const parsed = parseSpeedValue(value);
                     if (parsed === null) return value;
                     if (parsed <= 0 && !allowZero) return parsed;
-                    return Math.max(0, Math.floor(applyNumericEffects(parsed, ['speed.bonus'])));
+                    const tags = evaluateFvttTagSystem(characterData);
+                    return Math.max(0, Math.floor((applyNumericEffects(parsed, ['speed.bonus']) + tags.speed) * tags.speedMult));
                 };
                 const walkSpeed = getEffectiveValue('speed', characterData.speed ?? speeds.walk ?? 0);
                 return [
@@ -6248,10 +6599,22 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
                 return calculateACDetails(mode).value;
             }
 
+            function archiveTagAcBonus(char, tags, total) {
+                const dex = Math.max(Number(char.stats?.dex ?? 10), tags.abilityFloor.dex || 0) + (tags.abilityAdd.dex || 0);
+                const floor = tags.unarmoredAcBase ? tags.unarmoredAcBase + getModifier(dex) : 0;
+                const labels = tags.acParts.map(part => part.replace(/[（(][^）)]*[）)]/g, '').trim());
+                const named = getFvttExtraBonuses(char).acParsed.items || [];
+                const overlap = named.filter(it => it.label && it.label !== '额外' && labels.some(label => label && (it.label.includes(label) || label.includes(it.label)))).reduce((sum, it) => sum + it.val, 0);
+                return Math.max(total - overlap, tags.acFloor, floor) + tags.ac - total;
+            }
+
             function updateCharacterAC(shouldSave = true) {
                 const mode = characterData.acMode || 'auto';
                 if (mode !== 'custom') characterData.overrides.ac = null;
                 const result=DndArmor.calculate(characterData);
+                const tags = evaluateFvttTagSystem(characterData);
+                result.total += archiveTagAcBonus(characterData, tags, result.total);
+                if (tags.acParts.length) result.description += ' + ' + tags.acParts.join(' + ');
                 characterData.ac=result.total;
                 characterData.acDescription=result.description;
                 const summary=document.getElementById('ac-effective-summary');
@@ -6285,6 +6648,23 @@ body:not(.fvtt-dark) .fvtt-temp-pill-tags { color: #741827; }
                 characterData.deathSaves = { success: 0, failure: 0 };
                 for (const level in characterData.spells.slots) { if(characterData.spells.slots[level]) characterData.spells.slots[level].used = 0; }
                 (characterData.resources || []).forEach(r => r.current = r.max);
+                const longRestNotes = ['HP、全额生命骰、法术位与全部资源已恢复'];
+                if (Array.isArray(characterData.fvttTempEffects) && characterData.fvttTempEffects.length) {
+                    const beforeLen = characterData.fvttTempEffects.length;
+                    characterData.fvttTempEffects = characterData.fvttTempEffects.filter(e => /永久|常驻/.test(String(e?.duration || '')));
+                    const cleared = beforeLen - characterData.fvttTempEffects.length;
+                    if (cleared > 0) longRestNotes.push('清理' + cleared + '项临时增益');
+                }
+                if (characterData.concentrationSpell) {
+                    characterData.concentrationSpell = '';
+                    window.__dndConcAlert = null;
+                    longRestNotes.push('已结束专注');
+                }
+                if (Number(characterData.exhaustion) > 0) {
+                    characterData.exhaustion = Math.max(0, Number(characterData.exhaustion) - 1);
+                    longRestNotes.push('力竭 -1');
+                }
+                if (typeof updateCharacterAC === 'function') updateCharacterAC(false);
                 saveData();
                 renderAll();
                 appendRollLog({
@@ -6899,6 +7279,420 @@ function summarizeTempEffectChanges(eff) {
   }).join(', ');
 }
 
+const FVTT_QUICK_TAGS = ['AC+1', 'AC+2', '法术DC+1', '法术攻击+1', '全豁免+1', '先攻+2', '速度+10', '力量=19', '智力=19', '体质=19', '抗性:火焰', '优势:隐匿', '穿甲时:AC+1', '无甲时:AC+2'];
+
+function normalizeFvttTagList(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.map((s) => String(s || '').trim()).filter(Boolean);
+  return String(raw).split(/[,，、;；]+/).map((s) => s.trim()).filter(Boolean);
+}
+
+function getOfficialPresetTagsForItem(item, vault) {
+  if (!item || typeof item !== 'object') return [];
+  const comp = vault?.lookupItem ? vault.lookupItem(item.id || item.en || item.name) : null;
+  return Array.isArray(comp?.meta?.tags) ? [...comp.meta.tags] : [];
+}
+
+function getOfficialPresetTagsForFeature(feat, vault, ctx) {
+  if (!feat || typeof feat !== 'object') return [];
+  const comp = vault?.lookupFeature ? vault.lookupFeature(feat.id || feat.en || feat.name, ctx) : null;
+  return Array.isArray(comp?.tags) ? [...comp.tags] : [];
+}
+
+function getEffectiveItemTags(item, vault) {
+  if (!item || typeof item !== 'object') return [];
+  if (item.fvttTagsCleared) return [];
+  if (Array.isArray(item.fvttTags)) return normalizeFvttTagList(item.fvttTags);
+  if (item.effects?.length) return [];
+  const explicit = normalizeFvttTagList(item.效果标签 ?? item.规则标签);
+  if (explicit.length) return explicit;
+  return getOfficialPresetTagsForItem(item, vault).filter(tag =>
+    !(['light','medium','heavy','shield'].includes(item.armorType) && Number(item.magicBonus) > 0 && tag === 'AC+' + Number(item.magicBonus))
+  );
+}
+
+function getEffectiveFeatureTags(feat, vault, ctx) {
+  if (!feat || typeof feat !== 'object') return [];
+  if (feat.fvttTagsCleared) return [];
+  if (Array.isArray(feat.fvttTags)) return normalizeFvttTagList(feat.fvttTags);
+  if (feat.effects?.length) return [];
+  const explicit = normalizeFvttTagList(feat.效果标签 ?? feat.规则标签);
+  if (explicit.length) return explicit;
+  return getOfficialPresetTagsForFeature(feat, vault, ctx).filter(tag => {
+    const name = String(feat.name || '');
+    if (/每级HP/i.test(tag) && /健壮|强健|坚韧|矮人韧性|tough|dwarven toughness/i.test(name)) return false;
+    if (/AC[+]1/i.test(tag) && /战斗风格[：:· ]*防御|fighting.style[：:· ]*defen[cs]e/i.test(name)) return false;
+    if (/先攻[+]/.test(tag) && /^(警觉|警戒)|\bAlert\b|狡兔敏锐|Hare[- ]Trigger/i.test(name)) return false;
+    return true;
+  });
+}
+
+function evaluateFvttTagSystem(charObj) {
+  const ch = charObj || characterData || {};
+  const vault = getAssetVault();
+  const featCtx = { className: ch.class, subclassName: ch.subclass, raceName: ch.race };
+  const eqList = Array.isArray(ch.inventory?.equipment) ? ch.inventory.equipment : [];
+  const wpList = Array.isArray(ch.inventory?.weapons) ? ch.inventory.weapons : [];
+  const wearingArmor = eqList.some((e) => e?.isEquipped && ['light', 'medium', 'heavy'].includes(e.armorType));
+  const wearingHeavyArmor = eqList.some((e) => e?.isEquipped && e.armorType === 'heavy');
+  const holdingShield = eqList.some((e) => e?.isEquipped && e.armorType === 'shield');
+
+  const pb = Number(ch.proficiencyBonus) || 2;
+  const charLevel = Math.max(1, Number(ch.level) || 1);
+  const monkSpeedBonus = charLevel >= 18 ? 30 : (charLevel >= 14 ? 25 : (charLevel >= 10 ? 20 : (charLevel >= 6 ? 15 : (charLevel >= 2 ? 10 : 0))));
+  const modOf = (ab) => (typeof getModifier === 'function' ? getModifier(ch.stats?.[ab] ?? 10) : Math.floor(((ch.stats?.[ab] ?? 10) - 10) / 2));
+  const evalVal = (rawVal) => {
+    const s = String(rawVal || '').trim().toUpperCase();
+    if (/^[+-]?\d+$/.test(s)) return Number(s);
+    if (s === 'PB' || s === '+PB') return pb;
+    if (s === 'MONK_SPEED' || s === '+MONK_SPEED') return monkSpeedBonus;
+    if (s === 'STR' || s === '+STR') return Math.max(1, modOf('str'));
+    if (s === 'DEX' || s === '+DEX') return Math.max(1, modOf('dex'));
+    if (s === 'CON' || s === '+CON') return Math.max(1, modOf('con'));
+    if (s === 'INT' || s === '+INT') return Math.max(1, modOf('int'));
+    if (s === 'WIS' || s === '+WIS') return Math.max(1, modOf('wis'));
+    if (s === 'CHA' || s === '+CHA') return Math.max(1, modOf('cha'));
+    return 0;
+  };
+
+  const out = {
+    ac: 0, acParts: [],
+    unarmoredAcBase: 0, unarmoredAcLabel: '',
+    acFloor: 0, acFloorLabel: '',
+    initiative: 0, initParts: [], initAdv: false,
+    speed: 0, speedMult: 1, speedParts: [],
+    spellAttack: 0, spellAttackParts: [],
+    spellDc: 0, spellDcParts: [],
+    saveAll: 0, saveAllParts: [],
+    saves: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+    skillAll: 0, skillAllParts: [],
+    skills: {},
+    abilityFloor: {}, abilityAdd: {},
+    hpPerLevel: 0, hpFlat: 0, maxHpBonus: 0, hpParts: [],
+    unproficientArmor: [],
+    resistances: new Set(), immunities: new Set(),
+    darkvision: 0,
+    advantages: new Set(), disadvantages: new Set(),
+  };
+
+  const sources = [];
+  // 1. Equipped Equipment (Default ON: only active when isEquipped is true; attunement-required items require isAttuned)
+  eqList.forEach((it) => {
+    if (!it || !it.isEquipped) return;
+    const comp = vault?.lookupItem ? vault.lookupItem(it.id || it.en || it.name) : null;
+    const needsAttune = Boolean(it.requiresAttunement || it.需同调 || comp?.meta?.attune);
+    if (needsAttune && !it.isAttuned) return;
+    const tags = getEffectiveItemTags(it, vault);
+    if (tags.length) sources.push({ name: it.name || it.en || '装备', kind: 'item', tags });
+  });
+  // 2. Equipped Weapons (weapons default equipped unless explicitly false; attunement-required items require isAttuned)
+  wpList.forEach((wp) => {
+    if (!wp || wp.isEquipped === false) return;
+    const comp = vault?.lookupItem ? vault.lookupItem(wp.id || wp.en || wp.name) : null;
+    const needsAttune = Boolean(wp.requiresAttunement || wp.需同调 || comp?.meta?.attune);
+    if (needsAttune && !wp.isAttuned) return;
+    const tags = getEffectiveItemTags(wp, vault);
+    if (tags.length) sources.push({ name: wp.name || wp.en || '武器', kind: 'weapon', tags });
+  });
+  // 3. Features / Feats / Species Traits (all passive bonuses unified as transparent preset/custom tags)
+  for (const k of ['class', 'race', 'feats']) {
+    (ch.features?.[k] || []).forEach((f) => {
+      if (!f) return;
+      // Activatable features only apply when toggled ON in fvttTempEffects
+      if (getFeatureActivationConfig(f, vault?.lookupFeature?.(f.id || f.en || f.name, featCtx))) return;
+      const tags = getEffectiveFeatureTags(f, vault, featCtx);
+      if (tags.length) sources.push({ name: f.name || f.en || '特性', kind: 'feature', tags });
+    });
+  }
+  // 4. Temporary Effects (Active unless disabled)
+  const tempArr = Array.isArray(ch.fvttTempEffects) ? ch.fvttTempEffects : [];
+  tempArr.forEach((eff) => {
+    if (!eff || eff.enabled === false) return;
+    const tags = normalizeFvttTagList(eff.tags ?? eff.效果);
+    if (tags.length) sources.push({ name: eff.name || '临时效应', kind: 'temp', tags });
+  });
+
+  const AB_MAP = { '力量': 'str', '敏捷': 'dex', '体质': 'con', '智力': 'int', '感知': 'wis', '魅力': 'cha' };
+  const fmtPart = (srcName, v) => srcName + '（' + (v >= 0 ? '+' + v : v) + '）';
+
+  for (const src of sources) {
+    for (let rawTag of src.tags) {
+      let t = String(rawTag || '').trim();
+      if (!t) continue;
+      // Conditional prefix check
+      const condM = t.match(/^(穿甲时|无甲时|持盾时|未穿重甲时|无甲无盾时)[：:](.+)$/);
+      if (condM) {
+        const cond = condM[1];
+        if (cond === '穿甲时' && !wearingArmor) continue;
+        if (cond === '无甲时' && wearingArmor) continue;
+        if (cond === '持盾时' && !holdingShield) continue;
+        if (cond === '未穿重甲时' && wearingHeavyArmor) continue;
+        if (cond === '无甲无盾时' && (wearingArmor || holdingShield)) continue;
+        t = condM[2].trim();
+      }
+      // Unarmored AC formula e.g. 无甲AC=13+敏捷 / 无甲AC=15+敏捷
+      const uaM = t.match(/^无甲AC=(\d+)(?:\+敏捷)?$/i);
+      if (uaM) {
+        const base = Number(uaM[1]) || 0;
+        if (!wearingArmor && base > out.unarmoredAcBase) {
+          out.unarmoredAcBase = base;
+          out.unarmoredAcLabel = src.name;
+        }
+        continue;
+      }
+      // AC floor e.g. AC保底=17
+      const flM = t.match(/^AC保底=(\d+)$/i);
+      if (flM) {
+        const fl = Number(flM[1]) || 0;
+        if (fl > out.acFloor) {
+          out.acFloor = fl;
+          out.acFloorLabel = src.name;
+        }
+        continue;
+      }
+      // Speed multiplier e.g. 速度×2 / 速度*2
+      const spMultM = t.match(/^速度[×x*](\d+(?:\.\d+)?)$/i);
+      if (spMultM) {
+        out.speedMult *= Number(spMultM[1]) || 1;
+        out.speedParts.push(src.name + '(×' + spMultM[1] + ')');
+        continue;
+      }
+      // Resistance / Immunity / Darkvision / Advantage / Disadvantage
+      const traitM = t.match(/^(抗性|免疫|黑暗视觉|优势|劣势)[：:](.+)$/);
+      if (traitM) {
+        const kind = traitM[1];
+        const val = traitM[2].trim();
+        if (kind === '抗性') out.resistances.add(val);
+        else if (kind === '免疫') out.immunities.add(val);
+        else if (kind === '黑暗视觉') out.darkvision = Math.max(out.darkvision, Number(val.replace(/[^\d]/g, '')) || 60);
+        else if (kind === '优势') {
+          out.advantages.add(val);
+          if (/先攻|initiative/i.test(val)) out.initAdv = true;
+        } else if (kind === '劣势') out.disadvantages.add(val);
+        continue;
+      }
+      // Ability score floor e.g. 力量=19
+      const eqM = t.match(/^(力量|敏捷|体质|智力|感知|魅力)=(\d{1,2})$/);
+      if (eqM) {
+        const ab = AB_MAP[eqM[1]];
+        const v = Number(eqM[2]) || 0;
+        out.abilityFloor[ab] = Math.max(out.abilityFloor[ab] || 0, v);
+        continue;
+      }
+      // Numeric ADD tags: target + value (or - value)
+      const addM = t.match(/^(.+?)([+-](?:\d+|PB|MONK_SPEED|STR|DEX|CON|INT|WIS|CHA))$/i);
+      if (addM) {
+        const target = addM[1].trim();
+        const sign = addM[2].startsWith('-') ? -1 : 1;
+        const mag = evalVal(addM[2].slice(1));
+        const val = sign * mag;
+        if (!val) continue;
+        if (/^AC$/i.test(target)) {
+          out.ac += val;
+          out.acParts.push(fmtPart(src.name, val));
+        } else if (/^先攻$/i.test(target)) {
+          out.initiative += val;
+          out.initParts.push(src.name + '(' + (val >= 0 ? '+' + val : val) + ')');
+        } else if (/^速度$/i.test(target)) {
+          out.speed += val;
+          out.speedParts.push(src.name + '(' + (val >= 0 ? '+' + val : val) + '尺)');
+        } else if (/^法术攻击$/i.test(target)) {
+          out.spellAttack += val;
+          out.spellAttackParts.push(fmtPart(src.name, val));
+        } else if (/^法术DC$/i.test(target)) {
+          out.spellDc += val;
+          out.spellDcParts.push(fmtPart(src.name, val));
+        } else if (/^全豁免$/i.test(target)) {
+          out.saveAll += val;
+          out.saveAllParts.push(fmtPart(src.name, val));
+        } else if (/^(力量|敏捷|体质|智力|感知|魅力)豁免$/.test(target)) {
+          const ab = AB_MAP[target.slice(0, 2)];
+          if (ab) out.saves[ab] = (out.saves[ab] || 0) + val;
+        } else if (/^全技能$/.test(target)) {
+          out.skillAll += val;
+          out.skillAllParts.push(fmtPart(src.name, val));
+        } else if (/^每级HP$/i.test(target)) {
+          out.hpPerLevel += val;
+          out.hpParts.push(src.name + '(每级' + (val >= 0 ? '+' + val : val) + ')');
+        } else if (/^HP上限$/i.test(target)) {
+          out.hpFlat += val;
+          out.hpParts.push(src.name + '(' + (val >= 0 ? '+' + val : val) + ')');
+        } else if (AB_MAP[target]) {
+          const ab = AB_MAP[target];
+          out.abilityAdd[ab] = (out.abilityAdd[ab] || 0) + val;
+        } else {
+          const skName = target.replace(/^技能[：:]/, '').trim();
+          if (skName) out.skills[skName] = (out.skills[skName] || 0) + val;
+        }
+      }
+    }
+  }
+
+  // Compute CON floor HP delta (e.g. Amulet of Health 体质=19) & explicit HP flat bonuses
+  const baseConScore = Number(ch.stats?.con) || 10;
+  const effConScore = Math.max(baseConScore, Number(out.abilityFloor.con) || 0) + (Number(out.abilityAdd.con) || 0);
+  const deltaConMod = Math.floor((effConScore - 10) / 2) - Math.floor((baseConScore - 10) / 2);
+  const conHpDelta = deltaConMod !== 0 ? deltaConMod * charLevel : 0;
+  if (conHpDelta !== 0) out.hpParts.push('体质增益(' + (conHpDelta > 0 ? '+' + conHpDelta : conHpDelta) + ')');
+  out.maxHpBonus = out.hpFlat + conHpDelta;
+
+  // Heavy Armor STR requirement check (-10 ft speed if STR insufficient, exempting Armorer / Dwarf)
+  const effStrScore = Math.max(Number(ch.stats?.str) || 10, Number(out.abilityFloor.str) || 0) + (Number(out.abilityAdd.str) || 0);
+  const allFeatTxt = typeof getFvttAllFeatureText === 'function' ? getFvttAllFeatureText(ch) : '';
+  const ignoresHeavyStr = /奥能装甲|装甲师|Armorer|矮人|Dwarf/i.test(allFeatTxt + ' ' + String(ch.race || ''));
+  const armorProfs = Array.isArray(ch.armorProficiencies) ? ch.armorProficiencies : [];
+  const armorProfBlob = armorProfs.join(' ');
+  const hasArmorProf = (aType) => {
+    if (!armorProfs.length) return true; // skip warning if character sheet didn't record armor proficiencies
+    if (aType === 'light') return /轻甲|light/i.test(armorProfBlob);
+    if (aType === 'medium') return /中甲|medium/i.test(armorProfBlob);
+    if (aType === 'heavy') return /重甲|heavy/i.test(armorProfBlob);
+    if (aType === 'shield') return /盾牌|盾|shield/i.test(armorProfBlob);
+    return true;
+  };
+  for (const it of eqList) {
+    if (!it || !it.isEquipped) continue;
+    if (['light', 'medium', 'heavy', 'shield'].includes(it.armorType) && !hasArmorProf(it.armorType)) {
+      out.unproficientArmor.push(it.name || it.armorType);
+    }
+    if (it.armorType === 'heavy' && !ignoresHeavyStr) {
+      const nm = String(it.name || '') + ' ' + String(it.en || '');
+      const reqStr = /板条甲|板甲|splint|plate/i.test(nm) ? 15 : (/链甲|chains*mail/i.test(nm) ? 13 : 0);
+      if (reqStr > 0 && effStrScore < reqStr) {
+        out.speed -= 10;
+        out.speedParts.push('重甲力量不足(-10尺)');
+      }
+    }
+  }
+  return out;
+}
+
+const FVTT_ACTIVATABLE_FEATURE_PRESETS = {
+  'rage': { zh: '狂暴', tags: ['抗性:钝击', '抗性:穿刺', '抗性:挥砍', '优势:力量检定', '优势:力量豁免'], duration: '10分钟', resMatch: '狂暴' },
+  'bladesong': { zh: '剑歌', tags: ['AC+INT', '速度+10', '优势:特技'], duration: '1分钟', resMatch: '剑歌' },
+  'large form': { zh: '大型形态', tags: ['速度+10', '优势:力量检定'], duration: '10分钟', resMatch: '大型形态' },
+  'form of dread': { zh: '战栗形态', tags: ['免疫:恐慌'], duration: '1分钟', resMatch: '战栗形态' },
+  'superior dread': { zh: '超凡战栗', tags: ['抗性:钝击', '抗性:穿刺', '抗性:挥砍'], duration: '1分钟', resMatch: '战栗形态' },
+  'avenging angel': { zh: '复仇天使', tags: ['优势:攻击'], duration: '10分钟', resMatch: '复仇天使' },
+  'holy nimbus': { zh: '至圣光轮', tags: ['优势:豁免'], duration: '10分钟', resMatch: '至圣光轮' },
+  'full of stars': { zh: '灿若繁星', tags: ['抗性:钝击', '抗性:穿刺', '抗性:挥砍'], duration: '10分钟', resMatch: '荒野形态' },
+  'stormborn': { zh: '风暴降生', tags: ['抗性:寒冷', '抗性:闪电', '抗性:雷鸣'], duration: '10分钟', resMatch: '荒野形态' },
+  'blessing of the trickster': { zh: '诡术祝福', tags: ['优势:隐匿'], duration: '至长休', resMatch: '引导神力' },
+  'umbral form': { zh: '幽冥形态', tags: ['抗性:非力场'], duration: '1分钟', resMatch: '先天术法' },
+  'frozen haunt': { zh: '冰结恶灵', tags: ['免疫:寒冷'], duration: '1小时', resMatch: '冰结恶灵' },
+  'mindless rage': { zh: '无我狂暴', tags: ['免疫:魅惑', '免疫:恐慌'], duration: '10分钟', resMatch: '狂暴' },
+  'elemental epitome': { zh: '四象神通', tags: ['速度+20'], duration: '10分钟', resMatch: '功力' },
+  'the third eye': { zh: '天眼通', tags: ['黑暗视觉:120'], duration: '至短/长休', resMatch: '天眼通' },
+  'wrath of the wild': { zh: '荒野之怒', tags: ['AC+2'], duration: '1分钟', resMatch: '宿敌' },
+};
+
+function getFeatureActivationConfig(featObj, compFeat) {
+  const enKey = String(compFeat?.en || featObj?.en || '').trim().toLowerCase();
+  const zhKey = String(compFeat?.zh || featObj?.name || '').trim();
+  const official = FVTT_ACTIVATABLE_FEATURE_PRESETS[enKey]
+    || Object.values(FVTT_ACTIVATABLE_FEATURE_PRESETS).find((p) => p.zh === zhKey)
+    || null;
+  const custom = featObj?.fvttActivation;
+  if (custom && custom.enabled === false) return null;
+  if (custom && custom.enabled) {
+    const tags = normalizeFvttTagList(featObj.fvttTags ?? featObj.tags ?? featObj.效果标签);
+    return {
+      name: zhKey || official?.zh || '主动特性',
+      tags: tags.length ? tags : (official?.tags || []),
+      duration: String(custom.duration || official?.duration || '1分钟').trim(),
+      resMatch: custom.resourceName !== undefined ? String(custom.resourceName || '').trim() : (official?.resMatch || ''),
+      isOfficial: Boolean(official),
+    };
+  }
+  if (!official) return null;
+  const userTags = featObj ? normalizeFvttTagList(featObj.fvttTags ?? featObj.tags ?? featObj.效果标签) : [];
+  return {
+    name: zhKey || official.zh,
+    tags: userTags.length ? userTags : [...official.tags],
+    duration: official.duration,
+    resMatch: official.resMatch,
+    isOfficial: true,
+  };
+}
+
+function findLinkedResourceForFeature(resMatch) {
+  const kw = String(resMatch || '').trim();
+  if (!kw) return null;
+  const list = Array.isArray(characterData.resources) ? characterData.resources : [];
+  return list.find((r) => r && String(r.name || '').trim() === kw)
+    || list.find((r) => r && String(r.name || '').includes(kw))
+    || null;
+}
+
+function toggleActivatableFeature(cfg) {
+  if (!cfg) return;
+  characterData.fvttTempEffects = Array.isArray(characterData.fvttTempEffects) ? characterData.fvttTempEffects : [];
+  const existIdx = characterData.fvttTempEffects.findIndex((e) => e && (e.sourceFeature === cfg.name || e.name === cfg.name));
+  if (existIdx !== -1 && characterData.fvttTempEffects[existIdx].enabled !== false) {
+    // Turn OFF (remove active buff)
+    characterData.fvttTempEffects.splice(existIdx, 1);
+  } else {
+    // Turn ON: check linked resource consumption
+    const res = findLinkedResourceForFeature(cfg.resMatch);
+    if (res) {
+      const cur = Number(res.current) || 0;
+      if (cur > 0) {
+        res.current = cur - 1;
+      } else {
+        const ok = typeof window.confirm === 'function'
+          ? window.confirm('【' + res.name + '】剩余次数为 0，是否仍强制开启【' + cfg.name + '】？')
+          : true;
+        if (!ok) return;
+      }
+    }
+    const entry = {
+      name: cfg.name,
+      sourceFeature: cfg.name,
+      tags: [...(cfg.tags || [])],
+      duration: cfg.duration || '1分钟',
+      enabled: true,
+    };
+    if (existIdx !== -1) characterData.fvttTempEffects[existIdx] = entry;
+    else characterData.fvttTempEffects.push(entry);
+  }
+  if (typeof updateCharacterAC === 'function') updateCharacterAC(false);
+  saveData();
+  renderAll();
+}
+
+function getAttunementCap(charObj) {
+  const ch = charObj || characterData || {};
+  const clsText = String(ch.class || '');
+  let artLv = 0;
+  artLv = Number(ch.classLevels?.['奇械师'] || ch.classLevels?.artificer || ch.__mvuSource?.职业详情?.classLevels?.artificer || ch.__mvuSource?.职业?.奇械师 || 0);
+  if (!artLv && /奇械师|artificer/i.test(clsText)) {
+    const m = clsText.match(/(?:奇械师|artificer)\s*(\d+)/i);
+    artLv = m ? Number(m[1]) : (/[/／、]/.test(clsText) ? 0 : Number(ch.level) || 1);
+  }
+  if (artLv >= 18) return 6;
+  if (artLv >= 14) return 5;
+  if (artLv >= 10) return 4;
+  return 3;
+}
+
+function setCharacterConcentration(spellName) {
+  const next = String(spellName || '').trim();
+  const prev = String(characterData.concentrationSpell || '').trim();
+  if (prev && next && prev !== next) {
+    // Auto-end previous concentration temp effect if matching
+    if (Array.isArray(characterData.fvttTempEffects)) {
+      characterData.fvttTempEffects = characterData.fvttTempEffects.filter((e) => !e || e.name !== prev);
+    }
+    if (typeof appendRollLog === 'function') {
+      appendRollLog({ title: '专注切换', total: next, detail: '已结束原专注《' + prev + '》，开始专注《' + next + '》' });
+    }
+  }
+  characterData.concentrationSpell = next;
+  if (typeof updateCharacterAC === 'function') updateCharacterAC(false);
+  saveData();
+  renderAll();
+}
+
 function renderFvttTempEffectsSidebar() {
   const sidebar = document.querySelector('.left-sidebar');
   if (!sidebar) return;
@@ -6911,6 +7705,28 @@ function renderFvttTempEffectsSidebar() {
     if (anchor) anchor.insertAdjacentElement('afterend', box);
     else sidebar.appendChild(box);
   }
+  const concSpell = String(characterData?.concentrationSpell || '').trim();
+  const tagSysNow = evaluateFvttTagSystem(characterData);
+  const unprofList = tagSysNow.unproficientArmor || [];
+  const eqArr = [...(characterData.inventory?.equipment || []), ...(characterData.inventory?.weapons || [])];
+  const attunedCnt = eqArr.filter((x) => x && x.isAttuned).length;
+  const attuneCap = getAttunementCap(characterData);
+  const attuneOver = attunedCnt > attuneCap;
+
+  const complianceBarHtml = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,0.08);">
+      <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+        ${concSpell
+          ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.55);color:#bae6fd;font-size:11px;font-weight:700;">🎯 专注：${escapeAttr(concSpell)}<button type="button" data-fvtt-conc-end style="background:none;border:none;color:#fca5a5;cursor:pointer;font-size:11px;padding:0 2px;" title="结束专注">×</button></span>`
+          : `<button type="button" class="fvtt-temp-add-btn" data-fvtt-conc-set title="设置当前专注法术（单专注互斥）">🎯 设专注</button>`
+        }
+        <span style="font-size:10.5px;padding:2px 6px;border-radius:999px;border:1px solid ${attuneOver ? 'rgba(248,113,113,0.75)' : 'rgba(212,175,106,0.3)'};background:${attuneOver ? 'rgba(153,27,27,0.38)' : 'rgba(255,255,255,0.04)'};color:${attuneOver ? '#fecaca' : '#c8bfa8'};" title="D&D 2024 同调上限（普通3件，奇械师10/14/18级为4/5/6件）">🔮 同调 ${attunedCnt}/${attuneCap}${attuneOver ? ' 超限!' : ''}</span>
+      </div>
+    </div>
+    ${(characterData.fvttTempEffects || []).filter(e => e.enabled !== false).map(e => `<div class="fvtt-temp-pill">${escapeAttr(e.name || '')} · ${escapeAttr(e.duration || '')} · ${escapeAttr(normalizeFvttTagList(e.tags).join('、'))}</div>`).join('')}
+    ${unprofList.length ? `<div style="margin-bottom:6px;padding:5px 8px;border-radius:7px;background:rgba(153,27,27,0.3);border:1px solid rgba(248,113,113,0.55);color:#fecaca;font-size:10.5px;">⚠️ 未受训护甲：${escapeAttr(unprofList.join('、'))}（无法施法 · 力敏检定/豁免/攻击劣势）</div>` : ''}
+  `;
+
   const drawerOpen = box.dataset.drawerOpen === '1';
   const list = Array.isArray(characterData.temporaryEffects) ? characterData.temporaryEffects : [];
   const pillsHtml = list.length
@@ -6938,7 +7754,7 @@ function renderFvttTempEffectsSidebar() {
     </div>
   ` : '';
 
-  box.innerHTML = `
+  box.innerHTML = `${complianceBarHtml}
     <div class="fvtt-temp-hd">
       <span>⚡ 临时效应 / 增益</span>
       <button type="button" class="fvtt-temp-add-btn" data-fvtt-te-drawer>${drawerOpen ? '收起' : '+ 增益'}</button>
@@ -6946,6 +7762,34 @@ function renderFvttTempEffectsSidebar() {
     <div class="fvtt-temp-pills">${pillsHtml}</div>
     ${drawerHtml}
   `;
+
+  box.querySelector('[data-fvtt-conc-end]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.__dndConcAlert = null;
+    setCharacterConcentration('');
+  });
+  box.querySelector('[data-fvtt-conc-ack]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.__dndConcAlert = null;
+    renderFvttTempEffectsSidebar();
+  });
+  box.querySelector('[data-fvtt-conc-set]')?.addEventListener('click', () => {
+    const concList = [];
+    Object.values(characterData.spells?.known || {}).forEach((arr) => {
+      (arr || []).forEach((sp) => {
+        const nm = typeof sp === 'string' ? sp : sp?.name;
+        const dur = typeof sp === 'object' ? String(sp?.duration || '') : '';
+        const comp = typeof sp === 'object' ? String(sp?.components || '') : '';
+        if (nm && (sp?.concentration || sp?.专注 || /专注|conc/i.test(dur + ' ' + comp))) concList.push(nm);
+      });
+    });
+    const hint = concList.length ? ('（已有专注法术：' + concList.slice(0, 6).join('、') + '）') : '';
+    const picked = typeof window.prompt === 'function' ? window.prompt('输入要开始专注的法术名' + hint + '：', concList[0] || '') : '';
+    if (picked && picked.trim()) {
+      window.__dndConcAlert = null;
+      setCharacterConcentration(picked.trim());
+    }
+  });
 
   box.querySelector('[data-fvtt-te-drawer]')?.addEventListener('click', () => {
     box.dataset.drawerOpen = drawerOpen ? '0' : '1';
@@ -7015,6 +7859,254 @@ function renderFvttTempEffectsSidebar() {
   });
 }
 
+function openFvttTagEditorModal(targetObj, initialTags, onCommit, presetTags = []) {
+  document.getElementById('fvtt-tag-editor-modal')?.remove();
+  let curTags = Array.isArray(initialTags) ? [...initialTags] : [];
+  const presets = Array.isArray(presetTags) ? [...presetTags] : [];
+  const itemName = String(targetObj?.name || targetObj?.en || '当前条目').trim();
+  const isMagicArmorOrShield = ['light', 'medium', 'heavy', 'shield'].includes(targetObj?.armorType)
+    && (Number(targetObj?.magicBonus) > 0 || /\+[1-3]/.test(itemName));
+
+  const TAG_GROUPS = [
+    {
+      title: '🛡️ 防御与豁免',
+      items: ['AC+1', 'AC+2', '穿甲时:AC+1', '无甲时:AC+1', '持盾时:AC+1', 'AC保底=17', '全豁免+1', '全豁免+CHA', '敏捷豁免+2', '体质豁免+2', '感知豁免+2']
+    },
+    {
+      title: '✨ 施法、先攻与机动',
+      items: ['法术DC+1', '法术DC+2', '法术攻击+1', '法术攻击+2', '先攻+2', '先攻+PB', '速度+10', '速度+15', '速度×2']
+    },
+    {
+      title: '💪 属性保底 / 增益',
+      items: ['力量=19', '体质=19', '智力=19', '力量+2', '敏捷+2', '体质+2', '智力+2', '感知+2', '魅力+2']
+    },
+    {
+      title: '🔥 抗性、免疫与检定优势',
+      items: ['抗性:火焰', '抗性:寒冷', '抗性:闪电', '抗性:毒素', '抗性:黯蚀', '抗性:光耀', '免疫:毒素', '优势:隐匿', '优势:察觉', '优势:先攻']
+    }
+  ];
+
+  const dlg = document.createElement('dialog');
+  dlg.id = 'fvtt-tag-editor-modal';
+  dlg.innerHTML = `
+    <div class="fvtt-tm-hd">
+      <div style="font-size:13.5px;font-weight:700;color:#ffe6ae;display:flex;align-items:center;gap:6px;">
+        <span>🏷️ 效果标签</span>
+        <span style="font-size:12px;color:#d6d0c4;font-weight:500;">· ${escapeAttr(itemName)}</span>
+      </div>
+      <button type="button" data-tm-close style="background:none;border:none;color:#d6d0c4;font-size:17px;cursor:pointer;">✕</button>
+    </div>
+    <div class="fvtt-tm-body">
+      <div class="fvtt-tm-guide">
+        <div style="font-weight:700;color:#ffe6ae;margin-bottom:4px;">💡 效果标签有什么用？</div>
+        <div>特性、专长、种族特质和已装备物品的所有被动加值，都统一通过这里的标签实时联动 <b>AC、豁免、法术 DC/攻击、先攻、速度、技能与六维属性</b>。可随时修改数值或点 × 取消生效。</div>
+        <div style="margin-top:5px;color:#b8c0cf;">
+          常用写法：<code>AC+1</code> · <code>全豁免+1</code> · <code>全豁免+CHA</code> · <code>先攻+PB</code> · <code>奥秘+WIS</code> · <code>力量=19</code> · <code>穿甲时:AC+1</code> · <code>抗性:火焰</code> · <code>优势:隐匿</code>
+        </div>
+        ${isMagicArmorOrShield ? '<div style="margin-top:5px;color:#ffd28e;">ℹ️ 该护甲/盾牌自身的 +1/+2/+3 魔化 AC 加值已自动计入护甲总值，无需再额外挂 AC+1 标签。</div>' : ''}
+      </div>
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;">
+          <span class="fvtt-tm-sec-title" style="margin:0;">当前生效标签</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" data-tm-restore style="background:none;border:none;color:#93c5fd;font-size:11px;cursor:pointer;display:none;">↺ 恢复官方预设</button>
+            <button type="button" data-tm-clear style="background:none;border:none;color:#f4a4ae;font-size:11px;cursor:pointer;display:none;">清空全部</button>
+          </div>
+        </div>
+        <div class="fvtt-tag-ed-row" id="fvtt-tm-active"></div>
+      </div>
+      <div class="fvtt-tm-act-box" id="fvtt-tm-act-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span class="fvtt-tm-sec-title" style="margin:0;">⚡ 生效方式</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="fvtt-tm-mode-btn" data-tm-mode="passive">常驻被动</button>
+            <button type="button" class="fvtt-tm-mode-btn" data-tm-mode="active">⚡ 主动开启（带持续/消耗）</button>
+          </div>
+        </div>
+        <div id="fvtt-tm-act-opts" style="display:none;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px;">
+          <div>
+            <div style="font-size:10.5px;color:#9aa3b2;margin-bottom:3px;">持续时间</div>
+            <input type="text" class="edit-input fvtt-tag-ed-input" id="fvtt-tm-dur" placeholder="如：1分钟 / 10分钟 / 1小时 / 至长休">
+          </div>
+          <div>
+            <div style="font-size:10.5px;color:#9aa3b2;margin-bottom:3px;">开启时消耗资源（可选）</div>
+            <select class="edit-input fvtt-tag-ed-input" id="fvtt-tm-res"></select>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="fvtt-tm-sec-title">手动输入自定义标签</div>
+        <div style="display:flex;gap:6px;">
+          <input type="text" class="edit-input fvtt-tag-ed-input" id="fvtt-tm-inp" placeholder="输入标签，逗号分隔多个，如：AC+1, 抗性:火焰">
+          <button type="button" id="fvtt-tm-add-btn" class="fvtt-cp-add-btn" style="padding:0 12px;white-space:nowrap;">+ 添加</button>
+        </div>
+      </div>
+      <div id="fvtt-tm-presets" style="display:flex;flex-direction:column;gap:9px;"></div>
+    </div>
+    <div class="fvtt-tm-ft">
+      <span style="font-size:11px;color:#8f98a8;">点击预设可一键开关，修改会自动保存</span>
+      <button type="button" data-tm-close class="fvtt-cp-add-btn" style="padding:5px 16px;">完成</button>
+    </div>
+  `;
+  document.body.appendChild(dlg);
+
+  const activeBox = dlg.querySelector('#fvtt-tm-active');
+  const clearBtn = dlg.querySelector('[data-tm-clear]');
+  const restoreBtn = dlg.querySelector('[data-tm-restore]');
+  const presetsBox = dlg.querySelector('#fvtt-tm-presets');
+  const inp = dlg.querySelector('#fvtt-tm-inp');
+  const actOpts = dlg.querySelector('#fvtt-tm-act-opts');
+  const durInp = dlg.querySelector('#fvtt-tm-dur');
+  const resSel = dlg.querySelector('#fvtt-tm-res');
+
+  const actCfgInit = getFeatureActivationConfig(targetObj, null);
+  let actEnabled = Boolean(targetObj?.fvttActivation ? targetObj.fvttActivation.enabled : actCfgInit?.isOfficial);
+  let actDuration = String(targetObj?.fvttActivation?.duration || actCfgInit?.duration || '1分钟');
+  let actResName = String(targetObj?.fvttActivation?.resourceName !== undefined ? targetObj.fvttActivation.resourceName : (actCfgInit?.resMatch || ''));
+
+  const syncActivation = () => {
+    targetObj.fvttActivation = { enabled: actEnabled, duration: actDuration || '1分钟', resourceName: actResName };
+    if (typeof updateCharacterAC === 'function') updateCharacterAC(false);
+    saveData();
+    renderAll();
+  };
+
+  const renderActivationBox = () => {
+    dlg.querySelectorAll('[data-tm-mode]').forEach((b) => {
+      const m = b.dataset.tmMode;
+      b.classList.toggle('active', (m === 'active') === actEnabled);
+    });
+    if (actOpts) actOpts.style.display = actEnabled ? 'grid' : 'none';
+    if (durInp && durInp.value !== actDuration) durInp.value = actDuration;
+    if (resSel) {
+      const resList = Array.isArray(characterData.resources) ? characterData.resources : [];
+      const opts = ['<option value="">不消耗资源</option>'];
+      const seenNames = new Set();
+      resList.forEach((r) => {
+        const rn = String(r?.name || '').trim();
+        if (!rn || seenNames.has(rn)) return;
+        seenNames.add(rn);
+        opts.push(`<option value="${escapeAttr(rn)}" ${actResName === rn ? 'selected' : ''}>${escapeAttr(rn)} (${r.current}/${r.max})</option>`);
+      });
+      if (actResName && !seenNames.has(actResName)) {
+        opts.push(`<option value="${escapeAttr(actResName)}" selected>${escapeAttr(actResName)} (按名称匹配)</option>`);
+      }
+      resSel.innerHTML = opts.join('');
+    }
+  };
+
+  durInp?.addEventListener('change', () => { actDuration = durInp.value.trim() || '1分钟'; syncActivation(); });
+  resSel?.addEventListener('change', () => { actResName = resSel.value || ''; syncActivation(); });
+
+  const applyTags = (next, isRestore = false) => {
+    curTags = Array.from(new Set(next.map((s) => String(s || '').trim()).filter(Boolean)));
+    onCommit(curTags, isRestore);
+    renderModalBody();
+  };
+
+  const renderModalBody = () => {
+    renderActivationBox();
+    if (clearBtn) clearBtn.style.display = curTags.length ? '' : 'none';
+    if (restoreBtn) {
+      const differs = presets.length > 0 && (curTags.length !== presets.length || presets.some((p) => !curTags.includes(p)));
+      restoreBtn.style.display = differs ? '' : 'none';
+      restoreBtn.title = '恢复官方预设：' + presets.join('、');
+    }
+    if (activeBox) {
+      activeBox.innerHTML = curTags.length
+        ? curTags.map((t, i) => `<span class="fvtt-tag-chip">${escapeAttr(t)}<button type="button" data-tm-rm="${i}" style="background:none;border:none;color:#f4a4ae;cursor:pointer;padding:0 2px;font-size:12px;">×</button></span>`).join('')
+        : '<span style="font-size:11.5px;color:#7f8899;">暂未设置标签，可从下方一键点选或上方手动输入。</span>';
+    }
+    if (presetsBox) {
+      presetsBox.innerHTML = TAG_GROUPS.map((g) => `
+        <div>
+          <div class="fvtt-tm-sec-title">${g.title}</div>
+          <div class="fvtt-tag-ed-row">
+            ${g.items.map((q) => {
+              const on = curTags.includes(q);
+              return `<button type="button" class="fvtt-tag-quick-btn ${on ? 'active' : ''}" data-tm-toggle="${escapeAttr(q)}">${on ? '✓ ' : '+'}${escapeAttr(q)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+  };
+
+  const submitInput = () => {
+    if (!inp) return;
+    const added = normalizeFvttTagList(inp.value);
+    if (added.length) {
+      inp.value = '';
+      applyTags([...curTags, ...added]);
+    }
+  };
+
+  dlg.addEventListener('click', (e) => {
+    if (e.target.closest('[data-tm-close]')) { dlg.close(); return; }
+    if (e.target.closest('[data-tm-clear]')) { applyTags([]); return; }
+    if (e.target.closest('[data-tm-restore]')) { applyTags([...presets], true); return; }
+    const modeBtn = e.target.closest('[data-tm-mode]');
+    if (modeBtn) {
+      actEnabled = modeBtn.dataset.tmMode === 'active';
+      syncActivation();
+      renderActivationBox();
+      return;
+    }
+    const rmBtn = e.target.closest('[data-tm-rm]');
+    if (rmBtn) {
+      const idx = Number(rmBtn.dataset.tmRm);
+      applyTags(curTags.filter((_, i) => i !== idx));
+      return;
+    }
+    const togBtn = e.target.closest('[data-tm-toggle]');
+    if (togBtn) {
+      const v = togBtn.dataset.tmToggle;
+      if (curTags.includes(v)) applyTags(curTags.filter((x) => x !== v));
+      else applyTags([...curTags, v]);
+    }
+  });
+  dlg.querySelector('#fvtt-tm-add-btn')?.addEventListener('click', submitInput);
+  inp?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); submitInput(); }
+  });
+
+  renderModalBody();
+  dlg.showModal();
+}
+
+function buildFvttInlineTagEditor(targetObj, effectiveTags, presetTags = []) {
+  const bar = document.createElement('div');
+  bar.className = 'fvtt-tag-editor-bar';
+  bar.dataset.fvttTagEditor = '1';
+  const curTags = [...effectiveTags];
+  const commit = (nextTags, isRestore = false) => {
+    targetObj.fvttTags = nextTags;
+    targetObj.fvttTagsCleared = !isRestore && nextTags.length === 0;
+    if (typeof updateCharacterAC === 'function') updateCharacterAC(false);
+    saveData();
+    renderAll();
+  };
+  bar.innerHTML = `
+    <button type="button" class="fvtt-tag-trigger-btn ${curTags.length ? 'has-tags' : ''}" data-te-open title="打开效果标签编辑器与使用说明">
+      <span>🏷️</span>
+      <span>${curTags.length ? ('标签 (' + curTags.length + ')') : '效果标签'}</span>
+    </button>
+    ${curTags.map((t, i) => `<span class="fvtt-tag-chip">${escapeAttr(t)}<button type="button" data-te-rm="${i}" style="background:none;border:none;color:#f4a4ae;cursor:pointer;padding:0 2px;font-size:11px;">×</button></span>`).join('')}
+  `;
+  bar.querySelector('[data-te-open]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openFvttTagEditorModal(targetObj, curTags, commit, presetTags);
+  });
+  bar.querySelectorAll('[data-te-rm]').forEach((b) => {
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const idx = Number(b.dataset.teRm);
+      commit(curTags.filter((_, i) => i !== idx));
+    });
+  });
+  return bar;
+}
+
 function getFvttAllFeatureText(charObj) {
   const ch = charObj || characterData || {};
   return [
@@ -7059,7 +8151,8 @@ function getFvttFeatureSkillBonus(skillName, charObj, profLevel = 0, effectTarge
   if (profLevel <= 0 && /万事通|jack of all trades/i.test(allTxt) && !hasExistingStructuredSkillEffect(ch, effectTargets, /万事通|jack of all trades/i)) {
     bonus += Math.floor(pb / 2);
   }
-  return bonus;
+  const tags = evaluateFvttTagSystem(ch);
+  return bonus + tags.skillAll + (tags.skills[sk] || 0);
 }
 
 function getFvttExtraSaveBonus(stat, charObj) {
@@ -7074,7 +8167,8 @@ function getFvttExtraSaveBonus(stat, charObj) {
     const chaScore = typeof getEffectiveStat === 'function' ? getEffectiveStat('cha') : (ch.stats?.cha ?? 10);
     bonus += Math.max(1, getModifier(chaScore));
   }
-  return bonus;
+  const tags = evaluateFvttTagSystem(ch);
+  return bonus + tags.saveAll + (tags.saves[stat] || 0);
 }
 
 function decorateFvttRowsAfterRender() {
@@ -7251,6 +8345,10 @@ function decorateFvttRowsAfterRender() {
       const detailVal = row.parentElement?.querySelector('.item-detail-panel .detail-value:last-child');
       if (detailVal && isBlankText(detailVal.textContent)) detailVal.textContent = compItem.desc;
     }
+    if (isEditing && dataObj) {
+      const panel = row.parentElement?.querySelector('.item-detail-panel');
+      if (panel && !panel.querySelector('[data-fvtt-tag-editor]')) panel.appendChild(buildFvttInlineTagEditor(dataObj, getEffectiveItemTags(dataObj,vault), getOfficialPresetTagsForItem(dataObj,vault)));
+    }
   });
 
   const allFeatObjs = [
@@ -7274,7 +8372,50 @@ function decorateFvttRowsAfterRender() {
       ? '<span class="fvtt-en-sub">' + escapeAttr(compFeat.en) + '</span>' : '';
     const hbBadge = isExplicitHomebrew(dataObj) ? '<span class="fvtt-badge-homebrew">自制</span>' : '';
     el.dataset.fvttDecorated = '1';
-    el.innerHTML = '<span class="fvtt-row-icon-wrap">' + ico + '<span>' + escapeAttr(rawText) + enSub + '</span>' + hbBadge + '</span>';
+    const cardDiv = el.parentElement;
+    const cardP = (!isEditing && cardDiv) ? cardDiv.querySelector('p') : null;
+    const actCfg = getFeatureActivationConfig(dataObj, compFeat);
+    if (!isEditing && cardDiv && cardP) {
+      let actBtnHtml = '';
+      if (actCfg) {
+        const activeEff = (characterData.fvttTempEffects || []).find((e) => e && e.enabled !== false && (e.sourceFeature === actCfg.name || e.name === actCfg.name));
+        const linkedRes = findLinkedResourceForFeature(actCfg.resMatch);
+        const resHint = linkedRes ? (' (' + (Number(linkedRes.current) || 0) + '/' + (Number(linkedRes.max) || 0) + ')') : '';
+        const btnLabel = activeEff
+          ? ('🟢 开启中 · ' + escapeAttr(activeEff.duration || actCfg.duration))
+          : ('⚡ 开启' + escapeAttr(resHint));
+        const btnTitle = activeEff
+          ? ('点击关闭【' + actCfg.name + '】增益（当前效果：' + (actCfg.tags || []).join('、') + '）')
+          : ('点击开启【' + actCfg.name + '】· 持续 ' + actCfg.duration + (linkedRes ? ' · 消耗1次' + linkedRes.name : '') + (actCfg.tags?.length ? ' · 效果：' + actCfg.tags.join('、') : ''));
+        actBtnHtml = '<button type="button" class="fvtt-act-btn ' + (activeEff ? 'is-on' : '') + '" data-fvtt-feat-act="1" title="' + escapeAttr(btnTitle) + '">' + btnLabel + '</button>';
+      }
+      el.innerHTML = '<span class="fvtt-row-icon-wrap">' + ico + '<span>' + escapeAttr(rawText) + enSub + '</span>' + hbBadge + '</span>' + actBtnHtml + '<span class="fvtt-feat-chevron">▾</span>';
+      cardDiv.classList.add('fvtt-feat-card');
+      el.classList.add('fvtt-feat-hdr');
+      cardP.classList.add('fvtt-feat-body');
+      const featExpandKey = 'feat:' + (compFeat?.en || rawText);
+      const isExp = typeof isPanelExpanded === 'function' ? isPanelExpanded('fvtt-feat', featExpandKey) : false;
+      cardDiv.classList.toggle('expanded', isExp);
+      const actBtn = el.querySelector('[data-fvtt-feat-act]');
+      if (actBtn && actCfg) {
+        actBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleActivatableFeature(actCfg);
+        });
+      }
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-fvtt-feat-act]')) return;
+        e.stopPropagation();
+        if (typeof togglePanelExpanded === 'function') {
+          const next = togglePanelExpanded('fvtt-feat', featExpandKey);
+          cardDiv.classList.toggle('expanded', next);
+        } else {
+          cardDiv.classList.toggle('expanded');
+        }
+      });
+    } else {
+      el.innerHTML = '<span class="fvtt-row-icon-wrap">' + ico + '<span>' + escapeAttr(rawText) + enSub + '</span>' + hbBadge + '</span>';
+    }
 
     if (!isEditing && compFeat?.desc) {
       const curDetails = String(dataObj?.details || '').trim();
@@ -7285,6 +8426,15 @@ function decorateFvttRowsAfterRender() {
       }
     }
   });
+  if (isEditing) {
+    document.querySelectorAll('#features input[data-feat-type][data-prop="name"]').forEach(input => {
+      const row = input.parentElement.parentElement;
+      const feat = characterData.features?.[input.dataset.featType]?.[Number(input.dataset.index)];
+      if(!feat || row.querySelector('[data-fvtt-tag-editor]')) return;
+      const ctx={className:characterData.class,subclassName:characterData.subclass,raceName:characterData.race};
+      row.appendChild(buildFvttInlineTagEditor(feat,getEffectiveFeatureTags(feat,vault,ctx),getOfficialPresetTagsForFeature(feat,vault,ctx),{isFeature:true}));
+    });
+  }
 }
 
 function renderFvttSpellsTabView(container) {
@@ -7299,8 +8449,8 @@ function renderFvttSpellsTabView(container) {
   const autoSpellDC = 8 + spellAbilityMod + pb;
   const spellAttackBase = (Number.isFinite(spells.attackBonus) ? spells.attackBonus : autoSpellAttack) + ebSp.spellAttack;
   const spellDCBase = (Number.isFinite(spells.dc) ? spells.dc : autoSpellDC) + ebSp.spellDc;
-  const spellAttack = applyNumericEffects(spellAttackBase, ['spell.attack']);
-  const spellDC = applyNumericEffects(spellDCBase, ['spell.dc']);
+  const spellAttack = applyNumericEffects(spellAttackBase, ['spell.attack']) + evaluateFvttTagSystem(characterData).spellAttack;
+  const spellDC = applyNumericEffects(spellDCBase, ['spell.dc']) + evaluateFvttTagSystem(characterData).spellDc;
   const { maxPrepared, currentPrepared } = spellPreparationState();
 
   const abilityLabel = ABILITY_FROM_KEY[effAbility] || (effAbility === 'none' ? '无' : String(effAbility || '无').toUpperCase());
@@ -7473,8 +8623,9 @@ function openFvttCompendiumPickerModal(mode, opt = {}) {
   const charRace = String(characterData.race || '').trim();
   const charLvl = Math.max(1, Math.min(20, Number(characterData.level) || 1));
 
+  // Normalize base Chinese class name (e.g. "德鲁伊 2" / "战士 (勇士)" -> "德鲁伊" / "战士")
   const CLASS_NAMES = ['野蛮人','吟游诗人','牧师','德鲁伊','战士','武僧','圣武士','游侠','游荡者','术士','魔契师','法师','奇械师'];
-  const RACE_NAMES = ['人类','精灵','矮人','半身人','龙裔','侏儒','歌利亚','兽人','提夫林','阿斯莫'];
+  const RACE_NAMES = ['人类','精灵','矮人','半身人','龙裔','侏儒','歌利亚','兽人','提夫林','阿斯莫','化兽者','幻身灵','战俑','离梦人','科拉瓦','达姆派尔','复生者','妖血裔'];
   const baseClassZh = CLASS_NAMES.find((c) => charClass.includes(c)) || charClass;
   const baseRaceZh = RACE_NAMES.find((r) => charRace.includes(r)) || charRace;
 
@@ -7624,9 +8775,18 @@ function openFvttCompendiumPickerModal(mode, opt = {}) {
       const m = entry.meta || {};
       const strVal = Number(characterData.stats?.str) || 10;
       const dexVal = Number(characterData.stats?.dex) || 10;
+      const intVal = Number(characterData.stats?.int) || 10;
+      const chaVal = Number(characterData.stats?.cha) || 10;
       const subTxt = String(m.sub || '') + ' ' + String(entry.zh || '');
       const inferredStat = m.stat || (/弓|弩|飞镖|投石索|吹箭|火枪|手铳|手枪/.test(subTxt) ? 'dex' : (/匕首|短剑|刺剑|弯刀|鞭/.test(subTxt) ? 'finesse' : 'str'));
-      const atkStat = inferredStat === 'finesse' ? (dexVal >= strVal ? 'dex' : 'str') : (inferredStat === 'dex' ? 'dex' : 'str');
+      let atkStat = inferredStat === 'finesse' ? (dexVal >= strVal ? 'dex' : 'str') : (inferredStat === 'dex' ? 'dex' : 'str');
+      const featBlobW = typeof getFvttAllFeatureText === 'function' ? getFvttAllFeatureText(characterData) : '';
+      const isMagicWep = (Number(m.bonus) || 0) > 0 || entry.src === 'DMG' || /\+[1-3]/.test(String(entry.zh || ''));
+      if (isMagicWep && /战地匠师|战斗准备|Battle Smith/i.test(featBlobW) && intVal >= Math.max(strVal, dexVal)) {
+        atkStat = 'int';
+      } else if (/刃之魔契|Pact of the Blade/i.test(featBlobW) && chaVal >= Math.max(strVal, dexVal)) {
+        atkStat = 'cha';
+      }
       const inferredDmg = m.dmg || (/巨剑|巨锤/.test(subTxt) ? '2d6' : (/巨斧|骑枪|长枪/.test(subTxt) ? '1d12' : (/戟|长柄刀|大砍刀|长矛|重弩|手铳|火枪/.test(subTxt) ? '1d10' : (/匕首|飞镖|轻锤|镰刀|短棒/.test(subTxt) ? '1d4' : (/短剑|弯刀|短弓|手斧|标枪|矛|长棍|硬头锤/.test(subTxt) ? '1d6' : '1d8')))));
       const inferredDmgType = m.dmgType || (/锤|棍|棒|链枷|投石索/.test(subTxt) ? '钝击' : (/匕首|刺剑|弓|弩|矛|标枪|三叉戟|枪|铳|镐|飞镖/.test(subTxt) ? '穿刺' : '挥砍'));
       const wProfs = Array.isArray(characterData.weaponProficiencies) ? characterData.weaponProficiencies : [];
@@ -7655,7 +8815,7 @@ function openFvttCompendiumPickerModal(mode, opt = {}) {
       characterData.inventory = characterData.inventory || { currency: { cp:0,sp:0,ep:0,gp:0,pp:0 }, weapons: [], equipment: [] };
       const isArmorOrShield = entry.type === 'armor' || entry.type === 'shield';
       const armorTypeEn = isArmorOrShield
-        ? (m.armorTypeEn || (entry.type === 'shield' ? 'shield' : (/重甲|板甲|链甲|环甲|板条/.test(entry.zh + ' ' + (m.sub || '')) ? 'heavy' : (/中甲|鳞甲|胸甲|半身|兽皮|链甲衫/.test(entry.zh + ' ' + (m.sub || '')) ? 'medium' : 'light'))))
+        ? (m.armorTypeEn || (entry.type === 'shield' ? 'shield' : (/重甲|全身板甲|板条甲|链甲(?!衫)|环甲/.test(entry.zh + ' ' + (m.sub || '')) ? 'heavy' : (/中甲|鳞甲|胸甲|半身板甲|兽皮甲|链甲衫/.test(entry.zh + ' ' + (m.sub || '')) ? 'medium' : 'light'))))
         : undefined;
       characterData.inventory.equipment.push(normalizeEquipmentItem({
         ...Object.values(PRESET_DATA.armors).find(p => p.name === entry.zh || (entry.zh === '板甲' && p.name === '全身板甲')),
@@ -8957,8 +10117,8 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
                 if (!info.ability) return '种族施法属性待补选：请打开升级页的“种族施法／配置”。';
                 const key = ({智力:'int',感知:'wis',魅力:'cha'})[info.ability];
                 const base = getModifier(getEffectiveStat(key)) + getEffectiveProficiencyBonus();
-                const attack = applyNumericEffects(base, ['spell.attack']);
-                const dc = applyNumericEffects(8 + base, ['spell.dc']);
+                const attack = applyNumericEffects(base, ['spell.attack']) + evaluateFvttTagSystem(characterData).spellAttack;
+                const dc = applyNumericEffects(8 + base, ['spell.dc']) + evaluateFvttTagSystem(characterData).spellDc;
                 return `种族施法：${info.ability} · 法术攻击 ${attack >= 0 ? '+' : ''}${attack} · 豁免 DC ${dc}`;
             }
 
@@ -8981,8 +10141,8 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
                 const autoSpellDC = 8 + spellAbilityMod + getEffectiveProficiencyBonus();
                 const spellAttackBase = Number.isFinite(spells.attackBonus) ? spells.attackBonus : autoSpellAttack;
                 const spellDCBase = Number.isFinite(spells.dc) ? spells.dc : autoSpellDC;
-                const spellAttack = applyNumericEffects(spellAttackBase, ['spell.attack']);
-                const spellDC = applyNumericEffects(spellDCBase, ['spell.dc']);
+                const spellAttack = applyNumericEffects(spellAttackBase, ['spell.attack']) + evaluateFvttTagSystem(characterData).spellAttack;
+                const spellDC = applyNumericEffects(spellDCBase, ['spell.dc']) + evaluateFvttTagSystem(characterData).spellDc;
                 const {preparedLimit, autoMaxPrepared, maxPrepared, currentPrepared} = spellPreparationState();
 
                 const attackInputValue = Number.isFinite(spells.attackBonus) ? spells.attackBonus : '';
@@ -9110,8 +10270,8 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
                 const autoSpellDC = 8 + spellAbilityMod + getEffectiveProficiencyBonus();
                 const spellAttackBase = Number.isFinite(spells.attackBonus) ? spells.attackBonus : autoSpellAttack;
                 const spellDCBase = Number.isFinite(spells.dc) ? spells.dc : autoSpellDC;
-                const spellAttack = applyNumericEffects(spellAttackBase, ['spell.attack']);
-                const spellDC = applyNumericEffects(spellDCBase, ['spell.dc']);
+                const spellAttack = applyNumericEffects(spellAttackBase, ['spell.attack']) + evaluateFvttTagSystem(characterData).spellAttack;
+                const spellDC = applyNumericEffects(spellDCBase, ['spell.dc']) + evaluateFvttTagSystem(characterData).spellDc;
                 const {preparedLimit, autoMaxPrepared, maxPrepared, currentPrepared} = spellPreparationState();
 
                 const attackInputValue = Number.isFinite(spells.attackBonus) ? spells.attackBonus : '';
@@ -10067,6 +11227,16 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
                     for (const slot of Object.values(characterData.spells.slots)) slot.used = 0;
                     restored.push('契约法术位');
                 }
+                if (Array.isArray(characterData.fvttTempEffects) && characterData.fvttTempEffects.length) {
+                    const beforeLen = characterData.fvttTempEffects.length;
+                    characterData.fvttTempEffects = characterData.fvttTempEffects.filter(e => {
+                        const dur = String(e?.duration || '');
+                        return !/1分钟|10分钟|短休|1轮|临时/.test(dur);
+                    });
+                    const expiredCnt = beforeLen - characterData.fvttTempEffects.length;
+                    if (expiredCnt > 0) restored.push('已清理' + expiredCnt + '项短期增益');
+                }
+                if (typeof updateCharacterAC === 'function') updateCharacterAC(false);
                 saveData();
                 renderAll();
                 const detail = [];
@@ -10625,6 +11795,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
                             ...(eq?.type === 'shield' ? {armorType:'shield',baseAc:2} : {}),
                             ...(['light','medium','heavy','shield'].includes(eq?.armorType) ? {armorType:eq.armorType} : {}),
                             ...(Number.isFinite(eq?.baseAc) ? {baseAc:eq.baseAc} : {}),
+                            magicBonus: Number(eq?.magicBonus) || 0,
                             isEquipped: !!eq?.isEquipped,
                             quantity: Number(eq?.quantity) || 1,
                             details: String(eq?.details || ''),
@@ -10660,7 +11831,30 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
                 renderAll();
             }
 
-            async function runStatusAiAssist(mode) {
+            function getStatusBarRecentChat(limit = 16) {
+                try {
+                    const ctx = window.top?.SillyTavern?.getContext?.()
+                        || window.parent?.SillyTavern?.getContext?.()
+                        || window.SillyTavern?.getContext?.();
+                    const chat = Array.isArray(ctx?.chat) ? ctx.chat : [];
+                    if (!chat.length) return '';
+                    return chat.slice(-limit).map((m, idx) => {
+                        const speaker = m.is_user ? '玩家' : (m.name || 'DM');
+                        const text = String(m.mes || '')
+                            .replace(/<details[\s\S]*?<\/details>/gi, ' ')
+                            .replace(/<[^>]+>/g, ' ')
+                            .replace(/\x60{3}[\s\S]*?\x60{3}/g, ' ')
+                            .replace(/\s+/g, ' ')
+                            .trim()
+                            .slice(0, 320);
+                        return text ? `[${idx + 1} ${speaker}] ${text}` : '';
+                    }).filter(Boolean).join('\n');
+                } catch (_) {
+                    return '';
+                }
+            }
+
+            async function runStatusAiAssist(mode, userFeedback = '') {
                 const statusEl = document.getElementById('status-ai-status');
                 const btns = document.querySelectorAll('#status-ai-assist-panel [data-status-ai]');
                 const setMsg = (txt, color = '#c9beab') => {
@@ -10696,9 +11890,128 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
                 btns.forEach(b => { b.disabled = true; });
                 setMsg('⏳ 正在调用 AI 生成并写入当前角色卡...');
                 try {
+                    const curFeatsText = [
+                        ...(characterData.features?.class || []).map(f => f.name),
+                        ...(characterData.features?.race || []).map(f => f.name),
+                        ...(characterData.features?.feats || []).map(f => f.name)
+                    ].filter(Boolean).join('、') || '暂无';
+                    const curGearText = [
+                        ...(characterData.inventory?.weapons || []).map(w => w.name + (w.magicBonus ? '(+' + w.magicBonus + ')' : '')),
+                        ...(characterData.inventory?.equipment || []).map(e => e.name + (e.magicBonus ? '(+' + e.magicBonus + ')' : ''))
+                    ].filter(Boolean).join('、') || '暂无';
+                    const curSpellsText = Object.entries(characterData.spells?.known || {})
+                        .filter(([_, arr]) => Array.isArray(arr) && arr.length)
+                        .map(([lv, arr]) => `${lv === '0' ? '戏法' : lv + '环'}:${arr.map(s => s.name).join('、')}`)
+                        .join('；') || '暂无';
+
+                    let systemPrompt = '';
+                    let userPrompt = '';
+                    let progressMsg = '正在调用 AI 生成...';
+                    let doneMsg = 'AI 补全完成！';
+
+                    if (mode === 'bio') {
+                        const recentChat = getStatusBarRecentChat(18);
+                        const existingBio = {
+                            background: characterData.background || '',
+                            alignment: characterData.alignment || '',
+                            appearance: characterData.appearance || {},
+                            personality: characterData.personality || {}
+                        };
+                        systemPrompt =
+                            '你是精通 D&D 跑团叙事的中文角色档案与传记作家。请严格使用自然、生动、有代入感的现代中文补全角色的背景、外貌、性格与人物传记。\n' +
+                            '核心要求：\n' +
+                            '1. 全程使用中文，不要输出英文原名或游戏规则术语（不要提技能数量、专长数量或英文水合）。\n' +
+                            '2. 人物传记（biography）、羁绊（bond）、特质（trait）必须紧密结合下方提供的「最近聊天剧情」与角色当前装备/身份，写出角色在当前冒险中的真实经历、与队友的关系及成长细节；若暂无聊天记录，则按种族、职业与背景合理创作。\n' +
+                            '3. 若消息中附带了角色立绘图片，请直接观察立绘中的发色、瞳色、体型、服饰与神态来撰写外貌栏（appearance），不要凭空编造与立绘矛盾的外貌。\n' +
+                            '4. 若玩家已有部分填写内容且未要求重写，请在保留原有设定的基础上自然润色补全。\n' +
+                            '严格只输出一个合法 JSON 对象，不要 markdown 代码块或多余文字。';
+                        userPrompt =
+                            `【角色基本信息】${summary}\n` +
+                            `【已有特性】${curFeatsText}\n` +
+                            `【已有装备】${curGearText}\n` +
+                            `【当前档案草稿】${JSON.stringify(existingBio)}\n` +
+                            (recentChat ? `【最近聊天剧情（传记与羁绊必须结合以下真实经历）】\n${recentChat}\n` : '') +
+                            `【玩家补充方向】${concept || '结合最新聊天剧情与角色形象，用中文补全背景、外貌细节、性格与传记'}\n` +
+                            `请严格按以下 JSON 结构输出（全部使用中文）：\n` +
+                            `{"background":"中文背景名","alignment":"中文阵营","appearance":{"gender":"","age":"","height":"","weight":"","eyes":"","skin":"","hair":"","description":"结合立绘与设定的外貌总述"},"personality":{"ideal":"理想","bond":"羁绊（结合队友与剧情）","flaw":"缺点","trait":"性格特质","biography":"结合最近冒险经历的人物传记（150-350字）"}}`;
+                        progressMsg = '正在结合最新聊天剧情与立绘撰写中文背景与传记...';
+                        doneMsg = '已结合聊天上下文完成中文背景与传记补全！';
+                    } else if (mode === 'features') {
+                        const recentChat = getStatusBarRecentChat(6);
+                        systemPrompt =
+                            '你是精通 D&D 2024（含 PHB 2024、艾伯伦：奇械锻炉 EFA、费伦英雄、启封奥秘、鸦阁魔域）的职业特性与专长构筑助手。\n' +
+                            '核心要求：\n' +
+                            '1. 官方特性、种族特质、专长请优先填写标准英文原名（前端会自动水合为官方中文名、图标、完整规则与预设 Tag）；仅玩家原创 Homebrew 条目需填写中文 name 与完整中文 details。\n' +
+                            '2. 严格匹配当前职业（如 2024 新版奇械师 1级工艺魔法 Tinker\'s Magic、2级仿制魔法物品 Replicate Magic Item，严禁套用 2014 注魔）、子职、种族（如战俑 Integrated Protection / Constructed Resilience / Sentry\'s Rest / Specialized Design）与等级，不多也不少。\n' +
+                            '3. 保留角色已有的合法特性与原创特性，只做查漏补缺与规范化。\n' +
+                            '严格只输出一个合法 JSON 对象。';
+                        userPrompt =
+                            `【角色基本信息】${summary}\n` +
+                            `【当前已有特性】${curFeatsText}\n` +
+                            (recentChat ? `【近期聊天参考】\n${recentChat}\n` : '') +
+                            `【玩家补充方向】${concept || '按 D&D 2024 官方规则补齐当前职业、种族与等级应有的特性与专长'}\n` +
+                            `请严格按以下 JSON 结构输出：\n` +
+                            `{"features":{"class":[{"name":"官方英文原名(如Second Wind, Action Surge, Tinker's Magic)","details":"仅原创需填中文描述"}],"race":[{"name":"官方英文原名(如Integrated Protection, Darkvision)"}],"feats":[{"name":"官方英文原名(如Alert, Savage Attacker)"}]}}`;
+                        progressMsg = '正在按 D&D 2024 官方库补全特性与专长...';
+                        doneMsg = '特性与专长已补全并自动水合官方库！';
+                    } else if (mode === 'spells') {
+                        systemPrompt =
+                            '你是精通 D&D 2024（含 PHB 2024、艾伯伦：奇械锻炉 EFA 新版奇械师、费伦英雄、启封奥秘）的施法者法术配置师。\n' +
+                            '核心要求：\n' +
+                            '1. 法术 name 请优先填写官方英文原名（前端会自动水合为官方中文名、学派、施法时间、射程、持续时间与完整规则）；仅原创法术需填写中文名与完整中文描述。\n' +
+                            '2. 严格遵守角色当前职业与等级的施法属性、法术位数量、戏法数量与准备法术上限（非施法职业则 ability 为 "none" 且 known 为空）。\n' +
+                            '严格只输出一个合法 JSON 对象。';
+                        userPrompt =
+                            `【角色基本信息】${summary}\n` +
+                            `【当前施法属性】${characterData.spells?.ability || 'none'} | 【已有法术】${curSpellsText}\n` +
+                            `【玩家补充方向】${concept || '按 D&D 2024 职业法术列表与当前等级补齐合理的戏法与准备法术'}\n` +
+                            `请严格按以下 JSON 结构输出：\n` +
+                            `{"spells":{"ability":"int|wis|cha|none","slots":{"1":2},"known":{"0":[{"name":"官方英文原名(如Mending, Fire Bolt, Guidance)"}],"1":[{"name":"官方英文原名(如Cure Wounds, Shield, Faerie Fire)","isPrepared":true}]}}}`;
+                        progressMsg = '正在按 D&D 2024 规则配置法术列表并水合官方库...';
+                        doneMsg = '法术列表已补全并自动对齐官方库！';
+                    } else if (mode === 'items') {
+                        const recentChat = getStatusBarRecentChat(12);
+                        systemPrompt =
+                            '你是精通 D&D 2024 装备、武器精通与魔法物品的中文军械师。\n' +
+                            '核心要求：\n' +
+                            '1. 武器与物品 name、details 全部使用准确自然的中文（如「纯白契约（长剑）」「闪避偏导系统（+1盾牌）」「链甲」）。\n' +
+                            '2. 必须优先贴合「最近聊天剧情」中角色实际获得、分配、改装或手持的武器与防具，保留玩家当前已有核心装备，不要擅自替换成不相关的起始装。\n' +
+                            '3. 准确填写攻伤属性（attackStat）、伤害骰（damage）、伤害类型（damageType）、魔化加值（magicBonus，如 +1 武器/盾牌填 1）、护甲类型（armorType: light|medium|heavy|shield）与基础护甲值（baseAc，盾牌填 2）。\n' +
+                            '严格只输出一个合法 JSON 对象。';
+                        userPrompt =
+                            `【角色基本信息】${summary}\n` +
+                            `【当前已有装备】${curGearText}\n` +
+                            (recentChat ? `【最近聊天剧情（装备变更以此为准）】\n${recentChat}\n` : '') +
+                            `【玩家补充方向】${concept || '结合最近聊天剧情与职业熟练补全武器、护甲、盾牌与随身物品'}\n` +
+                            `请严格按以下 JSON 结构输出：\n` +
+                            `{"inventory":{"weapons":[{"name":"中文武器名","attackStat":"str|dex|int|wis|cha","damage":"1d8","damageType":"挥砍","isProficient":true,"magicBonus":0,"properties":"灵巧/多用等","details":"中文说明"}],"equipment":[{"name":"中文装备名","type":"armor|shield|potion|item","armorType":"light|medium|heavy|shield","baseAc":16,"magicBonus":0,"isEquipped":true,"quantity":1,"details":"中文说明"}]}}`;
+                        progressMsg = '正在结合最新聊天剧情补全中文武器与装备...';
+                        doneMsg = '武器与物品已结合剧情补全！';
+                    } else {
+                        const recentChat = getStatusBarRecentChat(15);
+                        systemPrompt =
+                            '你是精通 D&D 2024（PHB 2024 + 奇械锻炉 EFA + 扩展书）的全能角色卡建卡助手。\n' +
+                            '分区语言要求：\n' +
+                            '1. 特性（features）与法术（spells）：官方条目优先填写英文原名（前端会自动水合为官方中文、图标与预设 Tag），原创填中文。\n' +
+                            '2. 装备（inventory）与背景/外貌/性格/传记（background/appearance/personality）：全部使用自然中文，并紧密结合最近聊天剧情与立绘外貌。\n' +
+                            '3. 严格遵守 D&D 2024 职业/种族/背景/等级的技能、豁免、专长与法术数量规则。\n' +
+                            '严格只输出一个合法 JSON 对象。';
+                        userPrompt =
+                            `【角色基本信息】${summary}\n` +
+                            `【当前已有特性】${curFeatsText}\n` +
+                            `【当前已有装备】${curGearText}\n` +
+                            (recentChat ? `【最近聊天剧情】\n${recentChat}\n` : '') +
+                            `【玩家补充方向】${concept || '结合最新聊天剧情与 D&D 2024 规则完成整卡补全'}\n` +
+                            `请严格按以下 JSON 结构输出：\n` +
+                            `{"name":"","class":"","level":1,"race":"","background":"中文背景","alignment":"中文阵营","languages":"通用语","maxHp":12,"stats":{"str":16,"dex":14,"con":14,"int":10,"wis":12,"cha":8},"proficiencies":{"savingThrows":[],"skills":[],"expertises":[],"weaponAndArmor":[],"tools":[]},"features":{"class":[{"name":"官方英文原名"}],"race":[{"name":"官方英文原名"}],"feats":[{"name":"官方英文原名"}]},"spells":{"ability":"none","slots":{"1":0},"known":{"0":[{"name":"官方英文原名"}],"1":[{"name":"官方英文原名","isPrepared":true}]}},"inventory":{"weapons":[{"name":"中文武器名","attackStat":"str","damage":"1d8","damageType":"挥砍","isProficient":true,"magicBonus":0,"properties":"","details":""}],"equipment":[{"name":"中文装备名","type":"armor|shield|potion|item","armorType":"medium","baseAc":14,"magicBonus":0,"isEquipped":true,"quantity":1,"details":""}]},"appearance":{"gender":"","age":"","height":"","weight":"","eyes":"","skin":"","hair":"","description":""},"personality":{"ideal":"","bond":"","flaw":"","trait":"","biography":""}}`;
+                        progressMsg = '正在结合最新聊天与 D&D 2024 官方库进行整卡补全...';
+                        doneMsg = '整卡补全完成并已自动对齐官方库！';
+                    }
+
+                    setMsg(progressMsg);
                     const ordered_prompts = [
-                        { role: 'system', content: '你是精通 D&D 2024 的角色卡助手。请严格只输出一个合法 JSON 对象，中文填写。' },
-                        { role: 'user', content: `当前角色：${summary}\n玩家方向/想法：${concept || '贴合当前职业与背景自动补全'}\n请严格按以下 JSON 结构输出（只填需要更新的内容）：\n${schemaHint}` }
+                        { role: 'system', content: systemPrompt },
+                        { role: 'user', content: userPrompt }
                     ];
                     const raw = useHub
                         ? await apiHub.callAi({ moduleKey: 'statusbar', messages: ordered_prompts, should_silence: true })
@@ -10710,7 +12023,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
                         });
                     const parsed = extractStatusAiJson(raw);
                     applyStatusAiData(mode, parsed);
-                    setMsg('✅ AI 帮填完成并已保存到当前角色卡！', '#8fe3a1');
+                    setMsg(doneMsg, '#8fe3a1');
                 } catch (err) {
                     console.error('[StatusBar AI Assist]', err);
                     setMsg('❌ AI 帮填失败：' + (err?.message || String(err)), '#ff8c8c');

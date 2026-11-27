@@ -125,6 +125,29 @@ for(const [index,contents]of dmRuntimeCases.entries()){
  currentBook.entries[207976].content+='\n手写的额外主持规则';
  check(context.planDndWorldbook(currentBook,patches).find(p=>p.uid===207976).action==='','DM edits outside owned setting blocks still require a choice: '+index);
 }
+const directorRules=JSON.parse(fs.readFileSync(path.join(root,latest.worldbook_director_path),'utf8'));
+const v18Book=JSON.parse(fs.readFileSync(path.join(root,latest.worldbook_v18_path),'utf8'));
+const konataUid=781507,artificerUid=781508,paceUid=781509;
+const weakKonata=directorRules.previousKonata.replace('</DM人设规则>',presence.weak+'\n</DM人设规则>');
+const renamedKonata={uid:950,comment:'我的主持人',content:weakKonata,disable:true,displayIndex:27};
+const occupied={uid:artificerUid,comment:'我的法术笔记',content:'自己的正文',disable:true};
+const directorFixture={entries:{950:renamedKonata,[artificerUid]:occupied}};
+const directorPlan=(book,keep=[])=>context.planDirectorWorldbook(book,[],directorRules,keep);
+const firstDirectorPlan=directorPlan(directorFixture);
+const konataPatch=firstDirectorPlan.find(p=>p.uid===950);
+check(konataPatch?.action==='replace'&&konataPatch.content.includes(presence.weak.trim())&&!firstDirectorPlan.some(p=>p.uid===konataUid),'director updates a fully renamed Konata at the host-assigned UID and preserves weak presence');
+const movedArtificer=firstDirectorPlan.find(p=>p.template?.comment===directorRules.entries[artificerUid].comment);
+check(movedArtificer?.action==='add'&&movedArtificer.uid>paceUid&&!firstDirectorPlan.some(p=>p.uid===artificerUid),'occupied director UID is preserved and the new rule gets a free UID');
+const installedDirector=structuredClone(directorFixture);
+for(const row of firstDirectorPlan){
+ if(row.action==='replace')installedDirector.entries[row.uid].content=row.content;
+ if(row.action==='add')installedDirector.entries[row.uid]={...row.template,content:row.content};
+}
+check(directorPlan(installedDirector).every(p=>p.action==='current')&&installedDirector.entries[950].comment==='我的主持人'&&installedDirector.entries[950].disable,'recheck recognizes all installed rules, including renamed and reassigned entries');
+installedDirector.entries[movedArtificer.uid].content+='\n个人补充';
+check(directorPlan(installedDirector).find(p=>p.uid===movedArtificer.uid).action===''&&directorPlan(installedDirector,[movedArtificer.uid]).find(p=>p.uid===movedArtificer.uid).action==='keep','keep choice uses the real relocated UID for a personal director rule edit');
+const protectedOldRule={entries:{13:{uid:13,content:directorRules.retiredMonsterRule+' 我的批注'}}};
+check(directorPlan(protectedOldRule).every(p=>p.uid!==13),'personally edited legacy monster instruction is retained');
 const unrelatedTag={entries:Object.fromEntries(patches.map(p=>[p.uid,{uid:p.uid,content:p.content}]))};
 unrelatedTag.entries[6].content+=presence.weak;
 check(context.planDndWorldbook(unrelatedTag,patches).find(p=>p.uid===6).action==='','DM markers in unrelated rules are not ignored');
@@ -195,6 +218,8 @@ if(baselinePath){
 
 const selected=latest.components.filter(c=>['c3c9ad44-9e9b-4c6e-ae93-f2b098a20125','480d6777-f90d-4eba-a811-64cb2f1ffb00','736c0e4e-67b4-4113-a021-b3890714ba28','01c632e5-1071-4a08-aebd-6a0e5424ea99','36bab6c1-2a4d-44de-b9a7-256c8a68c50d',...archiveIds].includes(c.id));
 const fixtureManifest={...latest,components:selected,empty_regexes:latest.empty_regexes.filter(c=>archiveIds.includes(c.id))};
+// Historical upgrade fixtures serve only the rules introduced by that release.
+delete fixtureManifest.worldbook_director_path;
 const v18Bootstrap=process.argv.includes('--v18-bootstrap');
 if(!v18Bootstrap){delete fixtureManifest.v18_components;delete fixtureManifest.worldbook_v18_path;}
 const withWorldbook=process.argv.includes('--worldbook');
@@ -418,6 +443,25 @@ addEventListener('DOMContentLoaded',async()=>{
     await install();
     assert([207976,781426].every(uid=>fixtureBook.entries[uid].content.includes('新发布的主持规则')&&fixtureBook.entries[uid].content.includes('【弱存在感】'))&&fixtureBook.entries[781426].content.includes('保留自定义 DM\\n字面字符 $&'),'UI install preserves presence and custom profile while updating actual rule');
     await check();assert(q('.dpu-install').disabled,'repeat check after real rule update is current');
+  }
+  if(${withWorldbook&&!bootstrap}){
+    remoteManifest.worldbook_v18_path=${jsJSON(latest.worldbook_v18_path)};
+    remoteManifest.worldbook_director_path=${jsJSON(latest.worldbook_director_path)};
+    const director=${jsJSON(directorRules)},v18=${jsJSON(v18Book)};
+    remoteSources[remoteManifest.worldbook_v18_path]=JSON.stringify(v18);
+    remoteSources[remoteManifest.worldbook_director_path]=JSON.stringify(director);
+    for(const p of [...v18.patches,...director.patches])fixtureBook.entries[p.uid]={...(fixtureBook.entries[p.uid]||{}),uid:p.uid,content:p.previous};
+    fixtureBook.entries[781504]={...v18.entries[781504],uid:781504};
+    fixtureBook.entries[950]=${jsJSON(renamedKonata)};
+    fixtureBook.entries[781508]=${jsJSON(occupied)};
+    const countBefore=saves;
+    await check();await install();
+    const artifact=Object.values(fixtureBook.entries).find(e=>e.comment===director.entries[781508].comment);
+    assert(saves===countBefore+1&&artifact?.uid>781509&&fixtureBook.entries[781508].content==='自己的正文','director installation allocates a new UID without overwriting the user entry');
+    const persona=fixtureBook.entries[950];
+    assert(persona.comment==='我的主持人'&&persona.disable&&persona.displayIndex===27&&persona.content.includes('【弱存在感】')&&persona.content.includes('izumi konata'),'director installation updates the renamed persona in place, retaining its name, switch, order and presence');
+    const bookWrites=bookSaves;await check();
+    assert(q('.dpu-install').disabled&&bookSaves===bookWrites&&Object.values(fixtureBook.entries).filter(e=>e.comment===artifact.comment).length===1,'director recheck is current and creates no duplicate');
   }
   assert(errors.length===0,'no browser errors');
   assert(calls.filter(c=>c.url.startsWith('https://')).every(c=>c.method==='GET'&&!c.body),'remote server receives only GET requests without card data');

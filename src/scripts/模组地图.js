@@ -981,9 +981,10 @@ function createModuleRunnerCore(options = {}) {
     return META_TEXT_RE.test(String(text || '').trim());
   }
 
+  /* __dndBg3Act1ModuleV4 */
   function encodeImgPath(relPath) {
     if (!relPath) return '';
-    if (/^https?:\/\//i.test(relPath)) return relPath;
+    if (/^https?:\/\//i.test(relPath) || /^\//.test(relPath)) return relPath;
     return BASE_URL + '/img/' + String(relPath).split('/').map(seg => encodeURIComponent(seg)).join('/');
   }
 
@@ -1732,6 +1733,139 @@ function createModuleRunnerCore(options = {}) {
     return lines.join('\n');
   }
 
+
+  /* __dndWorldbookStatblockCoreV1 */
+  function lookupBestiaryMonster(enc, monsterBank) {
+    if (!enc || !monsterBank) return null;
+    const rawName = String(enc.name || '').trim();
+    const rawEng = String(enc.ENG_name || enc.engName || '').trim();
+    const src = String(enc.source || '').trim().toUpperCase();
+    const candidates = [];
+    if (rawName) {
+      if (src) candidates.push(`${rawName.toLowerCase()}|${src}`);
+      candidates.push(`${rawName.toLowerCase()}|XMM`, `${rawName.toLowerCase()}|MM`, rawName.toLowerCase());
+    }
+    if (rawEng) {
+      if (src) candidates.push(`${rawEng.toLowerCase()}|${src}`);
+      candidates.push(`${rawEng.toLowerCase()}|XMM`, `${rawEng.toLowerCase()}|MM`, rawEng.toLowerCase());
+    }
+    for (const k of candidates) {
+      if (monsterBank[k]) return monsterBank[k];
+    }
+    return null;
+  }
+
+  function hasCompleteHomebrewStatBlock(enc) {
+    const sb = enc?.statBlock;
+    if (!sb || typeof sb !== 'object') return false;
+    const hasAb = sb.abilities && typeof sb.abilities === 'object' && sb.abilities.str != null && sb.abilities.dex != null;
+    const hasAct = Array.isArray(sb.actions) && sb.actions.length > 0;
+    return Boolean(hasAb && hasAct && (sb.hp != null || enc.hp != null) && (sb.ac != null || enc.ac != null));
+  }
+
+  function buildFallbackStatBlock(enc) {
+    const crStr = String(enc?.cr ?? '1');
+    const crNum = crStr.includes('/') ? (Number(crStr.split('/')[0]) / (Number(crStr.split('/')[1]) || 1)) : (Number(crStr) || 1);
+    const pb = crNum >= 17 ? 6 : crNum >= 13 ? 5 : crNum >= 9 ? 4 : crNum >= 5 ? 3 : 2;
+    const baseAc = Number(enc?.ac) || Math.min(20, 12 + Math.floor(crNum / 2));
+    const baseHp = Number(enc?.hp) || Math.max(8, Math.round(crNum * 18 + 10));
+    const mainStat = Math.min(22, 12 + Math.floor(crNum / 2));
+    const atkBonus = Math.floor((mainStat - 10) / 2) + pb;
+    return {
+      name: enc?.name || '未知敌人',
+      ENG_name: enc?.ENG_name || '',
+      size: '中型',
+      type: '生物',
+      alignment: '中立邪恶',
+      ac: baseAc,
+      acNote: '天生护甲/防具',
+      hp: baseHp,
+      hpFormula: '',
+      speed: '步行 30 尺',
+      cr: crStr,
+      pb,
+      abilities: { str: mainStat, dex: 12, con: 12 + Math.min(6, Math.floor(crNum / 3)), int: 10, wis: 10, cha: 10 },
+      saves: '',
+      skills: '',
+      resistances: '',
+      immunities: '',
+      senses: `被动察觉 ${10}`,
+      languages: '通用语',
+      traits: [],
+      actions: [
+        { name: '常规攻击', desc: enc?.attack ? String(enc.attack) : `近战或远程攻击：命中 +${atkBonus}，伤害 1d8+${Math.max(1, atkBonus - pb)}。` },
+      ],
+      bonusActions: [],
+      reactions: [],
+    };
+  }
+
+  function formatHomebrewStatBlock(enc) {
+    const sb = hasCompleteHomebrewStatBlock(enc) ? enc.statBlock : { ...buildFallbackStatBlock(enc), ...(enc?.statBlock || {}) };
+    const mod = (v) => {
+      const n = Math.floor(((Number(v) || 10) - 10) / 2);
+      return n >= 0 ? `+${n}` : `${n}`;
+    };
+    const ab = sb.abilities || {};
+    const stats = `力量${ab.str ?? 10}(${mod(ab.str ?? 10)}) 敏捷${ab.dex ?? 10}(${mod(ab.dex ?? 10)}) 体质${ab.con ?? 10}(${mod(ab.con ?? 10)}) 智力${ab.int ?? 10}(${mod(ab.int ?? 10)}) 感知${ab.wis ?? 10}(${mod(ab.wis ?? 10)}) 魅力${ab.cha ?? 10}(${mod(ab.cha ?? 10)})`;
+    const countPrefix = Number(enc?.count) > 1 ? `${enc.count}× ` : '';
+    const titleName = sb.name || enc?.name || '原创敌人';
+    const eng = sb.ENG_name || enc?.ENG_name || '';
+    const typeLine = [sb.size || '中型', sb.type || '生物', sb.alignment || ''].filter(Boolean).join('·');
+    const crVal = sb.cr ?? enc?.cr ?? '?';
+    const acVal = `${sb.ac ?? enc?.ac ?? '?'}${sb.acNote ? ` (${sb.acNote})` : ''}`;
+    const hpVal = `${sb.hp ?? enc?.hp ?? '?'}${sb.hpFormula ? ` (${sb.hpFormula})` : ''}`;
+    const parts = [
+      `▸ **${countPrefix}${titleName}${eng ? ` (${eng})` : ''}** [原创 Stat Block | ${typeLine} | CR ${crVal}${sb.pb ? ` | PB +${sb.pb}` : ''}]`,
+      `  防御与生命: AC ${acVal} | HP ${hpVal} | 速度: ${sb.speed || '步行 30 尺'}`,
+      `  属性: ${stats}`,
+    ];
+    if (sb.saves) parts.push(`  豁免: ${sb.saves}`);
+    if (sb.skills) parts.push(`  技能: ${sb.skills}`);
+    if (sb.resistances) parts.push(`  伤害抗性: ${sb.resistances}`);
+    if (sb.immunities) parts.push(`  伤害/状态免疫: ${sb.immunities}`);
+    if (sb.vulnerabilities) parts.push(`  伤害易伤: ${sb.vulnerabilities}`);
+    if (sb.senses) parts.push(`  感官: ${sb.senses}`);
+    if (sb.languages) parts.push(`  语言: ${sb.languages}`);
+    const fmtList = (arr) => (Array.isArray(arr) ? arr : [])
+      .filter(x => x && (x.name || x.desc))
+      .map(x => `[${x.name || '能力'}] ${x.desc || ''}`)
+      .join('；');
+    for (const [k, lbl] of [['traits', '特质'], ['actions', '动作'], ['bonusActions', '附赠动作'], ['reactions', '反应'], ['legendaryActions', '传奇动作']]) {
+      const txt = fmtList(sb[k]);
+      if (txt) parts.push(`  ${lbl}: ${txt}`);
+    }
+    if (enc?.tactics) parts.push(`  战术倾向: ${enc.tactics}`);
+    return parts.join('\n');
+  }
+
+  function collectEncounterStatblocks(encounters, monsterBank) {
+    if (!Array.isArray(encounters) || !encounters.length) return '';
+    const seen = new Set();
+    const blocks = [];
+    for (const enc of encounters) {
+      if (!enc || !enc.name) continue;
+      const key = String(enc.name).trim().toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const preferOfficial = enc.sourceType !== 'homebrew' || !hasCompleteHomebrewStatBlock(enc);
+      const official = preferOfficial ? lookupBestiaryMonster(enc, monsterBank) : null;
+      if (official) {
+        const formatted = formatMonsterStatblock(official);
+        if (formatted) {
+          const countTag = Number(enc.count) > 1 ? `（本场数量：${enc.count}）` : '';
+          const srcTag = `[官方 ${official.source || enc.source || 'MM'}]`;
+          const firstNl = formatted.indexOf('\n');
+          const header = firstNl >= 0 ? `${formatted.slice(0, firstNl)} ${srcTag}${countTag}${formatted.slice(firstNl)}` : `${formatted} ${srcTag}${countTag}`;
+          blocks.push(enc.tactics ? `${header}\n  战术倾向: ${enc.tactics}` : header);
+          continue;
+        }
+      }
+      blocks.push(formatHomebrewStatBlock(enc));
+    }
+    return blocks.join('\n\n');
+  }
+
   function collectMonsterStatblocks(rooms, monsterBank) {
     const seen = new Set();
     const lines = [];
@@ -1767,15 +1901,34 @@ function createModuleRunnerCore(options = {}) {
     const explored = new Set(state.exploredRooms || (curRoom ? [curRoom.id] : []));
     const cleared = new Set(state.clearedRooms || []);
 
+    /* __dndWorldbookStatblockV1 */
     const sections = [];
     const details = [];
+    const statblocks = [];
     const lookahead = [];
+    const isSandboxMode = String(state.moduleId || compiledAdv.id || '').toUpperCase() === 'SANDBOX-DIY';
+    const directorSpec = !customField && map && (state.svgViewMode || !map.imageUrl) && (
+      (isSandboxMode ? state.sandboxData?.scenes?.find(sc => sc.id === curRoom?.id)?.svgSpec : null)
+      || curRoom?.svgSpec || state.adHocSvgMaps?.[`${map.id}:${curRoom?.id || ''}`]);
+    const isOfficialCustom = !isSandboxMode && Boolean(map?.isCustomZone || map?.id === '__custom_zone__' || curRoom?.isCustomArea);
     const kindLabel = map?.mapKind === 'overworld' ? '区域大地图与野外遭遇' : map?.mapKind === 'settlement' ? '城镇聚落导览' : '战术探索地城';
 
-    sections.push(`### 🗺️ 【D&D 官方模组运行导航与原版地城引擎 (含提前一步预载)】
+    if (isSandboxMode) {
+      const sb = state.sandboxData || {};
+      sections.push(`### 🎲 【D&D 2024 原创沙盒导演导航】
+当前战役：《${sb.campaignTitle || compiledAdv.name}》 | 世界基调：${sb.tone || '剑湾标准奇幻'}
+当前场景：${curRoom ? `[#${curRoom.id}] ${curRoom.name}${curRoom.ENG_name ? ` (${curRoom.ENG_name})` : ''}` : '起始画布'}`);
+    } else if (isOfficialCustom) {
+      const anchor = state.lastOfficialAnchor ? ` | 主线切入锚点：${state.lastOfficialAnchor}` : '';
+      sections.push(`### ✨ 【D&D 2024 官模自定义扩展场景导航】
+所属官方模组：《${compiledAdv.name}》${compiledAdv.ENG_name ? ` (${compiledAdv.ENG_name})` : ''}${anchor}
+当前自定义场景：${curRoom ? `[#${curRoom.id}] ${curRoom.name}${curRoom.ENG_name ? ` (${curRoom.ENG_name})` : ''}` : '自定义区域'}`);
+    } else {
+      sections.push(`### 🗺️ 【D&D 官方模组运行导航与原版地城引擎 (含提前一步预载)】
 当前运行模组：《${compiledAdv.name}》${compiledAdv.ENG_name ? ` (${compiledAdv.ENG_name})` : ''}${compiledAdv.level ? ` [适用等级: ${compiledAdv.level.start}-${compiledAdv.level.end}级]` : ''}
 当前章节：${chapter?.name || '第一章'} | 当前场景：${map?.title || ''} (#${map?.id || ''}, ${kindLabel})
 队伍当前位置：${curRoom ? `[#${curRoom.id}] ${curRoom.name}${curRoom.ENG_name ? ` (${curRoom.ENG_name})` : ''}` : '场景入口'}`);
+    }
 
     // Section 1: Global Campaign Foundation + Current Chapter Overview
     const baseBlocks = [];
@@ -1798,7 +1951,7 @@ function createModuleRunnerCore(options = {}) {
     // Section 2: Current Floor / Scene Topology
     if (map) {
       let battleCoordGuide = '';
-      if (!customField && map.mapKind !== 'overworld' && map.imageUrl) {
+      if (!customField && !directorSpec && map.mapKind !== 'overworld' && map.imageUrl) {
         const { pxPerFt, offsetX: ox, offsetY: oy } = resolveMapScale(map);
         const wFt = Math.max(25, Math.round((((map.width || 1400) - ox) / pxPerFt) / 5) * 5);
         const hFt = Math.max(25, Math.round((((map.height || 1400) - oy) / pxPerFt) / 5) * 5);
@@ -1829,10 +1982,22 @@ ${formatFloorTopologyText(map, { ...state, currentRoomId: curRoom?.id, exploredR
       const roomStatus = cleared.has(curRoom.id) ? '（注：该区域此前已被标记为清理完毕，请勿重复刷新已击杀的固定守卫）' : '';
       const curMonsterText = collectMonsterStatblocks([curRoom], monsterBank);
 
-      sections.push(`#### 【三、当前所在位置原版完整数据 (Step N — Current Area Full RAW Data)】
+        sections.push(`#### 【三、当前所在位置完整数据 (Step N)】
 当前位置标识：[#${curRoom.id}] **${curRoom.name}**${curRoom.ENG_name ? ` (${curRoom.ENG_name})` : ''} ${roomStatus}
 ${curRoom.fullText || curRoom.dmDetails || '（无详细文本）'}`);
-      if (curMonsterText) details.unshift(`##### 【当前位置关联生物原版数据卡】\n${curMonsterText}`);
+
+      // Dedicated Stat Block entry (Entry 3): Official MM/XMM or Complete Homebrew Stat Block
+      const activeSbScene = isSandboxMode
+        ? (state.sandboxData?.scenes || []).find(s => s.id === curRoom.id)
+        : (isOfficialCustom ? (state.customModuleAreas?.[state.moduleId]?.areas || []).find(a => a.id === curRoom.id) : null);
+      const customEncList = Array.isArray(activeSbScene?.encounters) && activeSbScene.encounters.length
+        ? activeSbScene.encounters
+        : (Array.isArray(curRoom.encounters) ? curRoom.encounters : []);
+      const customStatText = collectEncounterStatblocks(customEncList, monsterBank);
+      const combinedStats = [customStatText, curMonsterText].filter(Boolean).join('\n\n');
+      if (combinedStats) {
+        statblocks.push(`### ⚔️ 【当前战区敌人完整 D&D 2024 Stat Block】\n以下数据卡已匹配官方 2024 MM 或完整原创面板，战斗结算（命中/豁免/伤害/特质/免疫）请严格照此执行：\n\n${combinedStats}`);
+      }
 
       // Gather 1-Step Lookahead Rooms (Step N+1):
       // 1) All direct 1-hop neighbors in current map
@@ -1900,7 +2065,9 @@ DM 主持指引：以下为队伍当前位置**下一步可直接进入或触发
 
     // Section 5: Available Maps Index & AI Autonomous Progression + Tactical Battle Map Protocol
     const allMapsSummary = compiledAdv.maps.map(m => `[#${m.id}] ${m.chapterName}·${m.title}(${m.rooms.length}节点)`).join('、');
-    const battleMapHint = customField ? `- 当前已启用自定义遭遇战场，沿用以下局部地形、单位站位与距离（左上为 0,0，单位尺，每格5尺）。移动只写 pos:x,y，不使用模组房间坐标；照常增减HP、切换行动者、结束战斗。\n${customField.terrain}\n当前单位：${JSON.stringify((state.liveBattleUnits || state.battleOverride.state.units).map(u => ({id:u.id,pos:u.pos,hp:u.hp,next:u.next}))) }` : (map?.mapKind === 'overworld' || !map?.imageUrl)
+    const battleMapHint = customField ? `- 当前已启用自定义遭遇战场，沿用以下局部地形、单位站位与距离（左上为 0,0，单位尺，每格5尺）。移动只写 pos:x,y，不使用模组房间坐标；照常增减HP、切换行动者、结束战斗。\n${customField.terrain}\n当前单位：${JSON.stringify((state.liveBattleUnits || state.battleOverride.state.units).map(u => ({id:u.id,pos:u.pos,hp:u.hp,next:u.next}))) }` : directorSpec
+      ? '沿用当前临场战术图，以尺为单位，从当前站位按本轮实际变化移动，不另绘战场。'
+      : (map?.mapKind === 'overworld' || !map?.imageUrl)
       ? `- **无官方战术网格图时的 LLM 动态 SVG 战场绘制协议**：
   当前节点为野外/无官方战术网格遭遇。当进入战斗时，用 \`<battle-delta>\`，第一行 \`@start\`，随后绘制当前场景的 **SVG 战术地形与视线阻挡墙体**（单位坐标以尺 ft 为单位，1格=5尺）：
   \`\`\`
@@ -1927,7 +2094,7 @@ ${battleMapHint}
   \`<!-- dnd-map: {"map":"目标地图ID","room":"目标区域ID","reveal":["新揭开的区域ID"],"clear":["已清理完毕的区域ID"]} -->\`
   （示例：队伍从地精伏击 #00e 追击抵达克拉摩窝点 1.洞口 #01b 时输出：\`<!-- dnd-map: {"map":"1ab","room":"01b","reveal":["01b"],"clear":["00e"]} -->\`）`);
 
-    if (!customField && map && map.mapKind !== 'overworld' && !curRoom?.isStoryNode) {
+    if (!customField && !directorSpec && map && map.mapKind !== 'overworld' && !curRoom?.isStoryNode) {
       const seeded = state.aiSeededMaps?.[map.id];
       const liveUnits = Array.isArray(state.liveBattleUnits)
         ? state.liveBattleUnits
@@ -1967,8 +2134,16 @@ ${battleMapHint}
    \`\`\``);
     }
 
+    if (directorSpec) {
+      const _svgSpec = directorSpec;
+        const wFt = _svgSpec.widthFt || 90, hFt = _svgSpec.heightFt || 65;
+        const coverList = (_svgSpec.polys || []).map(p => p.label).filter(Boolean).slice(0, 8).join('、');
+        const propList = (_svgSpec.props || []).map(p => p.label).filter(Boolean).slice(0, 8).join('、');
+        const modeTag = String(state.moduleId || '').toUpperCase() === 'SANDBOX-DIY' ? '原创沙盒模式' : (map.isCustomZone || curRoom?.isCustomArea ? '官模自定义扩展区域' : (!map.imageUrl ? '官模无图自动兜底' : '官模临场战术图'));
+        sections.push(`#### 【当前临场 SVG 战术图坐标系（${modeTag}）】\n- 当前激活临场矢量战术图「${_svgSpec.title || curRoom?.name || ''}」，尺寸 **${wFt}×${hFt} ft**（5ft/格，合法坐标 x: 0~${wFt - 5}, y: 0~${hFt - 5}）。\n${coverList ? '- 地形与掩体：' + coverList + '\n' : ''}${propList ? '- 场景物件：' + propList + '\n' : ''}${_svgSpec.tacticalSummary ? '- 战术要点：' + _svgSpec.tacticalSummary + '\n' : ''}- 本场景所有战斗位移与 <battle-delta> 坐标必须严格落在此 ${wFt}×${hFt} ft 网格内。`);
+    }
     const mainText = sections.join('\n\n') + '\n新遭遇首次战场记录必须用 battle-delta，第一行 @start，并列全体已确认参战者、先攻、当前HP、位置和行动者。后续只写变化，结束显式 @end。不要恢复旧 battle 历史，不重结算伤害或资源。';
-    return { main: mainText, details: details.join('\n\n'), lookahead: lookahead.join('\n\n') };
+    return { main: mainText, statblocks: statblocks.join('\n\n'), details: details.join('\n\n'), lookahead: lookahead.join('\n\n') };
   }
 
   function buildModuleWorldbookPrompt(compiledAdv, state = {}, monsterBank = {}) {
@@ -3006,7 +3181,7 @@ ${battleMapHint}
   function getPresetSvgMapForNode(room, map) {
     if (!room) return null;
     if (PRESET_SVG_SPECS[room.id]) return PRESET_SVG_SPECS[room.id];
-    if (room.isStoryNode || map?.mapKind === 'overworld') {
+    if (room.isStoryNode || map?.mapKind === 'overworld' || !map?.imageUrl || map.imageUrl.startsWith('https://bg3.wiki/')) {
       const isCave = /洞|矿|穴|墓|殿|堡/.test(room.name || '');
       return {
         title: `${room.name} · 战术遭遇地图`,
@@ -3228,7 +3403,11 @@ ${battleMapHint}
       </filter>
     </defs>`);
 
+    /* __dndSandboxAndCatalogV11 */
     svgParts.push(`<rect width="${widthPx}" height="${heightPx}" fill="url(#bgGrad)"/>`);
+    if (spec.bgImageUrl) {
+      svgParts.push(`<image href="${esc(spec.bgImageUrl)}" x="0" y="0" width="${widthPx}" height="${heightPx}" preserveAspectRatio="xMidYMid slice" opacity="0.88"/>`);
+    }
 
     // 1. Paths (Roads, Streams, Trails)
     for (const p of spec.paths || []) {
@@ -4307,6 +4486,11 @@ ${battleMapHint}
     extractEntityRefs,
     renderEntriesToText,
     formatMonsterStatblock,
+    lookupBestiaryMonster,
+    hasCompleteHomebrewStatBlock,
+    buildFallbackStatBlock,
+    formatHomebrewStatBlock,
+    collectEncounterStatblocks,
     polygonDistance,
     pointInPolygon,
     compassDirection,
@@ -4411,26 +4595,354 @@ function createModuleRunnerSync(core, host, api) {
     return res.json();
   }
 
+
+
+  const SANDBOX_ADV_META = {
+    id: 'SANDBOX-DIY',
+    name: '🎲 原创沙盒模式（边玩边写 · SVG/AI地图）',
+    ENG_name: 'Original Sandbox Director (Procedural SVG & AI Map)',
+    source: 'SANDBOX',
+    level: { start: 1, end: 20 },
+    storyline: '原创沙盒',
+    published: '2026-01-01',
+    __isSandbox: true,
+  };
+
+  function defaultSandboxData() {
+    return {
+      campaignTitle: '原创沙盒战役',
+      worldBrief: '',
+      tone: '剑湾标准奇幻',
+      hub: '',
+      factions: [],
+      quests: [],
+      npcs: [],
+      scenes: [
+        {
+          id: 'sb_scene_1',
+          name: '1. 起始空画布（点击按剧情画图）',
+          ENG_name: 'Starter Canvas',
+          theme: 'dungeon',
+          isStarterPlaceholder: true,
+          connections: [],
+          readAloud: '当前为空白沙盒画布。点击底部「⚡ 按剧情画新图」或打开「🎲 沙盒导演」，即可结合最新聊天一键生成当前战图。',
+          dmSecrets: '',
+          loot: '',
+          encounters: [],
+          svgSpec: {
+            title: '起始空画布 · 点击按最新剧情画图',
+            widthFt: 80,
+            heightFt: 60,
+            theme: 'dungeon',
+            paths: [],
+            polys: [{ type: 'stone', points: [[10, 10], [70, 10], [70, 50], [10, 50]], label: '待生成战区' }],
+            walls: [
+              { x1: 10, y1: 10, x2: 70, y2: 10 },
+              { x1: 70, y1: 10, x2: 70, y2: 50 },
+              { x1: 10, y1: 10, x2: 10, y2: 50 },
+              { x1: 10, y1: 50, x2: 70, y2: 50 },
+            ],
+            props: [],
+            bgImageUrl: '',
+          },
+        },
+      ],
+    };
+  }
+
+  function isLegacyPlaceholderScene(sc) {
+    if (!sc || typeof sc !== 'object') return false;
+    if (sc.isStarterPlaceholder) return true;
+    const n = String(sc.name || '').trim();
+    return /^(?:d+.s*)?(?:断齿酒馆|崩塌的维修隧道|奥法引擎室|橡木十字路口（起始据点）|起始空画布（点击按剧情画图）)$/.test(n);
+  }
+
+  function buildSandboxRawAdventure(sb) {
+    const data = sb && Array.isArray(sb.scenes) && sb.scenes.length ? sb : defaultSandboxData();
+    const factionBlock = (data.factions || []).length ? '【主要势力与阵营】\n' + data.factions.map(f => '- ' + f).join('\n') : '';
+    const questBlock = (data.quests || []).length ? '【当前活跃任务与伏笔】\n' + data.quests.map(q => '- ' + q).join('\n') : '';
+    const npcBlock = (data.npcs || []).length ? '【关键 NPC】\n' + data.npcs.map(n => '- ' + n).join('\n') : '';
+    const scenes = data.scenes;
+    const sceneById = new Map(scenes.map(s => [s.id, s]));
+    const roomEntries = scenes.map((sc, idx) => {
+      const encLines = (sc.encounters || []).map(e =>
+        `- ${e.count || 1}× ${e.name}（CR ${e.cr ?? '?'} | HP ${e.hp ?? '?'} | AC ${e.ac ?? '?'} | 攻击：${e.attack || '常规攻击'} | 战术：${e.tactics || '常规作战'}）`
+      );
+      const customLinks = Array.isArray(sc.connections) && sc.connections.length
+        ? sc.connections.map(cid => sceneById.get(cid)).filter(Boolean).map(t => `可前往 {@area ${t.name}|${t.id}}。`)
+        : [];
+      const fallbackLinks = [];
+      if (!customLinks.length) {
+        if (idx > 0) fallbackLinks.push(`可返回 {@area ${scenes[idx - 1].name}|${scenes[idx - 1].id}}。`);
+        if (idx + 1 < scenes.length) fallbackLinks.push(`可前往 {@area ${scenes[idx + 1].name}|${scenes[idx + 1].id}}。`);
+      }
+      return {
+        type: 'section',
+        id: sc.id,
+        name: sc.name,
+        ENG_name: sc.ENG_name || sc.name,
+        entries: [
+          ...(sc.readAloud ? [{ type: 'insetReadaloud', entries: [sc.readAloud] }] : []),
+          ...(sc.dmSecrets ? [`【DM 隐秘与检定】${sc.dmSecrets}`] : []),
+          ...(encLines.length ? ['【本区遭遇配置（已按队伍等级匹配 CR）】\n' + encLines.join('\n')] : []),
+          ...(sc.loot ? [`【战利品与线索】${sc.loot}`] : []),
+          [...customLinks, ...fallbackLinks].filter(Boolean).join(' '),
+        ].filter(Boolean),
+      };
+    });
+    const regions = scenes.map((sc, i) => {
+      const col = i % 4, row = Math.floor(i / 4);
+      const x1 = 60 + col * 240, y1 = 60 + row * 220;
+      return { area: sc.id, points: [[x1, y1], [x1 + 200, y1], [x1 + 200, y1 + 170], [x1, y1 + 170]] };
+    });
+    return {
+      data: [
+        {
+          type: 'section',
+          name: `引言：${data.campaignTitle || '原创沙盒导演总纲'}`,
+          ENG_name: 'Sandbox Campaign Board',
+          entries: [
+            `【原创战役】《${data.campaignTitle || '未命名沙盒战役'}》 ｜ 【世界基调】${data.tone || '剑湾标准奇幻'} ｜ 【起始据点】${data.hub || '边境酒馆'}`,
+            data.worldBrief ? `【战役背景与核心冲突】${data.worldBrief}` : '',
+            factionBlock,
+            questBlock,
+            npcBlock,
+            '【沙盒推进规则】这是支持提前创作与边玩边写的原创沙盒战役。请严格延续上方战役背景、势力关系、活跃任务、NPC 态度与当前场景设定；若玩家前往未生成的新地点，可在《模组地图》使用「✨ 生成下一场景」或「🛠️ 提前创作模组」即时扩充新地图与适龄敌人。',
+          ].filter(Boolean),
+        },
+        {
+          type: 'section',
+          name: data.campaignTitle || '沙盒探索区域',
+          ENG_name: 'Sandbox Regions',
+          entries: [
+            {
+              type: 'image',
+              imageType: 'map',
+              title: `${data.campaignTitle || data.hub || '沙盒战役'}（SVG 战术图）`,
+              href: { type: 'internal', path: '' },
+              width: 1100,
+              height: 760,
+              grid: { type: 'square', size: 40 },
+              mapRegions: regions,
+            },
+            ...roomEntries,
+          ],
+        },
+      ],
+    };
+  }
+
+  function attachOfficialCustomZone(compiled, savedState = null) {
+    if (!compiled || !Array.isArray(compiled.maps)) return compiled;
+    const modId = String(compiled.id || '');
+    if (!modId || modId.toUpperCase() === 'SANDBOX-DIY') {
+      const sbTitle = savedState?.sandboxData?.campaignTitle;
+      if (sbTitle) compiled.name = sbTitle;
+      return compiled;
+    }
+    const allCustom = savedState?.customModuleAreas && typeof savedState.customModuleAreas === 'object' ? savedState.customModuleAreas : {};
+    const pack = allCustom[modId] && typeof allCustom[modId] === 'object' ? allCustom[modId] : { title: '', brief: '', areas: [] };
+    const areas = Array.isArray(pack.areas) ? pack.areas : [];
+    const customMapId = '__custom_zone__';
+    const chapterIndex = Math.max(0, (compiled.chapters?.length || 1) - 1);
+
+    const buildRoom = (sc, idx, totalList) => {
+      const col = idx % 4, row = Math.floor(idx / 4);
+      const cx = 160 + col * 240, cy = 145 + row * 220;
+      const encLines = (sc.encounters || []).map(e =>
+        `- ${e.count || 1}× ${e.name}（CR ${e.cr ?? '?'} | HP ${e.hp ?? '?'} | AC ${e.ac ?? '?'} | 攻击：${e.attack || '常规攻击'} | 战术：${e.tactics || '常规作战'}）`
+      );
+      const dmParts = [
+        sc.dmSecrets ? `【DM 隐秘与检定】${sc.dmSecrets}` : '',
+        encLines.length ? `【本区遭遇配置（已按队伍等级匹配 CR）】\n${encLines.join('\n')}` : '',
+        sc.loot ? `【战利品与线索】${sc.loot}` : '',
+      ].filter(Boolean);
+      const fullParts = [
+        sc.readAloud ? `【场景朗读】${sc.readAloud}` : '',
+        ...dmParts,
+      ].filter(Boolean);
+      const validIds = new Set(totalList.map(x => x.id));
+      let neighbors = Array.isArray(sc.connections) ? sc.connections.filter(cid => validIds.has(cid) && cid !== sc.id) : [];
+      if (!neighbors.length && totalList.length > 1) {
+        if (idx > 0) neighbors.push(totalList[idx - 1].id);
+        if (idx + 1 < totalList.length) neighbors.push(totalList[idx + 1].id);
+      }
+      return {
+        id: sc.id,
+        name: sc.name || `C${idx + 1}. 自定义区域`,
+        ENG_name: sc.ENG_name || `Custom Area ${idx + 1}`,
+        cx,
+        cy,
+        x1: cx - 100,
+        y1: cy - 85,
+        x2: cx + 100,
+        y2: cy + 85,
+        readAloud: sc.readAloud || '',
+        dmDetails: dmParts.join('\n\n'),
+        fullText: fullParts.join('\n\n'),
+        monsters: (sc.encounters || []).map(e => e.name).filter(Boolean),
+        encounters: Array.isArray(sc.encounters) ? sc.encounters : [],
+        neighbors,
+        connections: neighbors,
+        isStoryNode: false,
+        isCustomArea: true,
+        svgSpec: sc.svgSpec || null,
+      };
+    };
+
+    const rooms = areas.length
+      ? areas.map((sc, i) => buildRoom(sc, i, areas))
+      : [{
+          id: '__custom_placeholder__',
+          name: 'C0. 自定义区域入口（点击创作）',
+          ENG_name: 'Custom Extension Hub',
+          cx: 260,
+          cy: 220,
+          x1: 140,
+          y1: 120,
+          x2: 380,
+          y2: 320,
+          readAloud: `这里是《${compiled.name}》的自定义扩展区域。你可以在右侧面板让 AI 按当前剧情自动命名并创作新的支线地点、CR 遭遇与 SVG 战术图。`,
+          dmDetails: '尚未创作自定义扩展地点。可点击「🛠️ 提前创作自定义区域」或「➕ AI 新建自定义区域」即时生成。',
+          fullText: `《${compiled.name}》自定义扩展区域入口。支持单张即时生成或批量提前创作，并与官模世界书和 <battle-delta> 坐标系无缝衔接。`,
+          monsters: [],
+          encounters: [],
+          neighbors: [],
+          connections: [],
+          isStoryNode: true,
+          isCustomArea: true,
+          svgSpec: {
+            title: `${compiled.name} · 自定义扩展区域`,
+            widthFt: 80,
+            heightFt: 60,
+            theme: 'forest',
+            paths: [{ type: 'trail', points: [[0, 30], [80, 30]], widthFt: 10, label: '支线小径' }],
+            polys: [{ type: 'foliage', points: [[10, 6], [32, 6], [30, 18], [10, 18]], cover: 'half', los: 'block', label: '林间掩体' }],
+            walls: [],
+            props: [{ type: 'fire', x: 40, y: 30, label: '营地火堆' }],
+            tacticalSummary: '开阔营地与林间小径，适合作为支线出发点或临时野外遭遇。',
+          },
+        }];
+
+    const customMap = {
+      id: customMapId,
+      isCustomZone: true,
+      chapterIndex,
+      chapterName: '自定义',
+      title: pack.title || '自定义区域（AI 扩展支线/遭遇）',
+      imageUrl: '',
+      width: 1100,
+      height: 760,
+      gridSize: 40,
+      mapKind: 'dungeon',
+      requiresFog: false,
+      generalNotes: pack.brief || `《${compiled.name}》的自定义扩展区域，AI 可随时按剧情需求补充新区域、适龄遭遇与 SVG 战术图。`,
+      rooms,
+    };
+
+    const existIdx = compiled.maps.findIndex(m => m.id === customMapId);
+    if (existIdx >= 0) compiled.maps[existIdx] = customMap;
+    else compiled.maps.push(customMap);
+    return compiled;
+  }
+
+  globalThis.__dndSandboxHelpers = {
+    SANDBOX_ADV_META,
+    defaultSandboxData,
+    isLegacyPlaceholderScene,
+    buildSandboxRawAdventure,
+    attachOfficialCustomZone,
+  };
+
+  const LOCAL_CUSTOM_ADVENTURES = [
+    SANDBOX_ADV_META,
+    {
+      id: 'BG3-ACT1',
+      name: '博德之门 3：第一章（荒野·幽暗地域·养育间）',
+      ENG_name: "Baldur's Gate 3: Act 1",
+      source: 'BG3A1',
+      level: { start: 1, end: 6 },
+      storyline: '博德之门 3 · bg3.wiki',
+      published: '2023-08-03',
+      __embeddedKey: 'BG3-ACT1',
+    },
+    {
+      id: 'BG3-ACT2',
+      name: '博德之门 3：第二章（幽影诅咒之地·月出之塔）',
+      ENG_name: "Baldur's Gate 3: Act 2",
+      source: 'BG3A2',
+      level: { start: 6, end: 9 },
+      storyline: '博德之门 3 · bg3.wiki',
+      published: '2023-08-03',
+      __embeddedKey: 'BG3-ACT2',
+    },
+    {
+      id: 'BG3-ACT3',
+      name: '博德之门 3：第三章（博德之门·最终决战）',
+      ENG_name: "Baldur's Gate 3: Act 3",
+      source: 'BG3A3',
+      level: { start: 9, end: 12 },
+      storyline: '博德之门 3 · bg3.wiki',
+      published: '2023-08-03',
+      __embeddedKey: 'BG3-ACT3',
+    },
+  ];
+  const BG3_EMBEDDED_ADVENTURES = {"BG3-ACT1":{"data":[{"type":"section","name":"引言：博德之门 3 · 第一章总纲","ENG_name":"Introduction: Baldur's Gate 3 Act 1","entries":["欢迎来到《博德之门 3》第一章（适用等级：1–6 级）。冒险者们刚从坠毁在剑湾荒野的夺心魔螺壳舰残骸中侥幸生还，脑中都寄生着一只经过奇异停滞魔法改造的灵吸怪幼体。","【核心主线目标】寻找治愈脑中幼体的方法——途中将逐步卷入【翠绿林地（德鲁伊与提夫林难民）】与【地精营地（至上真神邪教）】的生死冲突，随后穿越【幽暗地域与复仇之炉】或【瑰晨修道院山道】，追查至上真神与星界棱镜的真相。","【DM 信息隔离铁律】严禁提前剧透：星界棱镜内的守护者真身、埃塞尔婶婶是绿鬼婆的真相、卡哈与暗影德鲁伊的密谋、至上真神背后其实是三死神选民与主脑。所有秘密仅在玩家实地调查、通过检定或触发剧情后自然揭示。","【起源同伴相遇分布】影心（螺壳舰海滩）、阿斯代伦与盖尔（路边悬崖）、莱埃泽尔（林地大门西侧笼中）、威尔（翠绿林地内）、卡菈克（晋升之路河畔）。DM 可视队伍人数让这些同伴作为重要 NPC 或临时助战盟友登场。"]},{"type":"section","name":"第一章 A：剑湾荒野（高清分区）","ENG_name":"Act 1A: The Wilderness (HD Quadrants)","entries":[{"type":"image","imageType":"map","title":"地图 1.1：荒野东南高清区（螺壳舰海滩 · 蔓生废墟 · 林地大门）","href":{"type":"internal","path":"https://bg3.wiki/w/images/7/7d/Wilderness-Map-SE.png"},"width":1482,"height":1482,"grid":{"type":"square","size":26},"mapRegions":[{"area":"bg3_w01","points":[[440,740],[1180,740],[1180,1380],[440,1380]]},{"area":"bg3_w02","points":[[880,480],[1260,480],[1260,920],[880,920]]},{"area":"bg3_w03","points":[[420,420],[940,420],[940,780],[420,780]]},{"area":"bg3_w04","points":[[340,160],[980,160],[980,480],[340,480]]}]},{"type":"section","id":"bg3_w01","name":"1. 螺壳舰坠毁海滩","ENG_name":"Ravaged Beach","entries":[{"type":"insetReadaloud","entries":["浓烟从倾斜插入沙滩的紫黑色有机船体中滚滚升起，扭曲的触须残骸与焦黑的木板散落在冲刷着浪花的礁石间。远处的岩壁上传来海鸥凄厉的鸣叫。"]},"玩家在此苏醒。沙滩前方昏迷着半精灵诡术牧师【影心】（怀揣神秘的二十面体星界棱镜）。残骸内部游荡着 3 只 {@creature 噬脑怪|BG3A1|噬脑怪}，还有一只奄奄一息的夺心魔（{@dc 12} 感知豁免抵抗其精神吞噬）。","向北可前往 {@area 蔓生废墟入口|bg3_w02}，向西北沿礁石小路可前往 {@area 路边悬崖与传送门|bg3_w03}。若玩家想回顾螺壳舰坠毁前的舰桥遭遇，可提及 {@creature 指挥官扎尔克|BG3A1|指挥官扎尔克}。"]},{"type":"section","id":"bg3_w02","name":"2. 蔓生废墟入口","ENG_name":"Overgrown Ruins","entries":[{"type":"insetReadaloud","entries":["半埋在藤蔓与松树根须下的古老石砌礼拜堂矗立在悬崖边，一根断裂的石柱旁吊着一块沉重的摇摇欲坠的巨石，几名身着旧皮甲的盗墓贼正吵吵嚷嚷地商量怎么撬开大门。"]},"盗墓贼头目金布洛克与 3 名同伙守在门外（可用 {@dc 12} 欺瞒/威吓劝退，或射断吊索砸穿地板直接砸死两人并开辟捷径）。进入礼拜堂即切换至《地图 1.4：阴暗墓室》。","向南返回 {@area 螺壳舰坠毁海滩|bg3_w01}，向西通往 {@area 路边悬崖与传送门|bg3_w03}。"]},{"type":"section","id":"bg3_w03","name":"3. 路边悬崖与传送门","ENG_name":"Roadside Cliffs","entries":[{"type":"insetReadaloud","entries":["山崖石壁上浮现着一道噼啪作响的紫色不稳符文传送门，一只戴着法师手套的手正从漩涡中拼命伸出；不远处的灌木丛里传来轻微的脚步声。"]},"此地汇聚三位关键同伴：从传送门拉出深水城法师【盖尔】（{@dc 10} 力量/奥秘）；南侧林荫小道遭遇伪装求救的吸血鬼衍体【阿斯代伦】（{@dc 12} 察觉识破伏击）；向北小路上两名提夫林猎人将吉斯洋基战士【莱埃泽尔】吊在木笼里（{@dc 12} 游说/威吓解围）。","向北直通 {@area 翠绿林地大门|bg3_w04}，向东至 {@area 蔓生废墟入口|bg3_w02}，向南回 {@area 螺壳舰坠毁海滩|bg3_w01}。"]},{"type":"section","id":"bg3_w04","name":"4. 翠绿林地大门","ENG_name":"Emerald Grove Gate","entries":[{"type":"insetReadaloud","entries":["沉重的荆棘木门紧闭着，门楼上的提夫林哨兵正焦急地搭箭呐喊。门外三名衣衫褴褛的冒险者被一群嚎叫的地精与座狼死死咬住！"]},"【经典遭遇：林地大门攻防战】2 名 {@creature 地精战士|BG3A1|地精战士}、2 名 {@creature 地精追踪者|BG3A1|地精追踪者}、1 名 {@creature 地精布亚格|BG3A1|地精布亚格}、1 只 {@creature 座狼|BG3A1|座狼} 与 1 名 {@creature 熊地精刺客|BG3A1|熊地精刺客} 围攻阿拉丁小队。边界之刃【威尔】会从高台跃下帅气助战。","战后进入大门即切换至《地图 1.5：翠绿林地》。向西过石桥即切至《地图 1.2：荒野中部高清区》（枭熊洞与染疫村落），向南回 {@area 路边悬崖与传送门|bg3_w03}。"]},{"type":"image","imageType":"map","title":"地图 1.2：荒野中部高清区（染疫村落 · 枭熊洞 · 地精营地 · 河畔茶室）","href":{"type":"internal","path":"https://bg3.wiki/w/images/5/5b/Wilderness-Map-C.png"},"width":1482,"height":1482,"grid":{"type":"square","size":26},"mapRegions":[{"area":"bg3_w05","points":[[780,320],[1140,320],[1140,760],[780,760]]},{"area":"bg3_w06","points":[[340,340],[860,340],[860,1120],[340,1120]]},{"area":"bg3_w08","points":[[180,1100],[820,1100],[820,1460],[180,1460]]},{"area":"bg3_w09","points":[[20,300],[360,300],[360,860],[20,860]]}]},{"type":"section","id":"bg3_w05","name":"5. 枭熊洞穴","ENG_name":"Owlbear Cave","entries":[{"type":"insetReadaloud","entries":["幽暗潮湿的岩洞深处立着一座残破的塞伦涅镀金神像，白骨堆旁一只体型庞大的受伤母枭熊正低吼着护住脚边毛茸茸的幼崽。"]},"洞口可遇垂死的真魂者艾德温与两名信徒（可得知至上真神的初线索）。洞内盘踞 1 只 {@creature 枭熊|BG3A1|枭熊} 与幼崽（可用 {@dc 12} 驯兽/游说和平退走；若开战，战术家/荣誉模式下母枭熊会呼唤雄性配偶助战！）。","洞内藏有【断矛矛头】（与艾德温身上的矛杆合成【至上真神之视】）与塞伦涅神像后的镀金宝箱（{@dc 12} 察觉发现祈祷文开启）。向西过桥接 {@area 染疫村落与低语深渊|bg3_w06}。"]},{"type":"section","id":"bg3_w06","name":"6. 染疫村落与低语深渊","ENG_name":"Blighted Village & Whispering Depths","entries":[{"type":"insetReadaloud","entries":["昔日繁华的月出石村如今残垣断壁，屋顶与断墙上潜伏着窃窃私语的地精伏兵，村北风车翼片上绑着一名绝望尖叫的侏儒。"]},"村口屋顶埋伏着 4 名 {@creature 地精追踪者|BG3A1|地精追踪者} 与 2 名 {@creature 地精布亚格|BG3A1|地精布亚格}（{@dc 13} 察觉反伏击，或亮出至上真神印记/卓尔身份免战）。村西废墟内盘踞着 {@creature 食人魔蓝普|BG3A1|食人魔蓝普} 与两名食人魔兄弟（可用 500GP 或 {@dc 15} 欺瞒雇佣其号角）。","【隐藏地城：低语深渊】从村中水井攀绳而下进入蛛网洞穴，深处盘踞着 {@creature 相位蜘蛛女王|BG3A1|相位蜘蛛女王}（击毁脚下蛛网可令其重摔），深渊裂隙直通幽暗地域！铁匠铺地下室还有精良武器制作炉与《赛尔死灵法典》密室。","向东回 {@area 枭熊洞穴|bg3_w05}，向南往 {@area 染疫湿地与河畔茶室|bg3_w08}，向西直通 {@area 地精营地外庭|bg3_w09}，向北过桥即切至《地图 1.3：荒野北部与总览》（晋升之路）。"]},{"type":"section","id":"bg3_w08","name":"8. 染疫湿地与河畔茶室","ENG_name":"Sunlit Wetlands & Riverside Teahouse","entries":[{"type":"insetReadaloud","entries":["起初映入眼帘的是鸟语花香的阳光草甸与温顺绵羊——直到一丝腐烂泥沼的恶臭刺入鼻腔，草丛中隐约闪过血红的矮帽。"]},"【幻象揭示】通过 {@dc 15} 调查/奥秘检定可看穿整片湿地实为恶臭沼泽、绵羊实为小红帽怪物。西南角落大树洞藏有揭发卡哈的【暗影德鲁伊密信】（由木精与泥魔蝠守卫）。","河畔茶室内，慈祥老妇【埃塞尔婶婶】正扣押孕妇梅琳娜。一旦撕破脸她会显露绿鬼婆真身逃入壁炉后的毒雾迷宫地窖，在最底层与玩家决战（{@creature 埃塞尔婶婶|BG3A1|埃塞尔婶婶}，注意 3 回合内扑灭挂着梅琳娜的着火木笼！）。向北返回 {@area 染疫村落与低语深渊|bg3_w06}。"]},{"type":"section","id":"bg3_w09","name":"9. 地精营地外庭","ENG_name":"Goblin Camp Courtyard","entries":[{"type":"insetReadaloud","entries":["残破的塞伦涅神殿广场上篝火熊熊，数十只醉醺醺的地精围着烤架载歌载舞，一只食人魔守卫正抱着巨棒堵在神殿正门前。"]},"外庭驻扎着大量 {@creature 地精战士|BG3A1|地精战士}、{@creature 地精追踪者|BG3A1|地精追踪者} 与 {@creature 地精布亚格|BG3A1|地精布亚格}，以及诗人【瓦罗】（被地精戏耍）和幼年枭熊（可玩追鸡游戏救下）。酒桶可偷偷下毒（{@dc 12} 巧手）削弱半数外庭地精。","穿过正门即切换至《地图 1.7：破碎圣所》。向东回 {@area 染疫村落与低语深渊|bg3_w06}。"]},{"type":"image","imageType":"map","title":"地图 1.3：荒野北部与总览（晋升之路 · 沃金的休眠地 · 山道关隘）","href":{"type":"internal","path":"https://bg3.wiki/w/images/6/61/Map_Wilderness_A_Terrain_Tex.webp"},"width":1438,"height":1222,"grid":{"type":"square","size":24},"mapRegions":[{"area":"bg3_w07","points":[[160,40],[780,40],[780,380],[160,380]]},{"area":"bg3_w10","points":[[20,140],[220,140],[220,400],[20,400]]}]},{"type":"section","id":"bg3_w07","name":"7. 晋升之路与沃金的休眠地","ENG_name":"Risen Road & Waukeen's Rest","entries":[{"type":"insetReadaloud","entries":["干涸的河谷两侧红岩耸立，远处旅店方向浓烟蔽日，山坡的商队残骸旁回荡着豺狼人疯狂的嘶笑声。"]},"河畔可遇逃离阿弗纳斯的提夫林野蛮人【卡菈克】（被假提尔圣武士追杀）。山坡洞口发生激烈围攻：{@creature 豺狼人首领弗林德|BG3A1|豺狼人首领弗林德} 率领豺狼人围困两名散塔林商队幸存者（洞内有绝密铁箱）。西侧沃金的休眠地正遭卓尔与地精纵火，火焰拳士兵正试图撞门营救高公爵顾问【弗洛瑞克】（{@dc 12} 力量破门）。","西北方断桥处有吉斯洋基龙骑士巡逻队（极高危遭遇），通往 {@area 瑰晨修道院山道入口|bg3_w10}。"]},{"type":"section","id":"bg3_w10","name":"10. 瑰晨修道院山道入口","ENG_name":"Mountain Pass Entrance","entries":[{"type":"insetReadaloud","entries":["凉爽的高山劲风吹过悬崖古道，远处金色的瑰晨修道院遗迹在云雾中若隐若现，那是通往吉斯洋基养育间与幽影诅咒之地的陆路关隘。"]},"进入此关隘前会推进翠绿林地与地精营地的阵营终局（若尚未解决地精三首领，提夫林难民将被迫离开）。通过此地可前往养育间伊雷珂或第二章幽影诅咒之地。向东回 {@area 晋升之路与沃金的休眠地|bg3_w07}。"]}]},{"type":"section","name":"第一章 B：阴暗墓室","ENG_name":"Act 1B: Dank Crypt","entries":[{"type":"image","imageType":"map","title":"地图 1.2：阴暗墓室（耶各神殿遗迹）","href":{"type":"internal","path":"https://bg3.wiki/w/images/e/e1/Dank_Crypt_Map.jpg"},"width":1472,"height":1496,"grid":{"type":"square","size":28},"mapRegions":[{"area":"bg3_c01","points":[[880,200],[1420,200],[1420,820],[880,820]]},{"area":"bg3_c02","points":[[240,440],[920,440],[920,960],[240,960]]},{"area":"bg3_c03","points":[[460,920],[920,920],[920,1460],[460,1460]]},{"area":"bg3_c04","points":[[440,30],[940,30],[940,500],[440,500]]}]},{"type":"section","id":"bg3_c01","name":"C1. 破败礼拜堂入口","ENG_name":"Ruined Chapel","entries":[{"type":"insetReadaloud","entries":["尘封的石阶向下延伸，墙角堆着发霉的木箱，铁栅门后隐约传来盗墓贼的脚步声与火把摇曳的光影。"]},"可通过 {@dc 12} 欺瞒骗开守门盗墓贼，或撬锁（{@dc 12} 巧手）潜入。西通 {@area 食堂盗墓贼营地|bg3_c02}，东通 {@area 燃油陷阱石棺厅|bg3_c03}。"]},{"type":"section","id":"bg3_c02","name":"C2. 食堂盗墓贼营地","ENG_name":"Refectory","entries":[{"type":"insetReadaloud","entries":["宽敞的地下食堂摆着倾倒的长桌与一桶显眼的红色燃油桶，五名盗墓贼正围着火盆分赃。"]},"遭遇 5 名盗墓贼（含 1 名施法者与 1 名弓手；引爆中央油桶可一次性重创半数敌人）。清场后可打开通往 {@area 守墓人密室|bg3_c04} 的重门，向东返 {@area 破败礼拜堂入口|bg3_c01}。"]},{"type":"section","id":"bg3_c03","name":"C3. 燃油陷阱石棺厅","ENG_name":"Trapped Sarcophagus Room","entries":[{"type":"insetReadaloud","entries":["宏伟石厅中央停放着一口雕花石棺，四周石柱上镶嵌着吐火石像鬼，地面隐约可见暗格与油渍。"]},"打开中央石棺（内含【观察者之矛】与金饰）会瞬间锁死石门、喷洒油脂并由石像鬼发射火球（每回合 {@damage 2d4} 火焰伤害；{@dc 12} 察觉可在两侧石柱发现解除按钮，或用重物压住通风口）。向北通往 {@area 守墓人密室|bg3_c04}，向西回 {@area 破败礼拜堂入口|bg3_c01}。"]},{"type":"section","id":"bg3_c04","name":"C4. 耶各神像与守墓人密室","ENG_name":"Withers' Crypt","entries":[{"type":"insetReadaloud","entries":["巨大的无面死神雕像俯瞰着整座墓厅，五具穿着破旧法袍的枯骨静静躺在石阶两侧。雕像后方隐约露出隐藏按钮的轮廓。"]},"按下 {@dc 10} 察觉发现的隐藏按钮后，5 名 {@creature 被埋葬的抄写员|BG3A1|被埋葬的抄写员} 与骷髅战士立即苏醒作战！战后打开密室石棺，神秘不死存在【守墓人（耶各化身）】苏醒，询问「一条凡人生命的价值几何」，随后常驻营地提供复活与洗点服务。宝库内可得【遗失之声护符】（死者交谈）。"]}]},{"type":"section","name":"第一章 C：翠绿林地与德鲁伊内殿","ENG_name":"Act 1C: Emerald Grove & Inner Sanctum","entries":[{"type":"image","imageType":"map","title":"地图 1.3：翠绿林地（聚落导览）","href":{"type":"internal","path":"https://bg3.wiki/w/images/0/0c/Emerald_Grove_Map.png"},"width":1500,"height":1500,"grid":{"type":"square","size":28},"mapRegions":[{"area":"bg3_g01","points":[[160,200],[660,200],[660,840],[160,840]]},{"area":"bg3_g02","points":[[560,520],[960,520],[960,1080],[560,1080]]},{"area":"bg3_g03","points":[[940,240],[1460,240],[1460,1060],[940,1060]]},{"area":"bg3_g04","points":[[320,860],[840,860],[840,1420],[320,1420]]},{"area":"bg3_g05","points":[[80,620],[520,620],[520,1240],[80,1240]]}]},{"type":"section","id":"bg3_g01","name":"G1. 山谷提夫林难民营","ENG_name":"The Hollow","entries":[{"type":"insetReadaloud","entries":["阳光透过林冠洒在拥挤的山谷营地里，提夫林难民们正在铁匠铺、货摊和石阶间焦虑地打包行装。"]},"核心 NPC：提夫林领袖【赛夫洛】（请求除掉地精三首领或劝阻卡哈）、铁匠【戴摩】（可帮卡菈克修地狱引擎）、商人【阿伦】、境界之刃【威尔】在操场教导孩子剑术。石门后可遇提夫林孩子【摩尔】的秘密藏身处。","向北下坡至 {@area 圣池与荆棘仪式|bg3_g02}，向西至 {@area 临时监狱|bg3_g04}。"]},{"type":"section","id":"bg3_g02","name":"G2. 圣池与荆棘仪式","ENG_name":"Sacred Pool","entries":[{"type":"insetReadaloud","entries":["碧绿的泉水中央立着高大的西凡纳斯神像，数名德鲁伊正吟唱晦涩的自然咒语，令锋利的荆棘沿着悬崖蔓延，企图永久封锁林地。"]},"圣池下方石门通往《地图 1.4：德鲁伊内殿》。池边可与商人牛、德鲁伊拉斯交谈，并得知大德鲁伊【哈尔辛】失踪于地精营地。向东北沿海岸小径通往 {@area 隐蔽海湾|bg3_g03}，向西隐蔽石壁通往 {@area 地下密道|bg3_g05}。"]},{"type":"section","id":"bg3_g03","name":"G3. 隐蔽海湾（鹰身女妖）","ENG_name":"Secluded Cove","entries":[{"type":"insetReadaloud","entries":["海浪轻拍礁石，一名提夫林小男孩眼神空洞地站在水边，被礁石上方飘来的空灵却诡异的歌声牢牢勾住魂魄。"]},"4 只 {@creature 鹰身女妖|BG3A1|鹰身女妖} 盘踞在海崖上施展魅惑之歌，试图吞噬男孩米尔克（可用《沉默术》或《安定心神》克制歌声！）。救下男孩后可在崖顶女妖巢穴获得【多彩喷射戒指】，并赢得摩尔信任。向西南返 {@area 圣池与荆棘仪式|bg3_g02}。"]},{"type":"section","id":"bg3_g04","name":"G4. 临时监狱（地精萨扎）","ENG_name":"Makeshift Prison","entries":[{"type":"insetReadaloud","entries":["铁笼里关着一只嘴硬咒骂的母地精，一名悲痛欲绝的提夫林女子正举着重弩对准她的眉心。"]},"可阻止复仇（{@dc 12} 游说）或放走地精【萨扎】（萨扎可带玩家畅通无阻进入地精营地并引荐明萨拉，但会暴露林地位置）。向东返 {@area 山谷提夫林难民营|bg3_g01}，北侧山洞可通往 {@area 地下密道|bg3_g05}。"]},{"type":"section","id":"bg3_g05","name":"G5. 地下密道","ENG_name":"Underground Passage","entries":[{"type":"insetReadaloud","entries":["幽暗的洞穴通道内遍布旋转发亮的符文雕像与倒卧的受伤德鲁伊，几名潜入的地精正趁火打劫。"]},"遭遇 3 名 {@creature 地精战士|BG3A1|地精战士} 与 1 名 {@creature 地精布亚格|BG3A1|地精布亚格}，以及会发射火焰射线攻击入侵者的 4 座鹰/熊/狼符文雕像（绕后关闭背面符文石或潜行通过）。可营救德鲁伊芬达尔。"]},{"type":"image","imageType":"map","title":"地图 1.4：德鲁伊内殿","href":{"type":"internal","path":"https://bg3.wiki/w/images/c/c2/Map_Emerald_Grove_Inner_Sanctum.png"},"width":1792,"height":2176,"grid":{"type":"square","size":52},"mapRegions":[{"area":"bg3_i01","points":[[520,1180],[1340,1180],[1340,2020],[520,2020]]},{"area":"bg3_i02","points":[[260,720],[960,720],[960,1380],[260,1380]]},{"area":"bg3_i03","points":[[900,120],[1660,120],[1660,1320],[900,1320]]}]},{"type":"section","id":"bg3_i01","name":"I1. 卡哈议事厅","ENG_name":"Kagha's Chamber","entries":[{"type":"insetReadaloud","entries":["代理大德鲁伊卡哈冷着脸俯视着跪在地上的提夫林小女孩阿拉贝尔，脚边一条剧毒大蛇正吐着信子随时准备扑咬。"]},"【关键事件：营救阿拉贝尔】通过 {@dc 12} 游说/自然/驯兽可迫使 {@creature 卡哈|BG3A1|卡哈} 放人。若玩家已从湿地取得暗影德鲁伊密信，可在此当众揭发卡哈，触发暗影德鲁伊现形战或劝卡哈反水。向北通往 {@area 内蒂诊疗室|bg3_i02} 与 {@area 林地宝库|bg3_i03}。"]},{"type":"section","id":"bg3_i02","name":"I2. 内蒂的诊疗室","ENG_name":"Nettie's Library","entries":[{"type":"insetReadaloud","entries":["石台上躺着一具死去的卓尔尸体，矮人德鲁伊内蒂正神色凝重地摆弄着一根泛着绿光的毒树枝。"]},"内蒂揭示寄生虫受奇异魔法保护，并拿出飞龙毒药要玩家发誓一旦出现异变就自尽（{@dc 12} 游说和平谈妥，可获解毒剂与哈尔辛的线索）。向南返 {@area 卡哈议事厅|bg3_i01}。"]},{"type":"section","id":"bg3_i03","name":"I3. 狼之符文宝库","ENG_name":"Hidden Vault","entries":[{"type":"insetReadaloud","entries":["四座环绕石台的动物浮雕唯独缺少了「狼」的符文石板。"]},"从德鲁伊拉斯处获得【狼之符文】嵌入空位后，旋转石梯降下，露出地下宝库，内藏极品武器【悲伤】长柄刀与【夏日长袍】（火焰抗性）。向西南返 {@area 卡哈议事厅|bg3_i01}。"]}]},{"type":"section","name":"第一章 D：破碎圣所（地精营地内殿）","ENG_name":"Act 1D: Shattered Sanctum","entries":[{"type":"image","imageType":"map","title":"地图 1.5：破碎圣所（地精三首领据点）","href":{"type":"internal","path":"https://bg3.wiki/w/images/3/3e/Screen_Map_Shattered_Sanctum.jpg"},"width":1024,"height":1300,"grid":{"type":"square","size":22},"mapRegions":[{"area":"bg3_s01","points":[[320,560],[720,560],[720,1260],[320,1260]]},{"area":"bg3_s02","points":[[320,140],[680,140],[680,590],[320,590]]},{"area":"bg3_s03","points":[[640,260],[960,260],[960,620],[640,620]]},{"area":"bg3_s04","points":[[620,60],[920,60],[920,340],[620,340]]},{"area":"bg3_s05","points":[[80,360],[380,360],[380,960],[80,960]]}]},{"type":"section","id":"bg3_s01","name":"S1. 圣所中庭与女祭司迦特","ENG_name":"Priestess Gut's Chapel","entries":[{"type":"insetReadaloud","entries":["残破的塞伦涅穹顶下挂满粗鄙的至上真神木雕，地精女祭司迦特正站在祭坛前给信徒烙印印记。"]},"三首领之一 {@creature 女祭司迦特|BG3A1|女祭司迦特} 坐镇此地，周围有 4 名 {@creature 地精战士|BG3A1|地精战士} 与 1 名 {@creature 地精布亚格|BG3A1|地精布亚格}。可将迦特单独诱入西侧 {@area 亵渎神殿前厅|bg3_s05} 关门暗杀（注意防止她喊人或先手沉默）。向北通往 {@area 德罗尔·拉格兹林王座厅|bg3_s02}，向东北通往 {@area 明萨拉指挥台|bg3_s03}。"]},{"type":"section","id":"bg3_s02","name":"S2. 德罗尔·拉格兹林王座厅","ENG_name":"Dror Ragzlin's Throne Room","entries":[{"type":"insetReadaloud","entries":["巨大的大地精军阀正对着一具死去的夺心魔尸体施展死者交谈，高耸的横梁纵横交错，下方则是关着两只巨型蜘蛛的深坑。"]},"三首领最强战力 {@creature 德罗尔·拉格兹林|BG3A1|德罗尔·拉格兹林} 配 4 名 {@creature 地精战士|BG3A1|地精战士}、2 名 {@creature 地精追踪者|BG3A1|地精追踪者} 与 1 名 {@creature 地精布亚格|BG3A1|地精布亚格}。高空横梁是绝佳远程狙击位，击毁战鼓可阻断增援！⚠️ 警告：与拉格兹林开战会让整个地精营地永久敌对，建议留到最后解决。","向南回 {@area 圣所中庭与女祭司迦特|bg3_s01}，向东通往 {@area 明萨拉指挥台|bg3_s03}。"]},{"type":"section","id":"bg3_s03","name":"S3. 明萨拉指挥台","ENG_name":"Minthara's Command Post","entries":[{"type":"insetReadaloud","entries":["悬崖木桥尽头的石台前，冷峻的卓尔圣武士明萨拉正俯身研究翠绿林地的攻城沙盘，一只漂浮的探知之眼在走廊巡逻。"]},"三首领之一 {@creature 明萨拉|BG3A1|明萨拉} 伴 2 名 {@creature 地精战士|BG3A1|地精战士} 与 1 枚探知之眼（先毁掉探知之眼与木桥旁战鼓，避免惊动全殿）。可选择正邪路线：在此击杀/非致命击晕明萨拉，或在林地大门设伏反杀。向北过木门进入 {@area 座狼栏|bg3_s04}。"]},{"type":"section","id":"bg3_s04","name":"S4. 座狼栏（营救哈尔辛）","ENG_name":"Worg Pens","entries":[{"type":"insetReadaloud","entries":["腥臭的石牢内，两只地精小孩正朝铁笼里一头伤痕累累的巨熊扔石块，几名兽栏看守在一旁哄笑。"]},"巨熊正是大德鲁伊【哈尔辛】！遭遇 3 名 {@creature 地精战士|BG3A1|地精战士} 与 2 只 {@creature 座狼|BG3A1|座狼}（注意拦住逃跑去报信的地精小孩）。救出哈尔辛后他会化身巨熊随队斩杀三首领，或约定在林地重逢。向南回 {@area 明萨拉指挥台|bg3_s03}。"]},{"type":"section","id":"bg3_s05","name":"S5. 亵渎神殿与幽暗地域暗门","ENG_name":"Defiled Temple","entries":[{"type":"insetReadaloud","entries":["女祭司密室后方是食人魔保镖波尔玛看守的阴暗地窖，尽头四组圆盘状月相石板静静镶嵌在地面上。"]},"解开塞伦涅月相谜题（将所有新月黑盘转至正南靠门方向，满月白盘转至正北；或通过 {@dc 15} 察觉发现北墙隐藏开关直接撬锁），石壁轰然洞开，石梯直通《地图 1.6：幽暗地域》的塞伦涅哨站！"]}]},{"type":"section","name":"第一章 E：幽暗地域与复仇之炉","ENG_name":"Act 1E: The Underdark & Grymforge","entries":[{"type":"image","imageType":"map","title":"地图 1.8：幽暗地域与复仇之炉（2K 全彩高清）","href":{"type":"internal","path":"https://bg3.wiki/w/images/b/bd/Map_Underdark_A_Terrain_Tex.webp"},"width":2088,"height":2088,"grid":{"type":"square","size":36},"mapRegions":[{"area":"bg3_u01","points":[[1500,1180],[1940,1180],[1940,1640],[1500,1640]]},{"area":"bg3_u02","points":[[860,260],[1580,260],[1580,860],[860,860]]},{"area":"bg3_u03","points":[[300,560],[900,560],[900,1280],[300,1280]]},{"area":"bg3_u04","points":[[720,1020],[1260,1020],[1260,1540],[720,1540]]},{"area":"bg3_u05","points":[[220,1380],[880,1380],[880,1980],[220,1980]]},{"area":"bg3_u06","points":[[1120,920],[1660,920],[1660,1580],[1120,1580]]},{"area":"bg3_u07","points":[[460,140],[900,140],[900,540],[460,540]]}]},{"type":"section","id":"bg3_u01","name":"U1. 塞伦涅哨站","ENG_name":"Selûnite Outpost","entries":[{"type":"insetReadaloud","entries":["从破碎圣所暗门步出，眼前是一座被幽暗荧光蘑菇环绕的古老月神要塞，要塞正门上方悬着一块散发炽白激光的月石晶体。"]},"铁门外有 1 只 {@creature 牛头人|BG3A1|牛头人} 撞门被月石射线击毙（门外幽暗通道还游荡着 2 只 {@creature 牛头人|BG3A1|牛头人}）。击碎月石或翻越侧窗即可离开要塞。西侧峭壁通往 {@area 观察者眼魔与鲨蜥兽狩猎区|bg3_u06}，向北通往 {@area 蕈人栖息地|bg3_u02}。"]},{"type":"section","id":"bg3_u02","name":"U2. 蕈人栖息地","ENG_name":"Myconid Colony","entries":[{"type":"insetReadaloud","entries":["发光的巨型蓝紫色菌伞撑起一片如梦似幻的地下聚落，高大的蕈人君主斯伯正用心灵感应审视着来访的地面客。"]},"幽暗地域最安全的补给据点！核心 NPC：君主【斯伯】（委托清除湖边灰矮人）、流浪夺心魔学者【奥米伦】（研究幼体并给予心灵护盾线索）、地精商人与大地精【布勒格】。","向西通往 {@area 恐爪怪与轻语树|bg3_u03}，向北通往 {@area 黑檀湖渡口与复仇之炉|bg3_u07}，向南往 {@area 观察者眼魔与鲨蜥兽狩猎区|bg3_u06}。"]},{"type":"section","id":"bg3_u03","name":"U3. 轻语树与恐爪怪巢穴","ENG_name":"Sussur Tree","entries":[{"type":"insetReadaloud","entries":["一株散发淡蓝色反魔微光的参天巨树扎根在幽暗峡谷底部，树皮周围的魔法灵光尽数沉寂，几只长着镰刀钩爪的怪兽在树冠间发出咔哒声。"]},"遭遇 3–4 只 {@creature 恐爪怪|BG3A1|恐爪怪} 与疯狂卓尔法师菲尔罗（注意轻语花会让靠近者陷入反魔沉默！）。采集【轻语树皮】可回染疫村落铁匠铺打造【轻语武器】（命中沉默目标）。向东回 {@area 蕈人栖息地|bg3_u02}，向南往 {@area 腐朽村落|bg3_u04}。"]},{"type":"section","id":"bg3_u04","name":"U4. 腐朽村落（灰矮人营地）","ENG_name":"Decrepit Village","entries":[{"type":"insetReadaloud","entries":["黑檀湖畔的废弃石屋间停泊着一艘漆黑渡船，几名脾气暴躁的灰矮人正守着码头的货物。"]},"灰矮人首领格克·煤眼与 4 名灰矮人驻守此地（会召唤僵尸助战）。清剿或交涉后可乘黑檀湖渡船前往 {@area 黑檀湖渡口与复仇之炉|bg3_u07}，向南沿发光蘑菇阶梯通往 {@area 奥术塔|bg3_u05}。"]},{"type":"section","id":"bg3_u05","name":"U5. 奥术塔","ENG_name":"Arcane Tower","entries":[{"type":"insetReadaloud","entries":["矗立在深渊绝壁上的高塔已被两座奥术炮台严密戒备，庭院中摇曳着散发反魔蓝光的轻语花。"]},"用轻语花或闪电/潜行瘫痪奥术炮台进入塔内，将轻语花投入地下室发电机即可重启电梯。顶层守卫构装体【伯纳德】可通过吟诵塔内散落诗句和平对话并获取【引路之光】戒指与【奥术祝福法杖】。向北回 {@area 腐朽村落|bg3_u04}。"]},{"type":"section","id":"bg3_u06","name":"U6. 幽暗猎场（眼魔与鲨蜥兽）","ENG_name":"Spectator & Bulette Hunting Grounds","entries":[{"type":"insetReadaloud","entries":["七八尊栩栩如生的卓尔雕像诡异地凝固在残垣之间，脚下的黑石地面忽然剧烈震颤起来……"]},"幽暗地域两大伏击 Boss 区：靠近石化卓尔群会惊动现身的 {@creature 观察者眼魔|BG3A1|观察者眼魔}（逐个解除卓尔石化并魅惑其围攻玩家）；周边通道则有 {@creature 鲨蜥兽|BG3A1|鲨蜥兽} 破土偷袭。附近岩壁还插着传奇吟游长剑【闪电长剑/法拉·阿鲁维】（{@dc 15} 力量/宗教拔出）。"]},{"type":"section","id":"bg3_u07","name":"U7. 复仇之炉与精金熔炉","ENG_name":"Grymforge & Adamantine Forge","entries":[{"type":"insetReadaloud","entries":["滚烫的熔岩河在古老的莎尔黑曜石要塞下方奔涌，灰矮人监工正驱使地底侏儒奴隶清理塌方石堆——石堆后困着狂妄的至上真神真魂者涅尔。"]},"【双 Boss 终局区】① 塌方大厅：用烟粉炸药炸开石堆释放 {@creature 真魂者涅尔|BG3A1|真魂者涅尔}（可提前与灰矮人长老布里特瓦秘密结盟反水分赃，否则将面对涅尔与大批灰矮人混战）。② 古代精金熔炉：投入秘银矿石与模具并拉动熔岩阀后，巨型精金守卫 {@creature 格里姆|BG3A1|格里姆} 破门而出（利用【过热】钝击易伤与中央巨型锻锤机制击杀，可打造两件强力精金护甲/盾牌！）。要塞升降梯直通第二章【幽影诅咒之地】。"]}]},{"type":"section","name":"第一章 F：瑰晨修道院小径（隘口）","ENG_name":"Chapter 1F: Rosymorn Monastery Trail","entries":[{"type":"image","imageType":"map","title":"地图 1.9：瑰晨修道院小径与修道院废墟","href":{"type":"internal","path":"https://bg3.wiki/w/images/b/bf/RosymornMonasteryTrail.png"},"width":825,"height":1100,"grid":{"type":"square","size":32},"mapRegions":[{"area":"bg3_1f_1","points":[[80,740],[320,740],[320,980],[80,980]]},{"area":"bg3_1f_2","points":[[420,140],[740,140],[740,480],[420,480]]}]},{"type":"section","id":"bg3_1f_1","name":"F1. 隘口入口与艾丝特女士营地","ENG_name":"Trielta Crags & Lady Esther","entries":[{"type":"insetReadaloud","entries":["陡峭的红岩山道蜿蜒向上，秋风卷着松针掠过悬崖。路旁停着一辆商贩马车，名叫艾丝特的女人正远远打量着峡谷另一端的修道院。"]},"【DM 隐秘与检定】艾丝特受光耀会委托收购吉斯洋基龙蛋（可用枭熊蛋 DC 16 欺瞒糊弄，或收钱接任务）。东北山道通往缆车与通往幽影诅咒之地的山道入口。","【本区遭遇】\n- {@creature 死亡牧羊人|BG3A1} ×2 + 食尸鬼群（西侧通往第二章隘口处伏击）","【关键战利品与线索】优雅布衣（敏捷+2 轻装神装，艾丝特处购买）、染血的吉斯洋基密令。","可前往 {@area F2. 瑰晨修道院废墟与洛山达之血谜题|bg3_1f_2}。"]},{"type":"section","id":"bg3_1f_2","name":"F2. 瑰晨修道院废墟与洛山达之血谜题","ENG_name":"Rosymorn Monastery Ruins","entries":[{"type":"insetReadaloud","entries":["残破的金色彩绘玻璃在日光下折射出微弱辉光，修道院大厅被酒醉的狗头人与巨大的老鹰占据，四座石质祭台环绕着中央圣徽。"]},"【DM 隐秘与检定】将四件仪式武器（战锤、战斧、硬头锤、长剑）放到对应石台可解锁「黎明主宰纹章」，用于安全取走养育间密室的传奇硬头锤「洛山达之血」（否则触发太阳炮自毁）。","【本区遭遇】\n- 醉酒狗头人掠夺者 ×6（大厅酒窖）\n- 巨鹰母子 ×2（屋顶）\n- 信仰守卫 ×1（二层礼拜堂）","【关键战利品与线索】黎明主宰纹章、圣枪头饰、仪式武器四件套。","可前往 {@area F1. 隘口入口|bg3_1f_1}。 可前往 {@area F3. 养育间伊莱克入口|bg3_1g_1}。"]}]},{"type":"section","name":"第一章 G：养育间伊莱克（吉斯洋基基地）","ENG_name":"Chapter 1G: Crèche Y'llek","entries":[{"type":"image","imageType":"map","title":"地图 1.10：养育间伊莱克（全彩地形图）","href":{"type":"internal","path":"https://bg3.wiki/w/images/c/cb/Map_Cr%C3%A8che_Y%27llek_A_Terrain_Tex.webp"},"width":1280,"height":1280,"grid":{"type":"square","size":36},"mapRegions":[{"area":"bg3_1g_1","points":[[460,780],[780,780],[780,1080],[460,1080]]},{"area":"bg3_1g_2","points":[[140,440],[440,440],[440,740],[140,740]]},{"area":"bg3_1g_3","points":[[840,560],[1140,560],[1140,860],[840,860]]},{"area":"bg3_1g_4","points":[[460,140],[820,140],[820,460],[460,460]]}]},{"type":"section","id":"bg3_1g_1","name":"G1. 养育间大厅与军需官","ENG_name":"Crèche Entrance & Quartermaster","entries":[{"type":"insetReadaloud","entries":["宏伟的地下石廊挂满赤红的维拉基斯战旗，身披半身板甲的吉斯洋基战士列队巡逻，目光冷峻地审视着每一名外族访客。"]},"【DM 隐秘与检定】军需官出售敏捷手套（敏捷固定 18）与隐藏匕首「山地之王的匕首」。东侧通往孵化室，北侧通往医疗室与审判官大厅。","【本区遭遇】\n- 吉斯洋基巡逻小队（敌对后全基地拉响警报）","【关键战利品与线索】敏捷手套、山地之王的匕首、隐形之靴。","可前往 {@area G2. 净魔仪医疗室|bg3_1g_2}。 可前往 {@area G3. 孵化室与龙蛋|bg3_1g_3}。 可前往 {@area G4. 审判官大厅与维拉基斯投影|bg3_1g_4}。"]},{"type":"section","id":"bg3_1g_2","name":"G2. 净魔仪医疗室（扎蒂丝克）","ENG_name":"Infirmary & Zaith’isk","entries":[{"type":"insetReadaloud","entries":["冷硬的金属解剖台中央矗立着狰狞的灵能装置「净魔仪」，吉斯洋基医师古斯特正等待着受感染者坐上座椅。"]},"【DM 隐秘与检定】净魔仪实际是抽干宿主的陷阱：连续通过三次豁免（DC 12 智力 → DC 15 感知 → DC 18 体质）可吸收装置能量获得「觉醒」被动（所有夺心魔能力改为附赠动作！）。","【本区遭遇】\n- 古斯特医师 + 吉斯洋基护卫 ×3（若识破陷阱开战）","【关键战利品与线索】夺心魔寄生虫标本 ×3、觉醒被动（豁免全过）。","可前往 {@area G1. 养育间大厅|bg3_1g_1}。 可前往 {@area G4. 审判官大厅|bg3_1g_4}。"]},{"type":"section","id":"bg3_1g_3","name":"G3. 孵化室（吉斯洋基龙蛋）","ENG_name":"Hatchery","entries":[{"type":"insetReadaloud","entries":["潮湿的酸性浅池环绕着中央高台，一枚硕大、泛着琥珀微光的吉斯洋基蛋静静躺在温床中，保育员瓦什正焦虑地踱步。"]},"【DM 隐秘与检定】池水为强酸地形。DC 16 游说可让瓦什自愿托付最后一枚未孵化的蛋；若强抢则需跳过酸池并触发陷阱。","【本区遭遇】\n- 吉斯洋基保育员瓦什 + 护卫 ×3","【关键战利品与线索】吉斯洋基蛋、强酸抗性靴。","可前往 {@area G1. 养育间大厅|bg3_1g_1}。"]},{"type":"section","id":"bg3_1g_4","name":"G4. 审判官大厅与洛山达密室","ENG_name":"Inquisitor’s Chamber & Secret Vault","entries":[{"type":"insetReadaloud","entries":["审判官瓦尔加兹端坐于黑曜石高台前，高台后方悬浮着漆黑星界裂隙。巫妖女王维拉基斯的巨幅灵能投影随时会降临审讯持有星界棱镜的队伍。"]},"【DM 隐秘与检定】瓦尔加兹战斗极具威胁（荣誉模式每回合召唤心灵利刃）。大厅西侧两尊洛山达雕像（需旋转朝向西/东，其中一尊卡住需 DC 25 运动或泼油/砸松）可打开密室通往传奇武器「洛山达之血」。","【本区遭遇】\n- 审判官瓦尔加兹（Boss，Lv.6，心灵链接+传奇召唤灵刃）+ 吉斯洋基精锐 ×4","【关键战利品与线索】洛山达之血（传奇+3 硬头锤，自带 6 环阳炎射线与防死结界）、奥术协同头环。","可前往 {@area G1. 养育间大厅|bg3_1g_1}。"]}]}]},"BG3-ACT2":{"data":[{"type":"section","name":"引言：博德之门 3 第二章（幽影诅咒之地）","ENG_name":"Baldur's Gate 3: Act 2 Overview","entries":["【战役阶段】第二章（适用等级 6–9 级）。队伍踏入被莎尔神力笼罩的幽影诅咒之地，必须获取月灯或皮克精祝福抵御致命暗影，联合终焉光芒旅店的竖琴手与贾希拉，揭开将军凯瑟里克·索姆不死之身的秘密（暗夜之歌艾琳），并最终突袭月出之塔、深入夺心魔殖民地迎战米尔寇使徒。","【环境铁律】未持有月灯/皮克精祝福的单位在深度幽影区每回合承受 2d6 黯蚀伤害并有转化幽影亡灵的风险；普通火把/光亮术仅能抵御浅层幽影。"]},{"type":"section","name":"第二章 A：幽影诅咒之地（全境探索）","ENG_name":"Chapter 2A: Shadow-Cursed Lands","entries":[{"type":"image","imageType":"map","title":"地图 2.1：幽影诅咒之地全景（终焉光芒·雷斯文·三索姆）","href":{"type":"internal","path":"https://bg3.wiki/w/images/e/ef/Map_Shadow-Cursed_Lands_A_Terrain_Tex.webp"},"width":1408,"height":1536,"grid":{"type":"square","size":36},"mapRegions":[{"area":"bg3_2a_1","points":[[820,180],[1180,180],[1180,480],[820,480]]},{"area":"bg3_2a_2","points":[[860,620],[1220,620],[1220,960],[860,960]]},{"area":"bg3_2a_3","points":[[420,740],[760,740],[760,1080],[420,1080]]},{"area":"bg3_2a_4","points":[[560,500],[820,500],[820,730],[560,730]]},{"area":"bg3_2a_5","points":[[220,520],[520,520],[520,800],[220,800]]}]},{"type":"section","id":"bg3_2a_1","name":"2A1. 终焉光芒旅店（竖琴手据点）","ENG_name":"Last Light Inn","entries":[{"type":"insetReadaloud","entries":["一片银白色的塞伦涅穹顶结界在漆黑沼泽中顽强闪烁。竖琴手、焰拳残部与提夫林难民挤在旅店大厅，传奇德鲁伊贾希拉正警惕地审视每一张陌生面孔，二楼露台的牧师伊索贝尔苦苦维系着结界。"]},"【DM 隐秘与检定】与伊索贝尔交谈会触发焰拳叛徒马库斯率翼魔突袭绑架伊索贝尔；若伊索贝尔被掳走，整个旅店结界崩塌、全员堕落为幽影亡灵！一楼壁炉旁铁匠戴蒙可修复卡菈克的地狱引擎。","【本区遭遇】\n- {@creature 马库斯|BG3A2} + 翼魔 ×4（二楼绑架战）","【关键战利品与线索】塞伦涅祝福（抵御浅层幽影）、暗夜防护装备、戴蒙精工护甲。","可前往 {@area 2A2. 废墟战场与蜘蛛向导伏击|bg3_2a_2}。 可前往 {@area 2A3. 雷斯文小镇与征税所|bg3_2a_3}。"]},{"type":"section","id":"bg3_2a_2","name":"2A2. 废墟战场与蛛化精灵护卫队","ENG_name":"Ruined Battlefield & Drider Convoy","entries":[{"type":"insetReadaloud","entries":["焦黑的枯树与倒塌的石墙间弥漫着刺骨灰雾。一队提着炽亮月灯的至上真神教徒正由一只八足巨蛛人「卡尼斯」领路，穿过阴影奔向月出之塔。"]},"【DM 隐秘与检定】可与竖琴手联手伏击卡尼斯夺取月灯，并释放灯中皮克精多莉获得永久免疫深度幽影的「皮克精祝福」；也可直接说服卡尼斯交出月灯独自走入黑暗。","【本区遭遇】\n- {@creature 卡尼斯（蛛化精灵）|BG3A2} + {@creature 至上真神狂热者|BG3A2} ×3\n- {@creature 幽影|BG3A2} ×4（废墟暗处）","【关键战利品与线索】完好的月灯（释放皮克精得永久祝福）、残酷蛰刺刺剑。","可前往 {@area 2A1. 终焉光芒旅店|bg3_2a_1}。 可前往 {@area 2A3. 雷斯文小镇与征税所|bg3_2a_3}。"]},{"type":"section","id":"bg3_2a_3","name":"2A3. 雷斯文小镇与征税所（格林戈斯·索姆）","ENG_name":"Reithwin Town & Tollhouse","entries":[{"type":"insetReadaloud","entries":["死寂的雷斯文广场中央矗立着斑驳的索姆雕像。北侧征税所二楼传来刺耳的金币碰撞声，全身镶满黄金铠甲的巨型亡灵税官「格林戈斯·索姆」拖着铁链巡视，嘶哑地索要「金币」。"]},"【DM 隐秘与检定】格林戈斯身边漂浮 6 个骷髅头（每个给她额外 100 HP 护甲），可用三连嘴炮（DC 18–21 游说/欺瞒）直接说死她自爆！注意她的大招按目标身上携带金币数造成巨额伤害。","【本区遭遇】\n- {@creature 格林戈斯·索姆|BG3A2} + 执迷骷髅 ×6","【关键战利品与线索】扭曲幸运硬币、铁匠密室大量金币与精良武器。","可前往 {@area 2A4. 残月酒厂（西索巴德）|bg3_2a_4}。 可前往 {@area 2A5. 治疗之家（玛鲁斯）|bg3_2a_5}。 可前往 {@area 2B1. 月出之塔正门|bg3_2b_1}。"]},{"type":"section","id":"bg3_2a_4","name":"2A4. 残月酒厂（西索巴德·索姆）","ENG_name":"The Waning Moon","entries":[{"type":"insetReadaloud","entries":["破败酒馆里弥漫着酸腐发酵的浓烈酒气，肥胖如山、下半身连着酿酒桶的怪物酒保「西索巴德·索姆」正往巨杯里倾倒发绿的烈酒，邀你共饮并讲故事。"]},"【DM 隐秘与检定】通过 3 次体质豁免/巧手假喝（DC 14–18）+ 2 次表演/游说讲故事，能让西索巴德喝到撑爆直接免战过关！战斗中他会根据喝下的元素酒切换对应免疫。","【本区遭遇】\n- {@creature 西索巴德·索姆|BG3A2} + 僵尸酒客 ×4","【关键战利品与线索】酒厂密账（指向莎尔试炼场线索）、解毒药剂与毒素配方。","可前往 {@area 2A3. 雷斯文小镇|bg3_2a_3}。 可前往 {@area 2A5. 治疗之家|bg3_2a_5}。"]},{"type":"section","id":"bg3_2a_5","name":"2A5. 治疗之家（玛鲁斯·索姆）","ENG_name":"House of Healing","entries":[{"type":"insetReadaloud","entries":["冷白烛火照亮阶梯式解剖剧场，四名眼缠绷带的亡灵护士围着手术台，身装利刃假肢的外科医生「玛鲁斯·索姆」正用冰冷优雅的语调向活体病人布道莎尔的「无痛之恩」。"]},"【DM 隐秘与检定】可通过高 DC 游说/宗教（DC 18–21）让护士们互相处决、甚至让玛鲁斯亲自躺上手术台自裁！一楼停尸间藏有唤醒昏迷者阿特·库拉格的破旧鲁特琴。","【本区遭遇】\n- {@creature 玛鲁斯·索姆|BG3A2} + 亡灵护士 ×4","【关键战利品与线索】外科医生征服护符（重击麻痹人型生物）、破旧鲁特琴（哈尔辛解咒任务关键）。","可前往 {@area 2A3. 雷斯文小镇|bg3_2a_3}。 可前往 {@area 2D1. 莎尔的试炼场入口|bg3_2d_1}。"]}]},{"type":"section","name":"第二章 B：月出之塔（一层与地牢）","ENG_name":"Chapter 2B: Moonrise Towers (Main Floor)","entries":[{"type":"image","imageType":"map","title":"地图 2.2：月出之塔一层大厅与正门突袭战","href":{"type":"internal","path":"https://bg3.wiki/w/images/3/39/MoonriseMainFloorMap.png"},"width":1500,"height":1300,"grid":{"type":"square","size":40},"mapRegions":[{"area":"bg3_2b_1","points":[[560,820],[960,820],[960,1180],[560,1180]]},{"area":"bg3_2b_2","points":[[540,260],[980,260],[980,660],[540,660]]},{"area":"bg3_2b_3","points":[[140,420],[460,420],[460,820],[140,820]]}]},{"type":"section","id":"bg3_2b_1","name":"2B1. 月出之塔正门与前厅","ENG_name":"Moonrise Entrance Hall","entries":[{"type":"insetReadaloud","entries":["黑曜石尖塔直插暗云，血红旗帜在城垛猎猎作响。大厅内泽瑞尔指挥官与数十名至上真神圣武士、狂热者严阵以待。"]},"【DM 隐秘与检定】解放暗夜之歌前，队伍可伪装成真魂者自由进入塔内购物、潜入地下牢房营救提夫林与铁手侏儒；一旦解放暗夜之歌，此处立即变为竖琴手联合攻城大战（敌方高台有弓手与饥饿黑潮术士）。","【本区遭遇】\n- 泽瑞尔门徒 + {@creature 至上真神狂热者|BG3A2} ×6 + 狂热圣武士 ×3（攻城战）","【关键战利品与线索】至上真神军械、永燃药水（阿斯代伦咬血商阿拉吉可得力量+2永久药水）。","可前往 {@area 2B2. 凯瑟里克王座厅|bg3_2b_2}。 可前往 {@area 2B3. 月出之塔地牢与审讯室|bg3_2b_3}。 可前往 {@area 2C1. 月出之塔塔顶|bg3_2c_1}。"]},{"type":"section","id":"bg3_2b_2","name":"2B2. 凯瑟里克王座厅","ENG_name":"Throne Room","entries":[{"type":"insetReadaloud","entries":["高耸的哥特穹顶下，身披漆黑板甲、白须威严的半精灵将军凯瑟里克·索姆端坐王座。地精一斧砍中他的脖颈，他却面不改色地拔出战斧，伤口瞬间愈合。"]},"【DM 隐秘与检定】初见时凯瑟里克处于「无敌」状态（暗夜之歌提供不死护盾）。此处二楼可潜入巴萨扎尔的秘密房间与凯瑟里克卧室，找到关于米尔寇与女儿伊索贝尔的日记。","【本区遭遇】\n- 凯瑟里克·索姆（剧情初见免疫伤害）\n- 楼上护卫 ×3（突袭阶段）","【关键战利品与线索】凯瑟里克日记（塔顶嘴炮跳过一阶段关键线索）、巴萨扎尔实验室卷轴。","可前往 {@area 2B1. 月出之塔正门|bg3_2b_1}。 可前往 {@area 2C1. 月出之塔塔顶|bg3_2c_1}。"]},{"type":"section","id":"bg3_2b_3","name":"2B3. 月出之塔地牢（营救战）","ENG_name":"Moonrise Prison","entries":[{"type":"insetReadaloud","entries":["阴冷潮湿的地下石牢中，提夫林难民与铁手侏儒乌尔布伦被铁栅锁住，典狱长在中央瞭望塔来回巡视，探知之眼漂浮在走廊上。"]},"【DM 隐秘与检定】牢房后墙可从背面砸开直通秘密小船，将铁锤交给乌尔布伦可同时救出所有囚犯并划船直达终焉光芒旅店；务必先解决探知之眼防止召唤增援。","【本区遭遇】\n- 典狱长 + 探知之眼 ×2 + 狱卒 ×4","【关键战利品与线索】法术残酷护符（回复法术位）、囚犯获救奖励（强力法袍「威能长袍」）。","可前往 {@area 2B1. 月出之塔正门|bg3_2b_1}。"]}]},{"type":"section","name":"第二章 C：月出之塔塔顶（索姆初战）","ENG_name":"Chapter 2C: Moonrise Towers Rooftop","entries":[{"type":"image","imageType":"map","title":"地图 2.3：月出之塔顶层平台（凯瑟里克·索姆决战）","href":{"type":"internal","path":"https://bg3.wiki/w/images/3/31/MoonriseRooftopMap.png"},"width":1300,"height":1500,"grid":{"type":"square","size":40},"mapRegions":[{"area":"bg3_2c_1","points":[[320,320],[980,320],[980,1120],[320,1120]]}]},{"type":"section","id":"bg3_2c_1","name":"2C1. 塔顶平台（凯瑟里克·索姆之战）","ENG_name":"Moonrise Rooftop Arena","entries":[{"type":"insetReadaloud","entries":["狂风在塔顶呼啸，凯瑟里克·索姆手持战锤伫立于破碎的垛口间，身旁盘踞着巨大的触须阴影与亡灵侍从，远方暗夜之歌艾琳化作银翼流光俯冲而下。"]},"【DM 隐秘与检定】解放艾琳后凯瑟里克失去无敌护盾。战斗中凯瑟里克血量压低至约 40% 或触发剧情后会召唤巨大触须拖着艾琳坠入塔下夺心魔殖民地！若之前读过妻子梅洛迪亚的信，可通过 DC 18 游说动摇他。","【本区遭遇】\n- {@creature 凯瑟里克·索姆|BG3A2}（不死护盾已破）+ 死灵侍僧 ×4 + 复仇犬侍从 ×1","【关键战利品与线索】通往夺心魔殖民地的血肉竖井开启。","可前往 {@area 2B2. 王座厅|bg3_2b_2}。 可前往 {@area 2E1. 夺心魔殖民地|bg3_2e_1}。"]}]},{"type":"section","name":"第二章 D：莎尔的试炼场","ENG_name":"Chapter 2D: Gauntlet of Shar","entries":[{"type":"image","imageType":"map","title":"地图 2.4：莎尔的试炼场（三大试炼·尤格·静谧图书馆）","href":{"type":"internal","path":"https://bg3.wiki/w/images/6/6a/GauntletSharUpper.png"},"width":1450,"height":1500,"grid":{"type":"square","size":38},"mapRegions":[{"area":"bg3_2d_1","points":[[500,960],[960,960],[960,1360],[500,1360]]},{"area":"bg3_2d_2","points":[[140,520],[560,520],[560,960],[140,960]]},{"area":"bg3_2d_3","points":[[880,480],[1320,480],[1320,900],[880,900]]},{"area":"bg3_2d_4","points":[[460,120],[960,120],[960,480],[460,480]]}]},{"type":"section","id":"bg3_2d_1","name":"2D1. 试炼场中庭与巴萨扎尔营地","ENG_name":"Gauntlet Atrium & Balthazar","entries":[{"type":"insetReadaloud","entries":["宏伟的黑曜石地下圣殿遍布暗夜法官残骸，西侧石室内传来亡灵法术的低吟——索姆麾下的死灵大法师巴萨扎尔正带着血肉魔像「血肉」驻扎于此。"]},"【DM 隐秘与检定】在巴萨扎尔石室直接将其击杀（可先骗取「召唤血肉的铃铛」）比在堕影冥界深渊边打他轻松得多！需收集 4 颗阴影宝石启动升降梯。","【本区遭遇】\n- {@creature 巴萨扎尔|BG3A2} + 血肉魔像 ×1 + 骷髅守卫 ×4","【关键战利品与线索】阴影宝石 ×1（或试炼获取）、召唤血肉铃铛、暗夜法官遗物。","可前往 {@area 2D2. 三大试炼大厅（潜行/同我/信仰之跃）|bg3_2d_2}。 可前往 {@area 2D3. 尤格巢穴（拉斐尔契约）|bg3_2d_3}。 可前往 {@area 2D4. 静谧图书馆与暗夜之矛|bg3_2d_4}。"]},{"type":"section","id":"bg3_2d_2","name":"2D2. 三大试炼大厅（潜行·同我·信仰之跃）","ENG_name":"Three Trials of Shar","entries":[{"type":"insetReadaloud","entries":["三座献血祭坛分别通向不同的黑暗考场：无声巡逻的暗影迷宫、镜像复制队伍全员的血战石室，以及深不见底的隐形星桥深渊。"]},"【DM 隐秘与检定】每个试炼产出 1 颗阴影宝石（共 3 颗）。信仰之跃试炼地板图案画在入口地砖上；同我试炼开打前卸下装备再穿回可大幅降低镜像难度。","【本区遭遇】\n- 队伍暗影镜像 ×4（同我试炼，攻击非对应镜像会吃诅咒）","【关键战利品与线索】阴影宝石 ×3、杀手甜心戒指（击杀后下次攻击必定重击！）。","可前往 {@area 2D1. 试炼场中庭|bg3_2d_1}。 可前往 {@area 2D4. 静谧图书馆|bg3_2d_4}。"]},{"type":"section","id":"bg3_2d_3","name":"2D3. 尤格巢穴（地狱魔鬼猎手）","ENG_name":"Yurgir’s Lair","entries":[{"type":"insetReadaloud","entries":["断裂的巨型石阶上方潜伏着一只身躯庞大、手持地狱手弩的奥顿恶魔「尤格」与他的位移兽及群魔。一颗阴影宝石正滚落在王座脚下。"]},"【DM 隐秘与检定】高台伏击极易团灭（尤格会扔海量定时地狱炸弹）。连续通过 3 次高 DC 洞悉/游说（DC 16–21）可让尤格亲自杀光部下、位移兽再自尽！也可帮他找老鼠破除拉斐尔的契约陷阱。","【本区遭遇】\n- {@creature 尤格（奥顿恶魔）|BG3A2} + 位移兽 ×1 + 劣魔群 ×6","【关键战利品与线索】阴影宝石 ×1、地狱火手弩、阿斯代伦背部铭文真相（拉斐尔履约）。","可前往 {@area 2D1. 试炼场中庭|bg3_2d_1}。"]},{"type":"section","id":"bg3_2d_4","name":"2D4. 静谧图书馆与堕影冥界入口","ENG_name":"Silent Library & Shadowfell Verge","entries":[{"type":"insetReadaloud","entries":["沉默结界笼罩着古老书库，暗夜法官亡灵守卫着神圣密室；尽头的传送池散发着刺骨幽蓝微光，直通囚禁暗夜之歌的堕影冥界。"]},"【DM 隐秘与检定】⚠️ 进入堕影冥界是第二章不可逆转折点（将锁定月出之塔牢房与第一章未完成支线）！图书馆北侧书架取书《夜咏者的教诲》放上祭台可得「暗夜之矛」，供影心在堕影冥界做出救赎或成魔的命运抉择。","【本区遭遇】\n- 暗夜法官图书馆员 + 亡灵法官 ×4（沉默场内先拆中心图书管理员）","【关键战利品与线索】暗夜之矛（影心核心剧情神器）、暗夜法官半身板甲。","可前往 {@area 2D1. 试炼场中庭|bg3_2d_1}。 可前往 {@area 2B1. 攻打月出之塔|bg3_2b_1}。"]}]},{"type":"section","name":"第二章 E：夺心魔殖民地（最终决战）","ENG_name":"Chapter 2E: Mind Flayer Colony","entries":[{"type":"image","imageType":"map","title":"地图 2.5：夺心魔殖民地与米尔寇使徒最终战","href":{"type":"internal","path":"https://bg3.wiki/w/images/1/19/MindFlayerColonyMap.png"},"width":2307,"height":1738,"grid":{"type":"square","size":44},"mapRegions":[{"area":"bg3_2e_1","points":[[320,320],[1020,320],[1020,880],[320,880]]},{"area":"bg3_2e_2","points":[[1120,260],[1820,260],[1820,780],[1120,780]]},{"area":"bg3_2e_3","points":[[840,960],[1680,960],[1680,1580],[840,1580]]}]},{"type":"section","id":"bg3_2e_1","name":"2E1. 蝌蚪孵化区与营救米佐拉/赛夫洛","ENG_name":"Tadpoling Centre & Pods","entries":[{"type":"insetReadaloud","entries":["脉动着的暗红血肉通道遍布荧光黏液，数十个半透明的灵吸怪培养舱发出低沉嗡鸣——里面困着提夫林领袖赛夫洛、威尔的契约魔鬼米佐拉以及几名夺心魔。"]},"【DM 隐秘与检定】释放培养舱可救出赛夫洛与米佐拉（注意同时放出夺心魔会触发混战）。北侧通往死灵实验室（脑花谜题得永久 Buff「吉斯泽莱的心灵护盾」）。","【本区遭遇】\n- {@creature 夺心魔|BG3A2} ×2 + 噬脑怪 ×4","【关键战利品与线索】地狱刺剑（救出米佐拉通过 DC 14 游说索要，可用施法属性攻击并召唤坎比翁！）。","可前往 {@area 2E2. 死灵实验室与恢复装置|bg3_2e_2}。 可前往 {@area 2E3. 主脑祭坛（米尔寇使徒最终战）|bg3_2e_3}。"]},{"type":"section","id":"bg3_2e_2","name":"2E2. 死灵实验室与灵能恢复舱","ENG_name":"Necrotic Laboratory & Restoration Pod","entries":[{"type":"insetReadaloud","entries":["成排的亡灵实验体浸泡在绿雾中，通往最终升降梯前矗立着一座完好的灵吸怪恢复装置，散发着蓝白治愈光芒。"]},"【DM 隐秘与检定】最终升降梯前的蓝色恢复舱相当于一次瞬间【长休】（回复全HP与法术位，荣誉模式仅限使用一次），务必提醒队伍补满状态再下电梯！","【本区遭遇】\n- 死灵牧师 ×2 + 亡灵实验体 ×5","【关键战利品与线索】灵能恢复舱（免费长休）、吉斯泽莱心灵护盾（感知豁免优势）。","可前往 {@area 2E1. 蝌蚪孵化区|bg3_2e_1}。 可前往 {@area 2E3. 米尔寇使徒最终战|bg3_2e_3}。"]},{"type":"section","id":"bg3_2e_3","name":"2E3. 死亡三神祭坛（凯瑟里克 & 米尔寇使徒）","ENG_name":"Mind Flayer Colony Boss Arena","entries":[{"type":"insetReadaloud","entries":["深渊巨坑中浮现出庞大如山脉的耐色主脑，戈塔什与奥林在主脑前冷笑退场，留下凯瑟里克·索姆与被灵能锁链束缚的暗夜之歌艾琳。一旦凯瑟里克倒下，白骨巨神「米尔寇使徒」便从深渊中轰然升起！"]},"【DM 隐秘与检定】【两阶段终局战】1) 优先隐身/雾步解救右侧高台的艾琳（破除凯瑟里克无敌）并秒掉左侧高台的夺心魔（防止支配艾琳）；2) 若之前说服过凯瑟里克，可嘴炮跳过一阶段直接进米尔寇使徒；3) 米尔寇使徒固定在中央高台无法移动，站在高台内圈会受「寒冷骨爪」无法回血，建议吃盲目/饥饿黑潮控住他并优先清掉爬上高台的死灵茧！","【本区遭遇】\n- {@creature 凯瑟里克·索姆|BG3A2}（一阶段）\n- {@creature 米尔寇使徒|BG3A2}（二阶段终极 Boss，传奇动作凝视+镰刀横扫）+ {@creature 夺心魔|BG3A2} ×1 + 死灵茧群","【关键战利品与线索】米尔寇耐色石（三圣石之一）、收割者的拥抱（重甲 AC 19）、凯瑟里克的战锤、凯瑟里克之盾。","可前往 {@area 2E2. 恢复装置|bg3_2e_2}。"]}]}]},"BG3-ACT3":{"data":[{"type":"section","name":"引言：博德之门 3 第三章（博德之门与最终决战）","ENG_name":"Baldur's Gate 3: Act 3 Overview","entries":["【战役阶段】第三章（适用等级 9–12 级）。队伍抵达繁华而危机四伏的博德之门，必须集齐其余两颗耐色石（从大公恩维尔·戈塔什与巴尔选民奥林手中夺取或结盟），同时可挑战希望之邸的拉斐尔、卡扎多尔宫殿、哀伤之邸、水下钢铁王座与龙穴安苏，最终登上高庭直面耐色主脑！"]},{"type":"section","name":"第三章 A：利文顿与飞龙岩要塞（底层）","ENG_name":"Chapter 3A: Rivington & Wyrm's Rock","entries":[{"type":"image","imageType":"map","title":"地图 3.1：飞龙岩要塞底层（利文顿·末日马戏团·飞龙关）","href":{"type":"internal","path":"https://bg3.wiki/w/images/5/54/WyrmsRockGroundfloorMap.png"},"width":1700,"height":1500,"grid":{"type":"square","size":40},"mapRegions":[{"area":"bg3_3a_1","points":[[220,960],[760,960],[760,1380],[220,1380]]},{"area":"bg3_3a_2","points":[[840,260],[1480,260],[1480,920],[840,920]]}]},{"type":"section","id":"bg3_3a_1","name":"3A1. 利文顿南门与末日马戏团","ENG_name":"Rivington & Circus of the Last Days","entries":[{"type":"insetReadaloud","entries":["难民帐篷绵延在城外大道两侧，霓虹彩旗飘扬的「末日马戏团」传来喧闹音乐——气巨灵阿卡比在转盘前吆喝，小丑德里波斯正准备登台表演。"]},"【DM 隐秘与检定】小丑德里波斯实为巴尔变形怪伪装（开演即刺杀）；偷走气巨灵阿卡比的巨灵戒指赢下大奖会被传送到恐龙丛林，宝箱内藏有传奇投掷三叉戟「尼鲁纳」与神秘恶棍戒指！夏芮丝的爱抚二楼可会见拉斐尔（提议用俄耳甫斯之锤换王冠）与沃斯。","【本区遭遇】\n- 巴尔变形怪刺客 ×4（马戏团舞台）","【关键战利品与线索】尼鲁纳（传奇+3 自动回手雷鸣三叉戟）、神秘恶棍戒指（命中后附赠施放幻术/惑控法术！）。","可前往 {@area 3A2. 飞龙岩要塞大桥与地牢|bg3_3a_2}。 可前往 {@area 3B1. 飞龙岩大公加冕厅|bg3_3b_1}。"]},{"type":"section","id":"bg3_3a_2","name":"3A2. 飞龙岩要塞入口与龙眠之途（安苏）","ENG_name":"Wyrm's Rock & Wyrmway (Ansur)","entries":[{"type":"insetReadaloud","entries":["横跨冲萨河的宏伟石桥上矗立着钢铁卫士，桥下要塞地牢深处隐藏着两座青铜龙头火炬——用闪电点亮它们即可开启通往传奇巨龙「安苏」安息之地的试炼秘道。"]},"【DM 隐秘与检定】地牢深处龙眠之途需完成四大试炼（勇气/洞察/策略/正义）方可面见不死青铜龙安苏，揭露君主的真实身份（博德安！）。","【本区遭遇】\n- {@creature 安苏（博德之门之心）|BG3A3}（Lv.17 巨龙 Boss，蓄力全屏闪电风暴需躲水晶柱后）\n- {@creature 钢铁卫士|BG3A3} ×2（桥头守卫）","【关键战利品与线索】博德安的巨人杀手（传奇+3 巨剑，双倍力量加值伤害）、博德安之盔（免疫重击+每回合回血）。","可前往 {@area 3A1. 利文顿与马戏团|bg3_3a_1}。 可前往 {@area 3B1. 飞龙岩大公大厅|bg3_3b_1}。 可前往 {@area 3C1. 博德之门下城区|bg3_3c_1}。"]}]},{"type":"section","name":"第三章 B：飞龙岩大公大厅（戈塔什）","ENG_name":"Chapter 3B: Wyrm's Rock Audience Hall","entries":[{"type":"image","imageType":"map","title":"地图 3.2：飞龙岩要塞·大公加冕大厅与戈塔什决战","href":{"type":"internal","path":"https://bg3.wiki/w/images/d/da/WyrmsRockArchedukesChambers.png"},"width":1300,"height":1200,"grid":{"type":"square","size":38},"mapRegions":[{"area":"bg3_3b_1","points":[[260,220],[1040,220],[1040,960],[260,960]]}]},{"type":"section","id":"bg3_3b_1","name":"3B1. 大公加冕厅与顶层办公室（戈塔什）","ENG_name":"Audience Hall & Gortash Office","entries":[{"type":"insetReadaloud","entries":["金碧辉煌的大公大厅挤满博德之门贵族，十余台钢铁卫士列阵两侧，恩维尔·戈塔什在乌尔德·雷文加德公爵见证下接受大公加冕。大厅墙壁暗藏大量班恩神力投弹器与力场护盾发生器。"]},"【DM 隐秘与检定】⚠️ 加冕礼现场直接开打会被全厅钢铁卫士围攻且导致雷文加德公爵直接死亡！推荐先表面同意停战，前往下城区钢铁王座救出公爵并炸毁钢铁卫士铸造厂后，再回顶层办公室决战孤立无援的戈塔什。","【本区遭遇】\n- {@creature 恩维尔·戈塔什大公|BG3A3}（二阶段化身班恩选民巨像）+ 焰拳精锐 ×4 + 墙壁投弹陷阱 ×4","【关键战利品与线索】班恩耐色石（三圣石之一）、织造者手弩、暴政之手护手。","可前往 {@area 3A2. 飞龙岩底层|bg3_3a_2}。 可前往 {@area 3C1. 博德之门下城区|bg3_3c_1}。"]}]},{"type":"section","name":"第三章 C：博德之门下城区（主城全景）","ENG_name":"Chapter 3C: Lower City","entries":[{"type":"image","imageType":"map","title":"地图 3.3：博德之门下城区全景（精灵之歌·巫术杂货店·铸造厂）","href":{"type":"internal","path":"https://bg3.wiki/w/images/7/71/Map_Lower_City_A_Terrain_Tex.webp"},"width":1536,"height":1024,"grid":{"type":"square","size":34},"mapRegions":[{"area":"bg3_3c_1","points":[[1060,420],[1460,420],[1460,780],[1060,780]]},{"area":"bg3_3c_2","points":[[680,260],[1020,260],[1020,580],[680,580]]},{"area":"bg3_3c_3","points":[[220,620],[660,620],[660,960],[220,960]]}]},{"type":"section","id":"bg3_3c_1","name":"3C1. 蜥蜴门与精灵之歌酒馆","ENG_name":"Basilisk Gate & Elfsong Tavern","entries":[{"type":"insetReadaloud","entries":["穿过宏伟的蜥蜴门，博德之门下城区的石板街道熙攘喧闹。精灵之歌酒馆二楼可租下整层豪华客房作为永久营地，地下室则藏着通往君主旧藏身处的暗门。"]},"【DM 隐秘与检定】酒馆二楼谋杀案线索指向巴尔谋杀裁判所；地下室击退吉斯洋基潜伏者可发现君主的旧藏身处与装备。","【本区遭遇】\n- 吉斯洋基暗杀小队 ×5（君主藏身处）","【关键战利品与线索】君主旧藏身处装备、精灵之歌豪华营地。","可前往 {@area 3C2. 巫术杂货店（洛若坎）|bg3_3c_2}。 可前往 {@area 3C3. 钢铁卫士铸造厂|bg3_3c_3}。 可前往 {@area 3D1. 下城区下水道|bg3_3d_1}。"]},{"type":"section","id":"bg3_3c_2","name":"3C2. 巫术杂货店与拉玛吉斯高塔（洛若坎）","ENG_name":"Sorcerous Sundries & Ramazith’s Tower","entries":[{"type":"insetReadaloud","entries":["穹顶法术商店货架上摆满稀有卷轴与法袍，传送门通向浮空高塔——狂妄的法师洛若坎正企图囚禁暗夜之歌艾琳以窃取永生，而塔底宝库里沉睡着卡尔萨斯年鉴与传奇法杖「马尔科赫什基」。"]},"【DM 隐秘与检定】与洛若坎开战时先击破环绕他的元素侍从（否则他每回合会触发强力元素反击！）。宝库内可无伤偷取传奇法杖马尔科赫什基与卡尔萨斯年鉴（盖尔个人线核心）。","【本区遭遇】\n- {@creature 洛若坎|BG3A3} + 元素执政官 ×4","【关键战利品与线索】马尔科赫什基（传奇法杖，自带免费施法与元素庇护）、织法者长袍、卡尔萨斯年鉴。","可前往 {@area 3C1. 精灵之歌酒馆|bg3_3c_1}。 可前往 {@area 3F1. 卡扎多尔宫殿|bg3_3f_1}。 可前往 {@area 3G1. 哀伤之邸|bg3_3g_1}。 可前往 {@area 3H1. 魔鬼的小费（希望之邸）|bg3_3h_1}。"]},{"type":"section","id":"bg3_3c_3","name":"3C3. 钢铁卫士铸造厂与水下潜艇码头","ENG_name":"Steel Watch Foundry & Flymm Cargo","entries":[{"type":"insetReadaloud","entries":["蒸汽与融铁的热浪从铸造厂高炉喷涌而出，被安装项圈的贡德信徒侏儒正被迫组装钢铁卫士；南侧弗莱姆货运仓库地下停着侏儒红锤的潜水艇，可潜往海底「钢铁王座」监狱。"]},"【DM 隐秘与检定】务必先乘潜艇去钢铁王座救出贡德信徒家属与雷文加德公爵，再回铸造厂深处击毁「钢铁卫士泰坦」并引爆控制中枢，即可让全城所有钢铁卫士瞬间瘫痪！","【本区遭遇】\n- 钢铁卫士泰坦（Boss）+ {@creature 钢铁卫士|BG3A3} ×3 + 班恩监工 ×4","【关键战利品与线索】贡德信徒的强弓（传奇长弓，自带加速术与闪电箭）、全城钢铁卫士离线。","可前往 {@area 3I1. 海底钢铁王座|bg3_3i_1}。 可前往 {@area 3B1. 回飞龙岩决战戈塔什|bg3_3b_1}。"]}]},{"type":"section","name":"第三章 D：下城区下水道与公会大厅","ENG_name":"Chapter 3D: Lower City Sewers","entries":[{"type":"image","imageType":"map","title":"地图 3.4：下城区下水道（公会大厅·明斯克·巴尔神殿入口）","href":{"type":"internal","path":"https://bg3.wiki/w/images/3/3e/Lower_City_Sewers_Map.jpg"},"width":3058,"height":1957,"grid":{"type":"square","size":48},"mapRegions":[{"area":"bg3_3d_1","points":[[420,480],[1480,480],[1480,1420],[420,1420]]},{"area":"bg3_3d_2","points":[[1680,420],[2760,420],[2760,1480],[1680,1480]]}]},{"type":"section","id":"bg3_3d_1","name":"3D1. 盗贼公会大厅与蓄水池（营救明斯克）","ENG_name":"Guildhall & Abandoned Cistern","entries":[{"type":"insetReadaloud","entries":["潮湿的砖拱下水道深处别有洞天：九指基恩执掌的公会大厅灯火通明，而西侧废弃蓄水池里，传奇游侠明斯克正被伪装成贾希拉的变形怪操控。"]},"【DM 隐秘与检定】携带贾希拉并对明斯克开启【非致命攻击】击晕他，即可说服君主保护他并招募明斯克与仓鼠布布入队！","【本区遭遇】\n- 石领主明斯克（开非致命）+ 假贾希拉 + 散塔林暴徒 ×5","【关键战利品与线索】明斯克与布布入队、盗贼公会盟友支援。","可前往 {@area 3C1. 下城区|bg3_3c_1}。 可前往 {@area 3D2. 底城废墟与巴尔门扉|bg3_3d_2}。"]},{"type":"section","id":"bg3_3d_2","name":"3D2. 底城废墟与谋杀裁判所（沙洛佛克）","ENG_name":"Undercity Ruins & Murder Tribunal","entries":[{"type":"insetReadaloud","entries":["血水顺着远古石阶流淌，巨大的巴尔骷髅石门紧闭着；需在墓碑店暗室接受巴尔谋杀裁判所（一代传奇反派沙洛佛克·安基夫）的血色审讯或将其斩杀以夺取巴尔护符。"]},"【DM 隐秘与检定】击败沙洛佛克时注意先处理他身旁三个幽灵（否则死后幽灵会给沙洛佛克叠永久加速/高AC/回血 Buff！）。拿到巴尔护符即可推开巴尔神殿大门。","【本区遭遇】\n- {@creature 沙洛佛克·安基夫|BG3A3} + 死亡骑士 ×3 + 巴尔幽灵 ×3","【关键战利品与线索】巴尔护符、沙洛佛克的角盔（重击阈值 -1 且免疫惊恐）、混沌之剑。","可前往 {@area 3D1. 公会大厅|bg3_3d_1}。 可前往 {@area 3E1. 巴尔神殿|bg3_3e_1}。"]}]},{"type":"section","name":"第三章 E：巴尔神殿（奥林决战）","ENG_name":"Chapter 3E: Temple of Bhaal","entries":[{"type":"image","imageType":"map","title":"地图 3.5：巴尔神殿（奥林与杀戮者形态决战）","href":{"type":"internal","path":"https://bg3.wiki/w/images/6/66/The_Temple_of_Bhaal_Quest_Map.jpg"},"width":1948,"height":1608,"grid":{"type":"square","size":44},"mapRegions":[{"area":"bg3_3e_1","points":[[520,260],[1480,260],[1480,1280],[520,1280]]}]},{"type":"section","id":"bg3_3e_1","name":"3E1. 巴尔血腥祭坛（奥林决战）","ENG_name":"Altar of Bhaal (Orin Fight)","entries":[{"type":"insetReadaloud","entries":["悬空于无底深渊之上的圆形血腥祭坛环绕着六名隐身吟唱的巴尔教徒，红发血甲的变形怪「奥林」将你们被绑架的同伴按在祭石上，随时化作狰狞的「杀戮者」扑杀而来。"]},"【DM 隐秘与检定】【机制要点】6 名隐身庇护教徒每回合会为奥林刷新 7–12 层「势不可挡」（每层把单次伤害压成 1 点）！用雷鸣波/咆哮/击退箭把教徒轰下深渊，或用高环魔法飞弹瞬间剥光层数再集火奥林！","【本区遭遇】\n- {@creature 奥林（杀戮者形态）|BG3A3} + {@creature 巴尔刺客|BG3A3} ×6（隐身庇护）","【关键战利品与线索】巴尔耐色石（三圣石之一）、猩红诡计（传奇+2 短剑）、嗜血（传奇+2 匕首，施加穿刺易伤！）。","可前往 {@area 3D2. 底城废墟|bg3_3d_2}。 可前往 {@area 3J1. 启程前往高庭/耐色脑|bg3_3j_1}。"]}]},{"type":"section","name":"第三章 F：卡扎多尔宫殿（阿斯代伦终章）","ENG_name":"Chapter 3F: Cazador's Palace","entries":[{"type":"image","imageType":"map","title":"地图 3.6：卡扎多尔宫殿（吸血鬼领主飞升仪式）","href":{"type":"internal","path":"https://bg3.wiki/w/images/e/ea/Map_Szarr_Palace_A_Terrain_Tex.webp"},"width":1792,"height":1536,"grid":{"type":"square","size":40},"mapRegions":[{"area":"bg3_3f_1","points":[[420,260],[1380,260],[1380,1240],[420,1240]]}]},{"type":"section","id":"bg3_3f_1","name":"3F1. 宫殿大厅与地牢飞升祭坛（卡扎多尔）","ENG_name":"Szarr Palace & Ascension Ritual","entries":[{"type":"insetReadaloud","entries":["猩红地毯通往阴森恢弘的地下黑曜石祭坛，七千名吸血鬼衍体在铁笼中哀嚎，吸血鬼领主卡扎多尔·扎尔正立于仪式圆环中央，企图献祭七名衍体晋升为无畏阳光的「飞升吸血鬼」。"]},"【DM 隐秘与检定】【机制要点】1) 阿斯代伦靠近会被直接抓上仪式阵，需在 3 回合内用【协助】动作放他下来否则永久死亡；2) 对祭坛中央放一发「昼明术」可让卡扎多尔每回合吃 20 光耀伤害且无法雾化逃跑；3) 站到衍体面前的符文圈上可切断卡扎多尔的强力加成！","【本区遭遇】\n- {@creature 卡扎多尔·扎尔|BG3A3}（吸血鬼领主 Boss）+ 狼人 ×2 + 邪恶食尸鬼 ×4 + 查特里斯（骷髅法师）","【关键战利品与线索】悲伤之杖（+1 法术豁免DC与攻击）、狂想曲（每杀一敌叠加+1攻击与伤害，叠满+3神器！）、阿斯代伦飞升或救赎结局。","可前往 {@area 3C2. 返回下城区|bg3_3c_2}。"]}]},{"type":"section","name":"第三章 G：哀伤之邸（影心终章）","ENG_name":"Chapter 3G: House of Grief","entries":[{"type":"image","imageType":"map","title":"地图 3.7：哀伤之邸·幽暗拥抱修道院（维康妮亚决战）","href":{"type":"internal","path":"https://bg3.wiki/w/images/c/cf/Map_Cloister_of_Sombre_Embrace.png"},"width":1190,"height":842,"grid":{"type":"square","size":32},"mapRegions":[{"area":"bg3_3g_1","points":[[240,140],[960,140],[960,700],[240,700]]}]},{"type":"section","id":"bg3_3g_1","name":"3G1. 幽暗拥抱圣殿与失落之镜（维康妮亚）","ENG_name":"Cloister of Sombre Embrace","entries":[{"type":"insetReadaloud","entries":["幽暗阶梯向下延伸进莎尔在博德之门的秘密修道院。圣母院长维康妮亚·德维尔率领近二十名暗夜法官与莎尔教徒占满两侧高台，圣殿最深处囚禁着影心的双亲，并藏有神秘的「失落之镜」。"]},"【DM 隐秘与检定】【团灭高发地】敌方会疯狂铺黑暗术+骨寒禁疗！最佳实践是退回入口长阶梯卡狭窄地形，铺冰风暴/火墙/刃墙/饥饿黑潮逼敌人排队送死。战后通过宗教检定（DC 25）使用失落之镜可让每名队员永久获得任意属性 +2！","【本区遭遇】\n- {@creature 维康妮亚·德维尔|BG3A3} + {@creature 莎尔暗夜法官|BG3A3} ×6 + 莎尔游侠/法师 ×8","【关键战利品与线索】维康妮亚的行走堡垒（传奇+3 盾牌，反射法术+守御光环）、失落之镜（全队永久属性+2！）。","可前往 {@area 3C2. 返回下城区|bg3_3c_2}。"]}]},{"type":"section","name":"第三章 H：希望之邸（拉斐尔决战）","ENG_name":"Chapter 3H: House of Hope","entries":[{"type":"image","imageType":"map","title":"地图 3.8：阿弗纳斯·希望之邸（夺锤与拉斐尔决战）","href":{"type":"internal","path":"https://bg3.wiki/w/images/9/9a/House_of_Hope_Map_Quest.jpg"},"width":998,"height":950,"grid":{"type":"square","size":32},"mapRegions":[{"area":"bg3_3h_1","points":[[120,120],[880,120],[880,520],[120,520]]},{"area":"bg3_3h_2","points":[[220,560],[780,560],[780,900],[220,900]]}]},{"type":"section","id":"bg3_3h_1","name":"3H1. 档案馆、闺房与希望监狱","ENG_name":"Archives, Boudoir & Prison of Hope","entries":[{"type":"insetReadaloud","entries":["烈火焚天的阿弗纳斯悬崖之上矗立着奢华的恶魔宫殿。档案馆内摆着「俄耳甫斯之锤」、力量23巨锤手套与体质23护符；闺房里的再生水龙头可无限免费长休；地下监牢锁着矮人牧师「希望」。"]},"【DM 隐秘与检定】拿走俄耳甫斯之锤或契约会立即触发全宫殿警报！务必先用俄耳甫斯之锤砸断地下监狱的两根水晶柱救出「希望」（她会加入拉斐尔决战并提供 2 次神圣干预免费满血回蓝！）。","【本区遭遇】\n- 哈勒普（梦魇魅魔，闺房）\n- 眼魔 ×2 + 小魔鬼 ×4（希望监狱）","【关键战利品与线索】俄耳甫斯之锤（传奇战锤，解放王子关键）、山丘巨人力量护手（力量 23）、高等健康护符（体质 23）。","可前往 {@area 3H2. 希望之邸前厅（拉斐尔决战）|bg3_3h_2}。"]},{"type":"section","id":"bg3_3h_2","name":"3H2. 希望之邸前厅（拉斐尔歌剧终战）","ENG_name":"House of Hope Foyer (Raphael Boss)","entries":[{"type":"insetReadaloud","entries":["传送门被烈焰封锁，盛装的魔鬼拉斐尔踏着管风琴交响与亲自献唱的歌剧旋律现身！四根燃烧着万千亡魂的「灵魂柱」矗立大厅四角，为他源源不断灌注地狱烈火。"]},"【DM 隐秘与检定】【BG3 最经典 Boss 战】1) 开局可通过 DC 30 游说拉拢尤格倒戈助战；2) 优先用钝击/力场伤害摧毁四角 4 根灵魂柱（否则拉斐尔每回合吸魂变身魔化形态放全屏地狱火）；3) 拉斐尔吃「人类定身术/怪物定身术」与「奥图迷舞」，且他自带「瞬息反伤（光耀反噬）」——千万别用光耀伤害砸他！","【本区遭遇】\n- {@creature 拉斐尔（阿弗纳斯魔鬼领主）|BG3A3}（666 HP + 四根灵魂柱）+ 柯瑞拉 + {@creature 地狱坎比翁|BG3A3} ×6 + 尤格（可策反）","【关键战利品与线索】地狱暮色护甲（传奇 AC 21，自带熟练且免疫火焰与燃烧）、灵魂捕捉手套（徒手+1d10力场伤害，武僧终极神装！）。","可前往 {@area 3C2. 返回博德之门下城区|bg3_3c_2}。"]}]},{"type":"section","name":"第三章 I：钢铁王座（海底限时营救）","ENG_name":"Chapter 3I: The Iron Throne","entries":[{"type":"image","imageType":"map","title":"地图 3.9：海底监狱·钢铁王座（限时 6 回合营救战）","href":{"type":"internal","path":"https://bg3.wiki/w/images/7/7a/IronThrone_Map_main.png"},"width":2487,"height":2400,"grid":{"type":"square","size":48},"mapRegions":[{"area":"bg3_3i_1","points":[[420,420],[2060,420],[2060,1980],[420,1980]]}]},{"type":"section","id":"bg3_3i_1","name":"3I1. 钢铁王座十字舱室（全员营救）","ENG_name":"Iron Throne Underwater Prison","entries":[{"type":"insetReadaloud","entries":["戈塔什的投影冷笑着启动自毁程序——海底监狱开始剧烈崩塌与倒灌！你们只有短短 6 回合（荣誉模式 5 回合），必须兵分四路打开东/西/南三侧牢门，救出雷文加德公爵、奥米伦与所有贡德信徒并冲回中央潜水艇！"]},"【DM 隐秘与检定】【高节奏计时战】用箭矢/魔法飞弹远程射击拉杆即可开门！东侧牢房关着雷文加德公爵（米佐拉若解约会召唤爆炸蜘蛛偷袭公爵，需给公爵套庇护/治疗）；西南侧关着夺心魔学者奥米伦（救出后他能直接带一名队友瞬移回潜艇！）。","【本区遭遇】\n- 沙华鱼人突袭群 ×10（每回合从水下持续涌出，优先控场与救人而非恋战）","【关键战利品与线索】雷文加德公爵获救、贡德信徒反叛协助摧毁铸造厂、奥米伦盟友。","可前往 {@area 3C3. 返回钢铁卫士铸造厂|bg3_3c_3}。"]}]},{"type":"section","name":"第三章 J：高庭与耐色脑最终决战","ENG_name":"Chapter 3J: High Hall & Netherbrain","entries":[{"type":"image","imageType":"map","title":"地图 3.10：上城区高庭广场与耐色脑终极决战","href":{"type":"internal","path":"https://bg3.wiki/w/images/b/b7/High_Hall_Quest.jpg"},"width":1701,"height":960,"grid":{"type":"square","size":34},"mapRegions":[{"area":"bg3_3j_1","points":[[120,160],[960,160],[960,820],[120,820]]},{"area":"bg3_3j_2","points":[[1040,160],[1620,160],[1620,820],[1040,820]]}]},{"type":"section","id":"bg3_3j_1","name":"3J1. 高庭集结厅与炮火广场","ENG_name":"High Hall Courtyard","entries":[{"type":"insetReadaloud","entries":["博德之门上城区化作火海，夺心魔螺壳舰在乌云中齐射轰炸。你在三章中结交的所有盟友（艾琳、罗兰、竖琴手、铁手侏儒、巴尔/公爵等）在此集结待命，等待号角吹响冲向高庭广场与主脑茎干！"]},"【DM 隐秘与检定】玩家每回合可用「召唤盟友」动作呼叫强力援军与火炮支援。穿过广场冲上高塔（注意规避地面红色轰炸标记）即可攀登脑干直面耐色主脑。","【本区遭遇】\n- 至上真神大军（眼魔 ×1 + 食人魔 ×2 + 夺心魔 ×2 + 狂热者方阵）","【关键战利品与线索】全盟友「召集盟友」终极支援能力、脑干底部最后一座灵能恢复舱。","可前往 {@area 3J2. 耐色脑顶端与心智空间（大结局）|bg3_3j_2}。"]},{"type":"section","id":"bg3_3j_2","name":"3J2. 耐色脑顶端与心智空间（最终大结局）","ENG_name":"Atop the Netherbrain","entries":[{"type":"insetReadaloud","entries":["你们踏上庞大如山巅的耐色主脑表层！一头被支配的远古红龙盘踞中央，四周悬浮着四名灵吸怪奥术师，而王冠传送门正等待持石夺心魔引导「卡尔萨斯的强制」撕开裂隙——进入心智空间彻底摧毁或支配耐色脑！"]},"【DM 隐秘与检定】【终局两阶段】1) 脑顶战：掩护持石者（君主/俄耳甫斯/转化主角）在王冠前引导 1 回合（套无敌球「法术无效结界」是最稳解！）；2) 进传送门后进入心智空间，耐色脑每回合会炸毁脚下平台，且在荣誉模式自带「免疫上一回合承受过的所有伤害类型」！限时 5 回合轰杀耐色脑迎来大结局！","【本区遭遇】\n- {@creature 远古红龙（受支配）|BG3A3} + {@creature 夺心魔|BG3A2} ×4 + 镜像守护者 ×4（脑顶）\n- {@creature 耐色脑|BG3A3}（450 HP，心智空间最终 Boss，平台崩塌+伤害类型适应）","【关键战利品与线索】博德之门 3 战役通关大结局（摧毁主脑拯救费伦 / 夺取王冠以至上真神之名统治世界）！","可前往 {@area 3J1. 高庭广场|bg3_3j_1}。"]}]}]}};
+  const BG3_EMBEDDED_BESTIARIES = {"BG3A1":{"monster":[{"name":"噬脑怪","ENG_name":"Intellect Devourer","source":"BG3A1","size":["T"],"type":"aberration","ac":[12],"hp":{"average":21,"formula":"BG3 Lv.1"},"speed":{"walk":30},"str":6,"dex":14,"con":13,"int":12,"wis":11,"cha":10,"cr":"1","trait":[{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 21 ｜ 战术家/荣誉 HP 27"]}],"action":[{"name":"利爪","entries":["{@atk mw} {@hit 4}，触及 5 尺。{@h} {@damage 2d4 + 2} 挥砍伤害。"]},{"name":"灵能突袭","entries":["跳跃至多 30 尺并发动利爪攻击，命中额外造成 {@damage 1d4} 心灵伤害。"]}]},{"name":"指挥官扎尔克","ENG_name":"Commander Zhalk","source":"BG3A1","size":["L"],"type":"fiend","ac":[18],"hp":{"average":150,"formula":"BG3 Lv.8"},"speed":{"walk":30},"str":20,"dex":18,"con":16,"int":14,"wis":12,"cha":16,"cr":"8","trait":[{"name":"魔鬼抗性","entries":["抗性：火焰、寒冷、非魔法钝穿砍。掉落传说前期大剑【永燃之刃】(+1d4 火焰伤害)。"]},{"name":"【荣誉/战术家传奇机制】","entries":["被击倒或血量低于一半时召唤额外坎比翁援军；正常流程建议趁夺心魔牵制时夺剑或直冲舵台。"]},{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 150 ｜ 战术家/荣誉 HP 195"]}],"action":[{"name":"永燃之刃","entries":["{@atk mw} {@hit 8}，触及 10 尺。{@h} {@damage 2d6 + 5} 挥砍 + {@damage 1d4} 火焰伤害（每回合两击）。"]}]},{"name":"被埋葬的抄写员","ENG_name":"Entombed Scribe","source":"BG3A1","size":["M"],"type":"undead","ac":[9],"hp":{"average":10,"formula":"BG3 Lv.2"},"speed":{"walk":30},"str":10,"dex":8,"con":8,"int":14,"wis":8,"cha":5,"cr":"1","trait":[{"name":"不死苏醒","entries":["触碰阴暗墓室尽头按钮时全体抄写员起身作战；事前搜刮其武器可大幅削弱近战骷髅。"]},{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 10 ｜ 战术家/荣誉 HP 13"]}],"action":[{"name":"法师护甲 / 魔法飞弹 / 寒冷之触","entries":["远程法术攻击 {@hit 4}，{@damage 1d8} 暗蚀伤害并禁止目标回复生命至下回合。"]}]},{"name":"地精战士","ENG_name":"Goblin Warrior","source":"BG3A1","size":["S"],"type":"humanoid","ac":[13],"hp":{"average":15,"formula":"BG3 Lv.2"},"speed":{"walk":30},"str":12,"dex":13,"con":11,"int":10,"wis":8,"cha":8,"cr":"1/2","trait":[{"name":"狂怒之怒","entries":["附赠动作可撤离或躲藏；血量低时会冲向战鼓敲响警报。"]},{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 15 ｜ 战术家/荣誉 HP 20"]}],"action":[{"name":"弯刀","entries":["{@atk mw} {@hit 4}。{@h} {@damage 1d6 + 2} 挥砍伤害。"]},{"name":"短弓","entries":["{@atk rw} {@hit 4}，射程 80/320 尺。{@h} {@damage 1d6 + 2} 穿刺伤害。"]}]},{"name":"地精追踪者","ENG_name":"Goblin Tracker","source":"BG3A1","size":["S"],"type":"humanoid","ac":[13],"hp":{"average":7,"formula":"BG3 Lv.1"},"speed":{"walk":30},"str":8,"dex":14,"con":10,"int":10,"wis":8,"cha":8,"cr":"1/4","trait":[{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 7 ｜ 战术家/荣誉 HP 9"]}],"action":[{"name":"短弓","entries":["{@atk rw} {@hit 4}。{@h} {@damage 1d6 + 2} 穿刺伤害，优先占据高地射击。"]}]},{"name":"地精布亚格","ENG_name":"Goblin Booyahg","source":"BG3A1","size":["S"],"type":"humanoid","ac":[11],"hp":{"average":13,"formula":"BG3 Lv.2"},"speed":{"walk":30},"str":8,"dex":12,"con":10,"int":12,"wis":8,"cha":8,"cr":"1","trait":[{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 13 ｜ 战术家/荣誉 HP 17"]}],"action":[{"name":"火焰箭 / 油脂术 / 祝福术","entries":["法术攻击 {@hit 4}，法术豁免 {@dc 12}。火焰箭造成 {@damage 1d10} 火焰伤害。"]}]},{"name":"座狼","ENG_name":"Worg","source":"BG3A1","size":["L"],"type":"monstrosity","ac":[13],"hp":{"average":26,"formula":"BG3 Lv.2"},"speed":{"walk":40},"str":16,"dex":13,"con":13,"int":7,"wis":11,"cha":8,"cr":"1","trait":[{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 26 ｜ 战术家/荣誉 HP 34"]}],"action":[{"name":"啃咬","entries":["{@atk mw} {@hit 5}。{@h} {@damage 2d6 + 3} 穿刺伤害，目标须通过 {@dc 13} 力量豁免否则倒地。"]}]},{"name":"熊地精刺客","ENG_name":"Bugbear Assassin","source":"BG3A1","size":["M"],"type":"humanoid","ac":[14],"hp":{"average":27,"formula":"BG3 Lv.3"},"speed":{"walk":30},"str":14,"dex":14,"con":13,"int":8,"wis":11,"cha":9,"cr":"2","trait":[{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 27 ｜ 战术家/荣誉 HP 35"]}],"action":[{"name":"钉头锤偷袭","entries":["{@atk mw} {@hit 5}。{@h} {@damage 2d8 + 2} 钝击伤害（突袭轮额外 {@damage 2d6}）。"]}]},{"name":"鹰身女妖","ENG_name":"Harpy","source":"BG3A1","size":["M"],"type":"monstrosity","ac":[13],"hp":{"average":24,"formula":"BG3 Lv.3"},"speed":{"walk":35},"str":12,"dex":12,"con":12,"int":10,"wis":10,"cha":10,"cr":"1","trait":[{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 24 ｜ 战术家/荣誉 HP 31"]}],"action":[{"name":"魅惑之歌（专注）","entries":["100 尺内能听见歌声的生物须通过 {@dc 12} 感知豁免，否则被魅惑并每回合径直走向女妖。"]},{"name":"利爪","entries":["{@atk mw} {@hit 4}。{@h} {@damage 2d4 + 2} 挥砍伤害。"]}]},{"name":"枭熊","ENG_name":"Owlbear","source":"BG3A1","size":["L"],"type":"monstrosity","ac":[13],"hp":{"average":91,"formula":"BG3 Lv.3"},"speed":{"walk":40},"str":20,"dex":12,"con":17,"int":3,"wis":12,"cha":7,"cr":"4","trait":[{"name":"【荣誉/战术家传奇机制】","entries":["【呼唤配偶（传奇动作）】首次受到攻击时以反应召唤第二只成年雄性枭熊加入战斗！建议先控场或与两名至上真神信徒联手分担火力。"]},{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 91 ｜ 战术家/荣誉 HP 118"]}],"action":[{"name":"多重攻击（喙啄 + 撕裂）","entries":["{@atk mw} {@hit 7}。喙啄 {@damage 1d10 + 5} 穿刺，利爪 {@damage 2d8 + 5} 挥砍。"]},{"name":"粉碎飞跃","entries":["跳跃至多 30 尺砸落，10 尺内生物 {@dc 15} 力量豁免，失败受到 {@damage 2d8 + 5} 钝击并倒地。"]}]},{"name":"食人魔蓝普","ENG_name":"Lump the Enlightened","source":"BG3A1","size":["L"],"type":"giant","ac":[13],"hp":{"average":67,"formula":"BG3 Lv.4"},"speed":{"walk":35},"str":19,"dex":12,"con":16,"int":17,"wis":7,"cha":7,"cr":"4","trait":[{"name":"扭曲的智力头带","entries":["佩戴时智力固定为 17，可与玩家交易号角（召唤三名食人魔助战），击杀后可拾取头带。"]},{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 67 ｜ 战术家/荣誉 HP 87"]}],"action":[{"name":"巨棒重击","entries":["{@atk mw} {@hit 6}。{@h} {@damage 2d8 + 4} 钝击伤害。"]}]},{"name":"相位蜘蛛女王","ENG_name":"Phase Spider Matriarch","source":"BG3A1","size":["L"],"type":"monstrosity","ac":[16],"hp":{"average":125,"formula":"BG3 Lv.5"},"speed":{"walk":40},"str":16,"dex":19,"con":14,"int":6,"wis":12,"cha":6,"cr":"5","trait":[{"name":"【荣誉/战术家传奇机制】","entries":["【蛛丝茧缚（传奇动作）】每当任意幼蛛受击时，女王立即以反应向攻击者喷吐麻痹蛛网（{@dc 14} 敏捷豁免，失败陷入束缚且下轮引爆 {@damage 4d8} 毒素伤害）。"]},{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 125 ｜ 战术家/荣誉 HP 163"]}],"action":[{"name":"毒液喷吐","entries":["{@atk rw} {@hit 7}，射程 60 尺。{@h} {@damage 2d10 + 4} 毒素伤害并在地面留下毒池。"]},{"name":"以太步","entries":["附赠动作瞬移至 60 尺内任意可见蛛网或空位；破坏其脚下蛛网可令其坠落受到巨额摔落伤害。"]}]},{"name":"埃塞尔婶婶","ENG_name":"Auntie Ethel","source":"BG3A1","size":["M"],"type":"fey","ac":[17],"hp":{"average":112,"formula":"BG3 Lv.5"},"speed":{"walk":30},"str":18,"dex":16,"con":16,"int":14,"wis":15,"cha":16,"cr":"5","trait":[{"name":"【荣誉/战术家传奇机制】","entries":["【怪诞魔法（传奇动作）】每当玩家施放 1 环及以上法术时，埃塞尔立即在场上额外分裂出 2 个可施法的鬼婆分身！低血量（<20%）时会乞求饶命并以「鬼婆的头皮（永久+1任意属性）」交换放行。"]},{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 112 ｜ 战术家/荣誉 HP 146"]}],"action":[{"name":"利爪撕裂","entries":["{@atk mw} {@hit 7}。{@h} {@damage 2d8 + 4} 挥砍伤害。"]},{"name":"鬼婆分身术","entries":["制造 3–4 个真假难辨的幻象分身，每个分身均可施展《定身类人》或《射线衰弱》，受任意伤害即破灭。"]},{"name":"点燃木笼","entries":["点燃悬挂梅琳娜的木笼（3 回合内烧毁，可用造水术/水瓶扑灭）。"]}]},{"name":"豺狼人首领弗林德","ENG_name":"Flind","source":"BG3A1","size":["M"],"type":"humanoid","ac":[16],"hp":{"average":85,"formula":"BG3 Lv.5"},"speed":{"walk":35},"str":20,"dex":14,"con":19,"int":11,"wis":14,"cha":12,"cr":"5","trait":[{"name":"灵吸怪蝌蚪共鸣","entries":["玩家可用灵吸怪威能（{@dc 12} 感知/游说）支配弗林德反噬其余豺狼人。"]},{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 85 ｜ 战术家/荣誉 HP 111"]}],"action":[{"name":"碎裂连枷（三连击）","entries":["{@atk mw} {@hit 8}。每回合三击：第一击造成 {@damage 1d8 + 5} 钝击并吸血 1d6，第二击附加麻痹（{@dc 14} 体质），第三击附加疯狂（{@dc 14} 感知）。"]}]},{"name":"卡哈","ENG_name":"Kagha","source":"BG3A1","size":["M"],"type":"humanoid","ac":[14],"hp":{"average":65,"formula":"BG3 Lv.5"},"speed":{"walk":30},"str":16,"dex":16,"con":14,"int":14,"wis":16,"cha":14,"cr":"4","trait":[{"name":"暗影德鲁伊密谋","entries":["若玩家从湿地大树洞找到暗影德鲁伊密信并当面揭发，可说服卡哈迷途知返或与三名暗影德鲁伊开战。"]},{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 65 ｜ 战术家/荣誉 HP 85"]}],"action":[{"name":"月华之光 / 纠缠术 / 毒液喷射","entries":["5 级德鲁伊，法术豁免 {@dc 14}；装备【雏蛇之赐】护符（治疗后武器附带 {@damage 1d6} 毒素）。"]}]},{"name":"女祭司迦特","ENG_name":"True Soul Gut","source":"BG3A1","size":["S"],"type":"humanoid","ac":[14],"hp":{"average":36,"formula":"BG3 Lv.4"},"speed":{"walk":30},"str":14,"dex":12,"con":14,"int":16,"wis":18,"cha":16,"cr":"4","trait":[{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 36 ｜ 战术家/荣誉 HP 47"]}],"action":[{"name":"曳光弹 / 灾祸术 / 粉碎音波 / 至上真神烙印","entries":["法术豁免 {@dc 14}；首轮若未被沉默或秒杀会呼喊外庭地精增援。"]}]},{"name":"明萨拉","ENG_name":"Minthara","source":"BG3A1","size":["M"],"type":"humanoid","ac":[17],"hp":{"average":48,"formula":"BG3 Lv.6"},"speed":{"walk":30},"str":17,"dex":14,"con":14,"int":12,"wis":12,"cha":16,"cr":"6","trait":[{"name":"可非致命击晕招募","entries":["若开启非致命攻击将其击晕，第二章可在月初之塔审讯室营救并招募。"]},{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 48 ｜ 战术家/荣誉 HP 62"]}],"action":[{"name":"复仇圣武士多重攻击 + 至圣斩","entries":["{@atk mw} {@hit 7}，每回合两击，可消耗法术位追加 {@damage 2d8} 光耀伤害。"]},{"name":"灵魂烙印","entries":["附赠动作令友军移速 +15 尺且下次攻击额外造成 {@damage 2d4 + 1} 火焰伤害。"]}]},{"name":"德罗尔·拉格兹林","ENG_name":"Dror Ragzlin","source":"BG3A1","size":["M"],"type":"humanoid","ac":[14],"hp":{"average":75,"formula":"BG3 Lv.5"},"speed":{"walk":30},"str":18,"dex":12,"con":16,"int":12,"wis":10,"cha":15,"cr":"5","trait":[{"name":"【荣誉/战术家传奇机制】","entries":["【狂热战吼（传奇动作）】每回合首次受击时令 30 尺内所有地精获得额外移动与攻击优势；击杀拉格兹林会令整个地精营地永久敌对！"]},{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 75 ｜ 战术家/荣誉 HP 98"]}],"action":[{"name":"信仰破坏者战锤","entries":["{@atk mw} {@hit 7}。{@h} {@damage 1d10 + 4} 钝击 + 武器技【至上真神之威】范围击退 15 尺（{@dc 14} 力量豁免，小心掉进蜘蛛坑！）。"]},{"name":"灵能推斥","entries":["将周围 15 尺内生物强力推飞。"]}]},{"name":"牛头人","ENG_name":"Minotaur","source":"BG3A1","size":["L"],"type":"monstrosity","ac":[14],"hp":{"average":84,"formula":"BG3 Lv.4"},"speed":{"walk":40},"str":18,"dex":11,"con":16,"int":6,"wis":16,"cha":9,"cr":"4","trait":[{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 84 ｜ 战术家/荣誉 HP 109"]}],"action":[{"name":"巨棒横扫","entries":["{@atk mw} {@hit 7}，触及 10 尺。{@h} {@damage 2d12 + 4} 钝击伤害。"]},{"name":"残暴冲锋","entries":["直线冲锋撞飞路径上所有生物，{@damage 2d8 + 4} 钝击并倒地（{@dc 15} 力量豁免）。"]}]},{"name":"鲨蜥兽","ENG_name":"Bulette","source":"BG3A1","size":["L"],"type":"monstrosity","ac":[17],"hp":{"average":125,"formula":"BG3 Lv.5"},"speed":{"walk":40},"str":19,"dex":11,"con":21,"int":2,"wis":10,"cha":5,"cr":"5","trait":[{"name":"【荣誉/战术家传奇机制】","entries":["【钻石鳞甲（荣誉护盾）】开战自带 100 点临时生命护盾，低于 15 点的单次伤害直接免疫！需高单发爆发或破甲击碎鳞甲。"]},{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 125 ｜ 战术家/荣誉 HP 163"]}],"action":[{"name":"破土飞跃","entries":["从地下钻出扑击，15 尺内生物 {@dc 15} 力量豁免，失败受到 {@damage 4d12 + 4} 钝击并倒地。"]},{"name":"粉碎撕咬","entries":["{@atk mw} {@hit 7}。{@h} {@damage 4d12 + 4} 穿刺伤害。"]}]},{"name":"观察者眼魔","ENG_name":"Spectator","source":"BG3A1","size":["L"],"type":"aberration","ac":[14],"hp":{"average":118,"formula":"BG3 Lv.5"},"speed":{"walk":40},"str":8,"dex":14,"con":14,"int":13,"wis":14,"cha":11,"cr":"5","trait":[{"name":"【荣誉/战术家传奇机制】","entries":["【狂乱反击射线（传奇动作）】每当受击时立即以反应回敬一道随机眼波射线！"]},{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 118 ｜ 战术家/荣誉 HP 153"]}],"action":[{"name":"眼波射线（麻痹 / 恐慌 / 致伤）","entries":["每回合发射两道眼波，豁免 {@dc 14}；致伤射线造成 {@damage 3d10} 暗蚀伤害。"]},{"name":"解除石化","entries":["解除被石化卓尔的石化状态并魅惑其为自己作战。"]}]},{"name":"恐爪怪","ENG_name":"Hook Horror","source":"BG3A1","size":["L"],"type":"monstrosity","ac":[15],"hp":{"average":68,"formula":"BG3 Lv.4"},"speed":{"walk":30},"str":18,"dex":10,"con":15,"int":6,"wis":12,"cha":7,"cr":"4","trait":[{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 68 ｜ 战术家/荣誉 HP 88"]}],"action":[{"name":"钩爪双连击","entries":["{@atk mw} {@hit 6}。每击 {@damage 2d6 + 4} 穿刺伤害，命中可能令目标倒地。"]}]},{"name":"真魂者涅尔","ENG_name":"Nere","source":"BG3A1","size":["M"],"type":"humanoid","ac":[12],"hp":{"average":78,"formula":"BG3 Lv.5"},"speed":{"walk":30},"str":17,"dex":15,"con":15,"int":18,"wis":13,"cha":18,"cr":"6","trait":[{"name":"【荣誉/战术家传奇机制】","entries":["【灵能尖啸护盾（传奇动作）】每回合自带 3 层灵能护盾，受到近战攻击时触发 15 尺心灵反震（{@damage 2d10} 心灵伤害 + 推离）。可提前策反灰矮人长老布里特瓦联手围攻。"]},{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 78 ｜ 战术家/荣誉 HP 101"]}],"action":[{"name":"灵能鞭笞 / 强迫顺从 / 轰雷刃","entries":["法术豁免 {@dc 15}；可控制一名玩家攻击队友，近战附带心灵爆发。"]}]},{"name":"格里姆","ENG_name":"Grym","source":"BG3A1","size":["L"],"type":"construct","ac":[18],"hp":{"average":300,"formula":"BG3 Lv.10"},"speed":{"walk":35},"str":24,"dex":6,"con":24,"int":3,"wis":11,"cha":1,"cr":"10","trait":[{"name":"超高温弱点机制（核心解谜战！）","entries":["未浸入熔岩时免疫几乎所有伤害！拉动熔岩阀使其获得【过热】状态（2 回合内对钝击易伤！）。且格里姆必定仇恨最后一名对其造成伤害的目标，可用此机制将其引至中央锻锤下方砸下，一锤造成 140+ 巨额钝击伤害！"]},{"name":"【荣誉/战术家传奇机制】","entries":["【熔岩震波（传奇动作）】首次受击时立即获得 10 点临时护盾并释放冲击波击退近身目标，大幅提升移动速度。"]},{"name":"战术家/普通血量参考","entries":["普通/平衡 HP 300 ｜ 战术家/荣誉 HP 390"]}],"action":[{"name":"精金重踏","entries":["{@atk mw} {@hit 10}。{@h} {@damage 3d10 + 7} 钝击伤害；地震冲击波波及 20 尺内所有生物。"]}]}]},"BG3A2":{"monster":[{"name":"凯瑟里克·索姆","ENG_name":"Ketheric Thorm","source":"BG3A2","size":["M"],"type":"humanoid","ac":[{"ac":22}],"hp":{"average":168,"formula":"168"},"speed":{"walk":30},"str":20,"dex":12,"con":18,"int":14,"wis":16,"cha":18,"cr":"11","trait":[{"name":"不死誓言","entries":["暗夜之歌未解放前免疫全部伤害；解放后转为常规受击。"]},{"name":"光环护佑","entries":["自身与10尺内盟友豁免 +4。"]}],"action":[{"name":"索姆战锤（多重攻击×2）","entries":["近战 +10，命中造成 1d8+6 钝击 + 2d8 黯蚀伤害，可追加至圣斩（+3d8 光耀/黯蚀）。"]},{"name":"致命指令","entries":["令一名亡灵盟友立即发动额外攻击。"]}],"legendary":[{"name":"传奇动作·索姆威压","entries":["受击时以反应迫使 30 尺内目标进行 DC 16 感知豁免，失败陷入惊恐。"]}]},{"name":"米尔寇使徒","ENG_name":"Apostle of Myrkul","source":"BG3A2","size":["H"],"type":"undead","ac":[{"ac":19}],"hp":{"average":310,"formula":"310"},"speed":{"walk":0},"str":22,"dex":8,"con":22,"int":16,"wis":18,"cha":18,"cr":"14","trait":[{"name":"寒冷骨爪光环","entries":["站在中央高台上的所有生物无法回复生命值。"]},{"name":"吞噬亡魂","entries":["吞噬爬上高台的死灵茧以回复 40 HP 并充能死亡手指。"]}],"action":[{"name":"白骨巨镰横扫","entries":["大范围扇形近战 +11，命中造成 3d10+6 挥砍 + 2d8 黯蚀伤害并击退。"]},{"name":"死亡召唤","entries":["将 60 尺内所有敌对单位强行拉向高台并造成 3d6 黯蚀伤害（DC 17 力量豁免减半）。"]},{"name":"死亡手指","entries":["单体 7d8+30 黯蚀伤害（DC 17 体质豁免减半）。"]}],"legendary":[{"name":"传奇动作·亡者凝视","entries":["每轮首次受到攻击时，以死灵射线反击攻击者造成 3d10 黯蚀伤害并施加惊恐（DC 17 感知豁免）。"]}]},{"name":"卡尼斯（蛛化精灵）","ENG_name":"Kar'niss","source":"BG3A2","size":["L"],"type":"monstrosity","ac":[{"ac":17}],"hp":{"average":148,"formula":"148"},"speed":{"walk":40},"str":18,"dex":18,"con":16,"int":11,"wis":14,"cha":12,"cr":"7","trait":[{"name":"月灯庇护","entries":["携带月灯免疫幽影诅咒。"]}],"action":[{"name":"蛛魔长矛×2","entries":["近战 +8，1d8+4 穿刺 + 2d6 毒素伤害。"]},{"name":"织网束缚","entries":["30尺范围蛛网，DC 15 敏捷豁免失败陷入束缚。"]}],"legendary":[{"name":"传奇动作·蛛网庇护","entries":["被攻击时触发庇护反击，对近战攻击者造成 2d8 毒素与束缚。"]}]},{"name":"玛鲁斯·索姆","ENG_name":"Malus Thorm","source":"BG3A2","size":["L"],"type":"undead","ac":[{"ac":16}],"hp":{"average":136,"formula":"136"},"speed":{"walk":30},"str":16,"dex":16,"con":16,"int":18,"wis":16,"cha":15,"cr":"8","trait":[],"action":[{"name":"手术锯刃×2","entries":["近战 +8，2d6+4 挥砍并施加流血。"]},{"name":"麻醉毒针","entries":["DC 16 体质豁免，失败陷入麻痹 1 回合。"]}],"legendary":[]},{"name":"西索巴德·索姆","ENG_name":"Thisobald Thorm","source":"BG3A2","size":["L"],"type":"undead","ac":[{"ac":15}],"hp":{"average":175,"formula":"175"},"speed":{"walk":30},"str":18,"dex":8,"con":20,"int":10,"wis":12,"cha":14,"cr":"8","trait":[{"name":"烈酒免疫","entries":["免疫钝击/穿刺/挥砍伤害，需靠元素法术或三轮拼酒说爆。"]}],"action":[{"name":"毒酒喷吐","entries":["30尺锥形 5d8 酸/火/毒伤害（DC 16 敏捷豁免减半）。"]}],"legendary":[]},{"name":"格林戈斯·索姆","ENG_name":"Gerringothe Thorm","source":"BG3A2","size":["L"],"type":"undead","ac":[{"ac":20}],"hp":{"average":220,"formula":"220"},"speed":{"walk":30},"str":18,"dex":10,"con":18,"int":12,"wis":14,"cha":16,"cr":"8","trait":[{"name":"黄金护甲","entries":["每击毁 1 个执迷骷髅头，失去 100 临时生命并降低 AC。"]}],"action":[{"name":"贪婪重击","entries":["按目标持有金币量追加巨额钝击伤害，可把目标石化为金像（DC 16 体质豁免）。"]}],"legendary":[]},{"name":"巴萨扎尔","ENG_name":"Balthazar","source":"BG3A2","size":["M"],"type":"undead","ac":[{"ac":16}],"hp":{"average":112,"formula":"112"},"speed":{"walk":30},"str":12,"dex":14,"con":16,"int":20,"wis":14,"cha":14,"cr":"9","trait":[],"action":[{"name":"死云术","entries":["5 环范围毒雾，每回合 5d8 毒素伤害（DC 17 体质豁免减半）。"]},{"name":"亡灵复生","entries":["召唤 4 名骷髅射手与僵尸助战。"]},{"name":"射线虚弱","entries":["远程法术 +9，4d8 黯蚀伤害并减半目标武器伤害。"]}],"legendary":[]},{"name":"尤格（奥顿恶魔）","ENG_name":"Yurgir","source":"BG3A2","size":["L"],"type":"fiend","ac":[{"ac":17}],"hp":{"average":156,"formula":"156"},"speed":{"walk":30},"str":18,"dex":18,"con":18,"int":14,"wis":14,"cha":16,"cr":"10","trait":[{"name":"地狱隐身","entries":["回合结束时可转为隐形并转移位置。"]}],"action":[{"name":"地狱火手弩×2","entries":["远程 +9，2d6+4 穿刺 + 2d6 火焰伤害并概率引燃。"]},{"name":"集束地狱炸弹","entries":["投掷 4–6 枚定时震荡炸弹，下回合引爆各造成 4d6 火焰/力场伤害（玩家可捡起扔回去！）。"]}],"legendary":[]},{"name":"马库斯","ENG_name":"Marcus","source":"BG3A2","size":["M"],"type":"humanoid","ac":[{"ac":17}],"hp":{"average":112,"formula":"112"},"speed":{"walk":40},"str":18,"dex":14,"con":16,"int":12,"wis":12,"cha":14,"cr":"6","trait":[],"action":[{"name":"巨剑猛击×2","entries":["近战 +7，2d6+4 挥砍 + 1d8 黯蚀伤害。"]},{"name":"飞翼突进","entries":["飞行 40 尺直扑伊索贝尔。"]}],"legendary":[]},{"name":"夺心魔","ENG_name":"Mind Flayer","source":"BG3A2","size":["M"],"type":"aberration","ac":[{"ac":16}],"hp":{"average":96,"formula":"96"},"speed":{"walk":30},"str":11,"dex":14,"con":14,"int":20,"wis":16,"cha":16,"cr":"8","trait":[],"action":[{"name":"心灵震爆","entries":["60尺锥形 4d8+5 心灵伤害并震慑 1 回合（DC 16 智力豁免）。"]},{"name":"触手吸脑","entries":["近战 +8，2d10+5 心灵并擒抱；对被震慑目标可直接吸脑造成 10d10 穿刺伤害。"]}],"legendary":[]},{"name":"幽影","ENG_name":"Shadow","source":"BG3A2","size":["M"],"type":"undead","ac":[{"ac":13}],"hp":{"average":46,"formula":"46"},"speed":{"walk":40},"str":8,"dex":16,"con":14,"int":6,"wis":10,"cha":8,"cr":"3","trait":[],"action":[{"name":"吸取力量","entries":["近战 +6，2d6+3 黯蚀伤害并降低目标力量 1d4。"]}],"legendary":[]},{"name":"至上真神狂热者","ENG_name":"Absolute Zealot","source":"BG3A2","size":["M"],"type":"humanoid","ac":[{"ac":17}],"hp":{"average":72,"formula":"72"},"speed":{"walk":30},"str":16,"dex":12,"con":14,"int":10,"wis":14,"cha":14,"cr":"5","trait":[],"action":[{"name":"战锤至圣斩×2","entries":["近战 +6，1d8+3 钝击 + 2d8 光耀伤害。"]}],"legendary":[]}]},"BG3A3":{"monster":[{"name":"奥林（杀戮者形态）","ENG_name":"Orin the Red (Slayer)","source":"BG3A3","size":["L"],"type":"monstrosity","ac":[{"ac":19}],"hp":{"average":235,"formula":"235"},"speed":{"walk":45},"str":22,"dex":20,"con":20,"int":14,"wis":14,"cha":18,"cr":"15","trait":[{"name":"巴尔势不可挡","entries":["祭坛教徒存活时每轮刷新 7–12 层势不可挡（每次受击仅掉 1 HP 并消耗 1 层）。"]},{"name":"巴尔敕令","entries":["每轮随机标记一名英雄：若本轮未击杀任意敌人则即死/受重创。"]}],"action":[{"name":"杀戮者三连撕裂","entries":["近战 +12，每次 2d8+6 挥砍并施加流血与俯卧。"]},{"name":"残忍飞跃","entries":["跳向 45 尺内目标造成范围 4d8 钝击并震倒（DC 18 力量豁免）。"]}],"legendary":[{"name":"传奇动作·血红反噬","entries":["受击时对攻击者反击 3d8 穿刺并叠加流血。"]}]},{"name":"恩维尔·戈塔什大公","ENG_name":"Enver Gortash","source":"BG3A3","size":["M"],"type":"humanoid","ac":[{"ac":19}],"hp":{"average":260,"formula":"260"},"speed":{"walk":30},"str":16,"dex":16,"con":18,"int":20,"wis":16,"cha":20,"cr":"14","trait":[{"name":"暴政力场","entries":["受墙壁发生器保护时获得每轮刷新的 50 临时生命与反伤护盾。"]},{"name":"班恩化身（二阶段）","entries":["血量过半后体型变大，所有攻击附带额外力场与惊恐效果。"]}],"action":[{"name":"织造者手弩×2","entries":["远程 +10，2d6+5 穿刺 + 2d6 力场伤害。"]},{"name":"班恩黑手","entries":["指定目标下回合被巨手碾压 6d10 力场伤害并麻痹（DC 18 感知豁免）。"]}],"legendary":[{"name":"传奇动作·暴君之怒","entries":["对攻击者施加「班恩印记」，使其下次受击承受双倍伤害。"]}]},{"name":"拉斐尔（阿弗纳斯魔鬼领主）","ENG_name":"Raphael","source":"BG3A3","size":["L"],"type":"fiend","ac":[{"ac":21}],"hp":{"average":666,"formula":"666"},"speed":{"walk":40},"str":20,"dex":16,"con":22,"int":20,"wis":18,"cha":24,"cr":"18","trait":[{"name":"灵魂柱充能","entries":["大厅四角 4 根灵魂柱存活时，拉斐尔每回合吸收灵魂并强化地狱法术；摧毁柱子可极大削弱他。"]},{"name":"瞬息反伤（光耀反噬）","entries":["受到光耀伤害时立即反弹双倍火焰伤害给施法者！"]}],"action":[{"name":"地狱火球（魔化）","entries":["90尺范围 10d6 火焰（无视火焰抗性！DC 20 敏捷豁免减半）。"]},{"name":"魔鬼爪击×3","entries":["近战 +13，2d8+6 挥砍 + 3d6 火焰伤害。"]},{"name":"魅惑律令","entries":["DC 20 感知豁免，失败陷入魅惑 2 回合。"]}],"legendary":[{"name":"传奇动作·炼狱魅影","entries":["每轮首次受击时立即魅惑攻击者并引爆地狱余烬（4d8 火焰）。"]}]},{"name":"卡扎多尔·扎尔","ENG_name":"Cazador Szarr","source":"BG3A3","size":["M"],"type":"undead","ac":[{"ac":20}],"hp":{"average":270,"formula":"270"},"speed":{"walk":40},"str":18,"dex":20,"con":18,"int":18,"wis":16,"cha":20,"cr":"15","trait":[{"name":"日光过敏","entries":["在昼明术光照下每回合承受 20 光耀伤害且无法雾化。"]},{"name":"仪式虹吸","entries":["每名未被踩住符文的衍体为他提供 +20 临时生命与额外黯蚀伤害。"]}],"action":[{"name":"凋零死光","entries":["6 环 8d8 黯蚀伤害（DC 19 体质豁免减半）。"]},{"name":"吸血鬼爪击×3","entries":["近战 +11，2d6+5 挥砍 + 3d6 黯蚀并回复自身生命。"]}],"legendary":[{"name":"传奇动作·蝙蝠群袭","entries":["受击时化作蝠群造成 4d10 穿刺并击退 15 尺。"]}]},{"name":"维康妮亚·德维尔","ENG_name":"Viconia DeVir","source":"BG3A3","size":["M"],"type":"humanoid","ac":[{"ac":21}],"hp":{"average":188,"formula":"188"},"speed":{"walk":30},"str":14,"dex":16,"con":16,"int":16,"wis":20,"cha":18,"cr":"13","trait":[{"name":"莎尔庇护","entries":["可反应发动「行走堡垒」反弹远程法术并制造黑暗领域。"]}],"action":[{"name":"黑暗术 + 凋零术","entries":["制造绝对黑暗并施放 6 环 8d8 黯蚀伤害。"]},{"name":"暗夜狼化","entries":["低血量时化作巨狼扑击。"]}],"legendary":[]},{"name":"安苏（博德之门之心）","ENG_name":"Ansur","source":"BG3A3","size":["G"],"type":"undead","ac":[{"ac":19}],"hp":{"average":400,"formula":"400"},"speed":{"walk":40},"str":24,"dex":12,"con":24,"int":18,"wis":18,"cha":20,"cr":"17","trait":[{"name":"雷电免疫","entries":["完全免疫闪电与毒素伤害。"]},{"name":"风暴核心（蓄力）","entries":["升空蓄力 1 回合后释放全屏 14d10 闪电新星，必须躲在场地水晶柱后方或开无敌球！"]}],"action":[{"name":"龙爪与啃咬×3","entries":["近战 +13，3d8+7 挥砍/穿刺 + 2d8 闪电。"]},{"name":"闪电吐息","entries":["90尺直线 12d8 闪电伤害（DC 20 敏捷豁免减半）。"]}],"legendary":[{"name":"传奇动作·风暴反击","entries":["每轮首次受击立即朝攻击者喷吐一条闪电射线（6d8 闪电）。"]}]},{"name":"洛若坎","ENG_name":"Lorroakan","source":"BG3A3","size":["M"],"type":"humanoid","ac":[{"ac":16}],"hp":{"average":132,"formula":"132"},"speed":{"walk":30},"str":10,"dex":14,"con":14,"int":20,"wis":14,"cha":16,"cr":"11","trait":[{"name":"元素反噬","entries":["每有一名元素执政官存活，受击时便以对应元素反击 4d10 伤害。"]}],"action":[{"name":"高环魔法飞弹 / 闪电束","entries":["法术攻击 +10，DC 18。"]}],"legendary":[]},{"name":"沙洛佛克·安基夫","ENG_name":"Sarevok Anchev","source":"BG3A3","size":["M"],"type":"humanoid","ac":[{"ac":20}],"hp":{"average":248,"formula":"248"},"speed":{"walk":30},"str":22,"dex":14,"con":20,"int":14,"wis":14,"cha":18,"cr":"14","trait":[],"action":[{"name":"混沌巨剑四连斩","entries":["近战 +12，每次 2d6+6 挥砍并吸血回复 1d6 HP。"]}],"legendary":[{"name":"传奇动作·死亡使者突击","entries":["连续攻击 4 次，暴击率翻倍。"]}]},{"name":"钢铁卫士","ENG_name":"Steel Watcher","source":"BG3A3","size":["L"],"type":"construct","ac":[{"ac":19}],"hp":{"average":220,"formula":"220"},"speed":{"walk":30},"str":22,"dex":10,"con":20,"int":10,"wis":12,"cha":8,"cr":"11","trait":[{"name":"闪电易伤","entries":["对闪电伤害易伤（双倍伤害）；低血量时进入 1 回合自爆倒计时（范围 8d6 火焰）。"]}],"action":[{"name":"巨型斩剑×2","entries":["近战 +10，3d8+6 挥砍伤害并施加流血。"]},{"name":"地狱火弩","entries":["远程 +8，3d8 穿刺并拖曳目标。"]}],"legendary":[]},{"name":"远古红龙（受支配）","ENG_name":"Dominated Red Dragon","source":"BG3A3","size":["G"],"type":"dragon","ac":[{"ac":20}],"hp":{"average":380,"formula":"380"},"speed":{"walk":40},"str":26,"dex":12,"con":24,"int":16,"wis":14,"cha":20,"cr":"17","trait":[],"action":[{"name":"烈焰龙息","entries":["60尺锥形 14d6 火焰伤害（DC 20 敏捷豁免减半）。"]},{"name":"龙爪与尾击×3","entries":["近战 +14，3d8+8 挥砍/钝击并击飞。"]}],"legendary":[]},{"name":"耐色脑","ENG_name":"The Netherbrain","source":"BG3A3","size":["G"],"type":"aberration","ac":[{"ac":18}],"hp":{"average":450,"formula":"450"},"speed":{"walk":0},"str":20,"dex":10,"con":24,"int":26,"wis":22,"cha":24,"cr":"20","trait":[{"name":"神盾适应（荣誉模式）","entries":["免疫上一回合自身承受过的所有伤害类型！务必多属性轮流爆发。"]},{"name":"心智崩塌","entries":["每回合标记并摧毁数块悬浮平台，未离开标记平台的角色直接坠落即死！"]}],"action":[{"name":"否定宝珠","entries":["生成 3 颗漂浮毁灭法球，下回合引爆摧毁半径 15 尺平台。"]},{"name":"心灵反击","entries":["受击时对攻击者造成 4d10 心灵伤害并震慑（DC 19 智力豁免）。"]}],"legendary":[]},{"name":"巴尔刺客","ENG_name":"Bhaalist Assassin","source":"BG3A3","size":["M"],"type":"humanoid","ac":[{"ac":17}],"hp":{"average":92,"formula":"92"},"speed":{"walk":30},"str":12,"dex":20,"con":14,"int":12,"wis":14,"cha":14,"cr":"8","trait":[],"action":[{"name":"隐身偷袭×2","entries":["近战 +9，1d6+5 穿刺 + 4d6 偷袭伤害。"]}],"legendary":[]},{"name":"莎尔暗夜法官","ENG_name":"Sharran Dark Justiciar","source":"BG3A3","size":["M"],"type":"humanoid","ac":[{"ac":18}],"hp":{"average":108,"formula":"108"},"speed":{"walk":30},"str":16,"dex":16,"con":16,"int":12,"wis":16,"cha":14,"cr":"8","trait":[],"action":[{"name":"暗影长矛×2","entries":["近战 +8，1d8+4 穿刺 + 2d6 黯蚀，在黑暗中获得优势。"]},{"name":"黑暗术","entries":["制造 15 尺魔法黑暗区域。"]}],"legendary":[]},{"name":"地狱坎比翁","ENG_name":"Cambion","source":"BG3A3","size":["M"],"type":"fiend","ac":[{"ac":18}],"hp":{"average":118,"formula":"118"},"speed":{"walk":40},"str":18,"dex":16,"con":16,"int":14,"wis":12,"cha":16,"cr":"9","trait":[],"action":[{"name":"火焰射线×2","entries":["远程法术 +8，3d6 火焰伤害。"]},{"name":"地狱长矛","entries":["近战 +8，2d6+4 穿刺 + 2d6 火焰。"]}],"legendary":[]}]}};
+  const BG3_REMOTE_TO_LOCAL = {"https://bg3.wiki/w/images/7/7d/Wilderness-Map-SE.png":"/dnd-bg3/maps/wilderness-se.png","https://bg3.wiki/w/images/5/5b/Wilderness-Map-C.png":"/dnd-bg3/maps/wilderness-c.png","https://bg3.wiki/w/images/6/61/Map_Wilderness_A_Terrain_Tex.webp":"/dnd-bg3/maps/wilderness.webp","https://bg3.wiki/w/images/0/0c/Emerald_Grove_Map.png":"/dnd-bg3/maps/emerald-grove.png","https://bg3.wiki/w/images/c/c2/Map_Emerald_Grove_Inner_Sanctum.png":"/dnd-bg3/maps/inner-sanctum.png","https://bg3.wiki/w/images/e/e1/Dank_Crypt_Map.jpg":"/dnd-bg3/maps/dank-crypt.jpg","https://bg3.wiki/w/images/3/3e/Screen_Map_Shattered_Sanctum.jpg":"/dnd-bg3/maps/shattered-sanctum.jpg","https://bg3.wiki/w/images/b/bd/Map_Underdark_A_Terrain_Tex.webp":"/dnd-bg3/maps/underdark-hd.webp","https://bg3.wiki/w/images/b/bf/RosymornMonasteryTrail.png":"/dnd-bg3/maps/rosymorn-trail.png","https://bg3.wiki/w/images/c/cb/Map_Cr%C3%A8che_Y%27llek_A_Terrain_Tex.webp":"/dnd-bg3/maps/creche-yllek.webp","https://bg3.wiki/w/images/e/ef/Map_Shadow-Cursed_Lands_A_Terrain_Tex.webp":"/dnd-bg3/maps/shadow-cursed-lands.webp","https://bg3.wiki/w/images/3/39/MoonriseMainFloorMap.png":"/dnd-bg3/maps/moonrise-main.png","https://bg3.wiki/w/images/3/31/MoonriseRooftopMap.png":"/dnd-bg3/maps/moonrise-rooftop.png","https://bg3.wiki/w/images/6/6a/GauntletSharUpper.png":"/dnd-bg3/maps/gauntlet-shar.png","https://bg3.wiki/w/images/1/19/MindFlayerColonyMap.png":"/dnd-bg3/maps/mind-flayer-colony.png","https://bg3.wiki/w/images/5/54/WyrmsRockGroundfloorMap.png":"/dnd-bg3/maps/wyrms-rock.png","https://bg3.wiki/w/images/d/da/WyrmsRockArchedukesChambers.png":"/dnd-bg3/maps/wyrms-rock-chambers.png","https://bg3.wiki/w/images/7/71/Map_Lower_City_A_Terrain_Tex.webp":"/dnd-bg3/maps/lower-city.webp","https://bg3.wiki/w/images/3/3e/Lower_City_Sewers_Map.jpg":"/dnd-bg3/maps/lower-city-sewers.jpg","https://bg3.wiki/w/images/6/66/The_Temple_of_Bhaal_Quest_Map.jpg":"/dnd-bg3/maps/temple-of-bhaal.jpg","https://bg3.wiki/w/images/e/ea/Map_Szarr_Palace_A_Terrain_Tex.webp":"/dnd-bg3/maps/szarr-palace.webp","https://bg3.wiki/w/images/c/cf/Map_Cloister_of_Sombre_Embrace.png":"/dnd-bg3/maps/house-of-grief.png","https://bg3.wiki/w/images/9/9a/House_of_Hope_Map_Quest.jpg":"/dnd-bg3/maps/house-of-hope.jpg","https://bg3.wiki/w/images/7/7a/IronThrone_Map_main.png":"/dnd-bg3/maps/iron-throne.png","https://bg3.wiki/w/images/b/b7/High_Hall_Quest.jpg":"/dnd-bg3/maps/high-hall.jpg"};
+  const LOCAL_CUSTOM_BESTIARIES = {
+    BG3A1: 'BG3A1',
+    BG3A2: 'BG3A2',
+    BG3A3: 'BG3A3',
+  };
+  function mergeLocalCatalog(list) {
+    const base = Array.isArray(list) ? list : [];
+    const ids = new Set(base.map(a => String(a?.id || '').toUpperCase()));
+    const extras = LOCAL_CUSTOM_ADVENTURES.filter(a => !ids.has(a.id.toUpperCase()));
+    return [...extras, ...base];
+  }
+
   async function loadCatalog(force = false) {
-    if (!force && catalogCache) return catalogCache;
+    if (!force && catalogCache) return mergeLocalCatalog(catalogCache);
     if (!force) {
       const cached = await dbGet('catalog:adventures');
       if (Array.isArray(cached) && cached.length) {
-        catalogCache = cached;
+        catalogCache = mergeLocalCatalog(cached);
         return catalogCache;
       }
     }
-    const data = await fetchJson(`${core.BASE_URL}/data/adventures.json`);
-    const list = Array.isArray(data?.adventure) ? data.adventure : [];
-    catalogCache = list;
+    let list = [];
+    try {
+      const data = await fetchJson(`${core.BASE_URL}/data/adventures.json`);
+      list = Array.isArray(data?.adventure) ? data.adventure : [];
+    } catch (_) {}
+    catalogCache = mergeLocalCatalog(list);
     await dbSet('catalog:adventures', list);
-    return list;
+    return catalogCache;
   }
 
   async function loadBestiarySource(sourceCode) {
     const src = String(sourceCode || 'MM').trim();
     const upper = src.toUpperCase();
     if (memMonsters.has(`__loaded_${upper}`)) return;
+    if (LOCAL_CUSTOM_BESTIARIES[upper]) {
+      try {
+        const data = BG3_EMBEDDED_BESTIARIES[upper]
+          ? BG3_EMBEDDED_BESTIARIES[upper]
+          : await fetchJson(LOCAL_CUSTOM_BESTIARIES[upper]);
+        const list = Array.isArray(data?.monster) ? data.monster : [];
+        for (const m of list) {
+          if (!m?.name) continue;
+          memMonsters.set(`${m.name.toLowerCase()}|${upper}`, m);
+          if (m.ENG_name) memMonsters.set(`${m.ENG_name.toLowerCase()}|${upper}`, m);
+          if (!memMonsters.has(m.name.toLowerCase())) memMonsters.set(m.name.toLowerCase(), m);
+        }
+        memMonsters.set(`__loaded_${upper}`, true);
+      } catch (e) {
+        console.warn('[BG3 Bestiary load failed]', upper, e);
+      }
+      return;
+    }
     const cached = await dbGet(`bestiary:${upper}`);
     if (Array.isArray(cached)) {
       for (const m of cached) {
@@ -4465,8 +4977,13 @@ function createModuleRunnerSync(core, host, api) {
 
   async function ensureRoomMonsters(compiledAdv, room, map = null) {
     if (!room) return;
-    const sources = new Set(['MM']);
-    if (compiledAdv?.id) sources.add(compiledAdv.id);
+    const sources = new Set(['XMM', 'MM']);
+    if (compiledAdv?.id && String(compiledAdv.id).toUpperCase() !== 'SANDBOX-DIY') sources.add(compiledAdv.id);
+    if (Array.isArray(room?.encounters)) {
+      for (const e of room.encounters) {
+        if (e?.source) sources.add(e.source);
+      }
+    }
 
     const addRoomSources = (r) => {
       for (const c of r?.refs?.creatures || []) {
@@ -4495,19 +5012,35 @@ function createModuleRunnerSync(core, host, api) {
   async function loadAdventure(advId, force = false) {
     if (!advId) return null;
     const key = String(advId).trim();
-    if (!force && memAdventures.has(key)) return memAdventures.get(key);
+    if (!force && key.toUpperCase() !== 'SANDBOX-DIY' && memAdventures.has(key)) {
+      const cachedAdv = memAdventures.get(key);
+      let savedSt = null;
+      try { savedSt = (await api('getVariables', true)?.({ type: 'chat' }))?.[STORE_KEY] || null; } catch {}
+      if (savedSt?.customModuleAreas?.[key]?.areas?.length || cachedAdv.maps.some(m => m.id === '__custom_zone__')) attachOfficialCustomZone(cachedAdv, savedSt);
+      return cachedAdv;
+    }
 
     const catalog = await loadCatalog().catch(() => []);
     const meta = catalog.find(a => a.id.toLowerCase() === key.toLowerCase()) || { id: key, name: key };
     const canonicalId = meta.id || key;
 
-    let raw = !force ? await dbGet(`adventure:raw:${canonicalId}`) : null;
+    const localAdv = LOCAL_CUSTOM_ADVENTURES.find(a => a.id.toLowerCase() === canonicalId.toLowerCase());
+    let raw = (!force && !localAdv) ? await dbGet(`adventure:raw:${canonicalId}`) : null;
     if (!raw) {
-      raw = await fetchJson(`${core.BASE_URL}/data/adventure/adventure-${canonicalId.toLowerCase()}.json`);
-      await dbSet(`adventure:raw:${canonicalId}`, raw);
+      if (localAdv?.__isSandbox) {
+        let savedSb = null;
+        try { savedSb = (await api('getVariables', true)?.({ type: 'chat' }))?.[STORE_KEY]?.sandboxData || null; } catch {}
+        raw = buildSandboxRawAdventure(savedSb);
+      } else if (localAdv?.__embeddedKey && BG3_EMBEDDED_ADVENTURES[localAdv.__embeddedKey]) {
+        raw = JSON.parse(JSON.stringify(BG3_EMBEDDED_ADVENTURES[localAdv.__embeddedKey]));
+      } else {
+        const targetUrl = localAdv?.__localUrl || `${core.BASE_URL}/data/adventure/adventure-${canonicalId.toLowerCase()}.json`;
+        raw = await fetchJson(targetUrl);
+        if (!localAdv) await dbSet(`adventure:raw:${canonicalId}`, raw);
+      }
     }
     const compiled = core.compileAdventureData(canonicalId, meta, raw);
-    if (typeof core.applyPlutoniumSceneData === 'function' && core.PLUTONIUM_SCENES_BASE) {
+    if (!localAdv && typeof core.applyPlutoniumSceneData === 'function' && core.PLUTONIUM_SCENES_BASE) {
       let plutJson = null;
       const plutCacheKey = `dnd_mr_plutonium_v1_${canonicalId}`;
       if (!force) {
@@ -4547,6 +5080,12 @@ function createModuleRunnerSync(core, host, api) {
       }
     }
     core.applyWallCalibrations(compiled);
+    /* __dndBg3NoWallsPostCalib */
+    if (/^bg3-act[123]$/i.test(canonicalId) && Array.isArray(compiled?.maps)) {
+      for (const m of compiled.maps) { m.requiresFog = false; m.mapKind = 'settlement'; m.walls = []; }
+    }
+    const saved = (await api('getVariables', true)?.({ type: 'chat' }))?.[STORE_KEY];
+    if (saved?.customModuleAreas?.[canonicalId]?.areas?.length) attachOfficialCustomZone(compiled, saved);
     memAdventures.set(key, compiled);
     memAdventures.set(canonicalId, compiled);
     return compiled;
@@ -4624,6 +5163,10 @@ function createModuleRunnerSync(core, host, api) {
       tokenPos,
       svgViewMode: raw.svgViewMode === true,
       sendMapImage: raw.sendMapImage !== false,
+      sandboxData: raw.sandboxData && typeof raw.sandboxData === 'object' ? raw.sandboxData : null,
+      adHocSvgMaps: raw.adHocSvgMaps && typeof raw.adHocSvgMaps === 'object' ? raw.adHocSvgMaps : {},
+      customModuleAreas: raw.customModuleAreas && typeof raw.customModuleAreas === 'object' ? raw.customModuleAreas : {},
+      lastOfficialAnchor: typeof raw.lastOfficialAnchor === 'string' ? raw.lastOfficialAnchor : '',
       transitions: Array.isArray(raw.transitions) ? raw.transitions.slice(-60) : [],
       stateHistory: Array.isArray(raw.stateHistory) ? raw.stateHistory.filter(x => x && typeof x === 'object').slice(-20) : [],
       dmView: raw.dmView === true,
@@ -4650,7 +5193,8 @@ function createModuleRunnerSync(core, host, api) {
     const sections = core.buildModuleWorldbookSections(adventure, state, getMonsterBankObject());
     return [
       { uid: ENTRY_UID, name: ENTRY_COMMENT, order: 12, content: sections.main },
-      { uid: ENTRY_UID + 1, name: '[模组地图·战斗场景] 当前区域生物与背景', order: 8, content: sections.details },
+      { uid: ENTRY_UID + 3, name: '[模组地图·战斗场景] 当前战区敌人完整数据卡', order: 9, content: sections.statblocks },
+      { uid: ENTRY_UID + 1, name: '[模组地图·战斗场景] 战役背景与大纲', order: 8, content: sections.details },
       { uid: ENTRY_UID + 2, name: '[模组地图·战斗场景] 下一跳预载', order: 6, content: sections.lookahead },
     ].filter(entry => entry.content);
   }
@@ -4767,6 +5311,7 @@ function createModuleRunnerSync(core, host, api) {
   }
 
   return {
+    bg3LocalMaps: BG3_REMOTE_TO_LOCAL,
     get BOOK_NAME() { return getBookName(); },
     STORE_KEY,
     ENTRY_UID,
@@ -4775,6 +5320,7 @@ function createModuleRunnerSync(core, host, api) {
     loadAdventure,
     getCachedAdventure,
     ensureRoomMonsters,
+    loadBestiarySource,
     getMonsterBankObject,
     normalizeState,
     syncNativeWorldbook,
@@ -4807,6 +5353,7 @@ function mountDndModuleRunner() {
 
   const core = createModuleRunnerCore();
   const sync = createModuleRunnerSync(core, host, api);
+  const { SANDBOX_ADV_META, defaultSandboxData, isLegacyPlaceholderScene, buildSandboxRawAdventure, attachOfficialCustomZone } = globalThis.__dndSandboxHelpers;
 
   let disposed = false;
   let currentState = sync.normalizeState(null);
@@ -4943,13 +5490,14 @@ function mountDndModuleRunner() {
     const normalized = sync.normalizeState(nextState, currentAdv);
     const changedMap = currentState.moduleId === normalized.moduleId && currentState.currentMapId &&
       (currentState.currentMapId !== normalized.currentMapId ||
-       (currentState.battleOverride?.customField && currentState.currentRoomId !== normalized.currentRoomId));
+       ((currentState.battleOverride?.customField || normalized.moduleId === 'SANDBOX-DIY' || normalized.currentMapId === '__custom_zone__') && currentState.currentRoomId !== normalized.currentRoomId));
     // A new map has its own coordinate frame. Keep resources, but not old terrain/positions.
     if (changedMap) syncBattleFromChat(battleChatLen);
     currentState = normalized;
     if (changedMap) {
-      normalized.svgViewMode = false;
+      normalized.svgViewMode = normalized.moduleId === 'SANDBOX-DIY' || normalized.currentMapId === '__custom_zone__';
       normalized.battleOverride = null;
+      battleState = { ...battleState, svgRawBlock: '' };
       const surface = getActiveSurface(getCurrentMap());
       const anchor = getTokenPosition(surface);
       const pxPerFt = surface.pxPerFt;
@@ -5336,9 +5884,14 @@ function mountDndModuleRunner() {
     if (!map) return null;
     const curRoom = map.rooms.find(r => r.id === currentState.currentRoomId) || map.rooms[0] || null;
     const custom = currentState.battleOverride?.customField;
-    const encounterRaw = custom?.terrain || ((map.mapKind === 'overworld' || !map.imageUrl) ? battleState.svgRawBlock : '');
-    const presetSvgSpec = core.parseTacticalMapDirectives(encounterRaw) || core.getPresetSvgMapForNode(curRoom, map);
-    const isSvgMode = !!((custom || currentState.svgViewMode) && presetSvgSpec);
+    const sbScene = String(currentState.moduleId || '').toUpperCase() === 'SANDBOX-DIY'
+      ? (currentState.sandboxData?.scenes || defaultSandboxData().scenes).find(s => s.id === curRoom?.id)
+      : null;
+    const adHocSpec = currentState.adHocSvgMaps?.[`${map.id}:${curRoom?.id || ''}`] || null;
+    const directorSpec = sbScene?.svgSpec || curRoom?.svgSpec || adHocSpec;
+    const encounterRaw = custom?.terrain || ((!directorSpec && (map.mapKind === 'overworld' || !map.imageUrl)) ? battleState.svgRawBlock : '');
+    const presetSvgSpec = core.parseTacticalMapDirectives(encounterRaw) || directorSpec || core.getPresetSvgMapForNode(curRoom, map);
+    const isSvgMode = !!((custom || currentState.svgViewMode || !map.imageUrl) && presetSvgSpec);
 
     if (isSvgMode) {
       const cacheKey = `${map.id}:${curRoom?.id || ''}:svg:${encounterRaw}`;
@@ -5587,13 +6140,50 @@ function mountDndModuleRunner() {
       if (view.imgUrl !== targetUrl) return;
       const fallback = new host.Image();
       fallback.onload = () => {
+        if (view.imgUrl !== targetUrl) return;
         view.img = fallback;
         view.imgLoading = false;
         fitMapToViewport();
       };
       fallback.onerror = () => {
+        if (view.imgUrl !== targetUrl) return;
+        const localUrl = sync.bg3LocalMaps[targetUrl];
+        if (localUrl) {
+          const localImg = new host.Image();
+          localImg.onload = () => {
+            if (view.imgUrl !== targetUrl) return;
+            view.img = localImg;
+            view.imgLoading = false;
+            view.imgError = false;
+            if (typeof showToast === 'function') showToast('📦 在线地图不可达，已自动切换为本地离线包地图（/dnd-bg3/maps/）', 3600);
+            fitMapToViewport();
+            drawMapCanvas();
+          };
+          localImg.onerror = () => {
+            if (view.imgUrl !== targetUrl) return;
+            view.imgLoading = false;
+            view.imgError = true;
+            if (!currentState.svgViewMode) {
+              currentState.svgViewMode = true;
+              view.cachedSvgKey = '';
+              if (typeof showToast === 'function') showToast('⚠️ 在线地图（bg3.wiki）加载失败且未检测到本地离线包，已切换矢量战术图。可下载离线包解压至 SillyTavern/public/dnd-bg3/', 5600);
+              renderModal();
+              fitMapToViewport();
+            }
+            drawMapCanvas();
+          };
+          localImg.src = localUrl;
+          return;
+        }
         view.imgLoading = false;
         view.imgError = true;
+        if (String(targetUrl).startsWith('/dnd-bg3/maps/') && !currentState.svgViewMode) {
+          currentState.svgViewMode = true;
+          view.cachedSvgKey = '';
+          if (typeof showToast === 'function') showToast('📦 未检测到本地离线地图包（SillyTavern/public/dnd-bg3/），已自动切换内置矢量战术图', 4800);
+          renderModal();
+          fitMapToViewport();
+        }
         drawMapCanvas();
       };
       fallback.src = targetUrl;
@@ -6995,6 +7585,8 @@ function mountDndModuleRunner() {
     const modePill = modalEl.querySelector('[data-dmr-mode-pill]');
     const sceneTabBtn = modalEl.querySelector('[data-dmr-tab="scene"]');
     const surface = getActiveSurface(map);
+    ensureSandboxDrawer();
+    renderSandboxDrawer();
 
     if (modSelect && modSelect.value !== (currentState.moduleId || '')) {
       modSelect.value = currentState.moduleId || '';
@@ -7009,6 +7601,7 @@ function mountDndModuleRunner() {
         : `<option value="">-- 请先选择模组 --</option>`;
       if (mapSelect.innerHTML !== html) mapSelect.innerHTML = html;
       if (currentState.currentMapId) mapSelect.value = currentState.currentMapId;
+      if (typeof syncTopLeftSceneSelect === 'function') syncTopLeftSceneSelect(); // post-mapSelect
     }
     if (enableBtn) {
       const on = !!(currentState.enabled && currentState.moduleId);
@@ -7115,6 +7708,13 @@ function mountDndModuleRunner() {
     try {
       const compiled = await sync.loadAdventure(advId);
       currentAdv = compiled;
+      if (String(advId).toUpperCase() === 'SANDBOX-DIY') {
+        if (!currentState.sandboxData) currentState.sandboxData = defaultSandboxData();
+        currentState.svgViewMode = true;
+        for (const m of compiled.maps) { m.requiresFog = false; m.mapKind = 'overworld'; }
+        const d = ensureSandboxDrawer();
+        if (d) d.hidden = false;
+      }
       const firstMap = compiled.maps.find(m => m.rooms.length > 0) || compiled.maps[0] || null;
       const firstRoom = firstMap?.rooms?.[0] || null;
       inspectedRoomId = firstRoom?.id || '';
@@ -7138,7 +7738,10 @@ function mountDndModuleRunner() {
         customWalls: {},
         deletedWalls: {},
         doorStates: {},
-        svgViewMode: false,
+        svgViewMode: String(advId).toUpperCase() === 'SANDBOX-DIY',
+        sandboxData: currentState.sandboxData || null,
+        adHocSvgMaps: currentState.adHocSvgMaps || {},
+        customModuleAreas: currentState.customModuleAreas || {},
         sendMapImage: currentState.sendMapImage !== false,
         autoAiSeed: currentState.autoAiSeed !== false,
         transitions: [],
@@ -7179,6 +7782,12 @@ function mountDndModuleRunner() {
               <div class="dmr-more-popover" data-dmr-more-popover hidden>
                 <div class="dmr-more-section-title">快速筛选模组</div>
                 <input type="search" class="dmr-input" data-dmr-search placeholder="输入关键词筛选模组..." />
+                <select class="dmr-input" data-dmr-lvl-filter style="margin-top:6px;">
+                  <option value="">全部等级模组</option>
+                  <option value="1-4">1–4 级（新手/启程）</option>
+                  <option value="5-10">5–10 级（中阶冒险）</option>
+                  <option value="11+">11+ 级（高阶史诗）</option>
+                </select>
                 <div class="dmr-more-section-title">联动与移动开关</div>
                 <button type="button" class="dmr-btn" data-action="toggle-enable">⚪ 世界书同步：关闭</button>
                 <div class="dmr-more-grid">
@@ -7327,31 +7936,1920 @@ function mountDndModuleRunner() {
   }
 
   let fullCatalog = [];
-  async function populateCatalogSelect(filterText = '') {
+
+  function classifyCatalogGroup(a) {
+    const id = String(a?.id || '').toUpperCase();
+    const story = String(a?.storyline || '');
+    const name = String(a?.name || '') + ' ' + String(a?.ENG_name || '');
+    if (a?.__isSandbox || id === 'SANDBOX-DIY' || /^BG3-ACT[123]$/i.test(id)) return '01_featured';
+    if (/^EGW/i.test(id) || /荒洲|荒州|Wildemount/i.test(story + ' ' + name)) return '03_wildemount';
+    if (/^DD($|-)|^HOTDQ|^ROT|^TOD|^DOSI|^DOIP|^DSOTDQ|^SDW|^SLW|^DC$/i.test(id) || /巨龙|龙枪|Dragon Delves|Tyranny of Dragons|Icespire|Stormwreck/i.test(story + ' ' + name)) return '04_dragons';
+    if (/^CM($|-)/i.test(id) || /烛堡|Candlekeep/i.test(story + ' ' + name)) return '05_candlekeep';
+    if (/^JTTRC/i.test(id) || /光耀堡|Radiant Citadel/i.test(story + ' ' + name)) return '06_citadel';
+    if (/^KFTGV/i.test(id) || /黄金保险库|Golden Vault/i.test(story + ' ' + name)) return '07_vault';
+    if (/^QFTIS|^TFTYP|^GOS|^LOX|^BGG|^VEOR/i.test(id) || /无尽阶梯|盐沼|哈欠门|Infinite Staircase|Yawning Portal|Saltmarsh/i.test(story + ' ' + name)) return '08_anthology';
+    const rank = MODULE_POPULARITY_RANK[id.toLowerCase()];
+    if ((rank !== undefined && rank < 18) || (a?.level && (a.level.end - a.level.start) >= 4)) return '02_campaigns';
+    return '09_other';
+  }
+
+  const CATALOG_GROUP_LABELS = {
+    '01_featured': '🌟 原创沙盒 & 特色模组',
+    '02_campaigns': '🔥 经典长篇战役（人气推荐）',
+    '03_wildemount': '🧭 荒洲探险家指南系列',
+    '04_dragons': '🐉 巨龙选集 / 巨龙迷城 / 龙枪系列',
+    '05_candlekeep': '🕯️ 烛堡谜团合集',
+    '06_citadel': '✨ 光耀堡之旅合集',
+    '07_vault': '🗝️ 黄金保险库之匙合集',
+    '08_anthology': '🌀 无尽阶梯 / 盐沼 / 冒险选集',
+    '09_other': '📜 其余官方与短篇模组',
+  };
+
+  async function populateCatalogSelect(filterText = '', levelBucket = '') {
     const modSelect = modalEl?.querySelector('[data-dmr-module]');
     if (!modSelect) return;
+    const lvlFilter = levelBucket || modalEl?.querySelector('[data-dmr-lvl-filter]')?.value || '';
     try {
       if (!fullCatalog.length) {
         fullCatalog = sortCatalogByPopularity(await sync.loadCatalog());
       }
-      const q = filterText.trim().toLowerCase();
-      const filtered = q
-        ? fullCatalog.filter(a => (a.name || '').toLowerCase().includes(q) || (a.ENG_name || '').toLowerCase().includes(q) || (a.id || '').toLowerCase().includes(q) || (a.storyline || '').toLowerCase().includes(q))
-        : fullCatalog;
+      const q = String(filterText || '').trim().toLowerCase();
+      const filtered = fullCatalog.filter(a => {
+        if (q) {
+          const hay = ((a.name || '') + ' ' + (a.ENG_name || '') + ' ' + (a.id || '') + ' ' + (a.storyline || '')).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (lvlFilter && !a.__isSandbox) {
+          const s = Number(a.level?.start || 1);
+          const e = Number(a.level?.end || s);
+          if (lvlFilter === '1-4' && s > 4) return false;
+          if (lvlFilter === '5-10' && (e < 5 || s > 10)) return false;
+          if (lvlFilter === '11+' && e < 11) return false;
+        }
+        return true;
+      });
 
-      const options = [`<option value="">-- 选择 D&D 官方模组 (${filtered.length}/${fullCatalog.length} · 按人气排序) --</option>`];
+      const buckets = new Map();
       for (const a of filtered) {
-        const lvl = a.level ? ` [${a.level.start}-${a.level.end}级]` : '';
-        const rank = MODULE_POPULARITY_RANK[String(a.id || '').toLowerCase()];
-        const hot = rank !== undefined && rank < 10 ? '★ ' : '';
-        options.push(`<option value="${escapeHtml(a.id)}">${hot}${escapeHtml(a.name)} (${escapeHtml(a.id)})${lvl}</option>`);
+        const g = classifyCatalogGroup(a);
+        if (!buckets.has(g)) buckets.set(g, []);
+        buckets.get(g).push(a);
       }
-      modSelect.innerHTML = options.join('');
+
+      const htmlParts = [`<option value="">-- 选择模组 / 沙盒 (${filtered.length}/${fullCatalog.length} · 已按系列归类) --</option>`];
+      for (const gKey of Object.keys(CATALOG_GROUP_LABELS)) {
+        const arr = buckets.get(gKey);
+        if (!arr || !arr.length) continue;
+        const opts = arr.map(a => {
+          const lvl = a.level ? ` [${a.level.start}-${a.level.end}级]` : '';
+          const rank = MODULE_POPULARITY_RANK[String(a.id || '').toLowerCase()];
+          const hot = (!a.__isSandbox && rank !== undefined && rank < 10) ? '★ ' : '';
+          return `<option value="${escapeHtml(a.id)}">${hot}${escapeHtml(a.name)}${a.__isSandbox ? '' : ' (' + escapeHtml(a.id) + ')'}${lvl}</option>`;
+        }).join('');
+        htmlParts.push(`<optgroup label="${CATALOG_GROUP_LABELS[gKey]} (${arr.length})">${opts}</optgroup>`);
+      }
+      modSelect.innerHTML = htmlParts.join('');
       if (currentState.moduleId) modSelect.value = currentState.moduleId;
     } catch (err) {
-      modSelect.innerHTML = `<option value="">加载目录失败: ${escapeHtml(err?.message || err)}</option>`;
+      modSelect.innerHTML = `<option value="">加载目录失败: ${escapeHtml(err.message)}</option>`;
     }
   }
+
+
+
+  /* __dndSandboxDirectorUiV1 */
+  /* __dndSandboxDirectorUiV7 */
+  function extractJsonObjectFromText(rawText) {
+    const cleaned = String(rawText || '').replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace < 0 || lastBrace <= firstBrace) throw new Error('模型未返回有效 JSON 结构');
+    return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+  }
+
+  function getRecentChatTranscript(minFloors = 20) {
+    try {
+      const chat = Array.isArray(ctx().chat) ? ctx().chat : [];
+      if (!chat.length) return '';
+      const take = Math.max(20, Number(minFloors) || 20);
+      const startIdx = Math.max(0, chat.length - take);
+      const lines = [];
+      for (let i = startIdx; i < chat.length; i++) {
+        const m = chat[i];
+        if (!m || m.is_system) continue;
+        const text = m.is_user ? String(m.mes || '').trim() : core.mapStoryContent(m.mes);
+        if (!text) continue;
+        lines.push(`[第${i + 1}楼 ${m.is_user ? '玩家' : 'DM'}] ${text.slice(0, 420)}`);
+      }
+      return lines.join('\n');
+    } catch {
+      return '';
+    }
+  }
+
+  function getPartyLevelSummary() {
+    try {
+      const vars = api('getVariables', true)?.({ type: 'chat' }) || {};
+      const sd = vars?.stat_data || {};
+      const roster = sd.角色列表 || sd.角色 || {};
+      const chars = Object.entries(roster).filter(([k, v]) => k !== '$meta' && v && typeof v === 'object');
+      if (!chars.length) return { count: 4, avgLevel: 2, names: ['冒险者'] };
+      const levels = chars.map(([, c]) => {
+        if (Number.isFinite(Number(c.等级))) return Number(c.等级);
+        if (c.职业 && typeof c.职业 === 'object') return Object.values(c.职业).reduce((a, b) => a + (Number(b) || 0), 0) || 1;
+        return 1;
+      });
+      const avg = Math.max(1, Math.round(levels.reduce((a, b) => a + b, 0) / levels.length));
+      return { count: chars.length, avgLevel: avg, names: chars.map(([k]) => k) };
+    } catch {
+      return { count: 4, avgLevel: 2, names: ['冒险者'] };
+    }
+  }
+
+  function ensureSandboxDrawer() {
+    if (!modalEl) return null;
+    let drawer = modalEl.querySelector('#dmr-sandbox-drawer');
+    if (drawer) return drawer;
+    const style = doc.createElement('style');
+    style.textContent = `
+      #dmr-sandbox-drawer{position:absolute;top:12px;right:12px;z-index:25;width:min(380px,calc(100% - 24px));max-height:calc(100% - 82px);overflow-y:auto;background:rgba(16,20,28,.96);backdrop-filter:blur(10px);border:1px solid rgba(223,185,116,.44);border-radius:12px;padding:12px;color:#ede4d3;box-shadow:0 16px 42px rgba(0,0,0,.74);font:12.5px/1.55 'Noto Sans SC','Microsoft YaHei',sans-serif;display:flex;flex-direction:column;gap:9px}
+      #dmr-sandbox-drawer[hidden]{display:none!important}
+      .sb-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(223,185,116,.22);padding-bottom:7px}
+      .sb-hd strong{color:#f4dfa8;font-size:13.5px}
+      .sb-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+      .sb-input,.sb-select,.sb-textarea{width:100%;padding:6px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.15);background:#0c0f15;color:#f3ede2;font-size:12px;box-sizing:border-box;font-family:inherit}
+      .sb-textarea{min-height:68px;resize:vertical;line-height:1.5}
+      .sb-btn{padding:6px 10px;border-radius:7px;border:1px solid rgba(223,185,116,.38);background:rgba(223,185,116,.12);color:#ffe4a8;font-size:12px;font-weight:600;cursor:pointer;transition:background .15s}
+      .sb-btn:hover:not(:disabled){background:rgba(223,185,116,.24)}
+      .sb-btn:disabled{opacity:.5;cursor:wait}
+      .sb-btn-primary{background:linear-gradient(135deg,#c93b4b,#871a29);border-color:#eb7a88;color:#fff8ee}
+      .sb-btn-gold{background:linear-gradient(135deg,#b5822f,#785016);border-color:#f0ca78;color:#fff9ec}
+      .sb-btn-danger{background:rgba(160,36,48,.22);border-color:rgba(235,105,118,.42);color:#ffc5cb}
+      .sb-btn-sm{padding:4px 8px;font-size:11.5px}
+      .sb-box{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:8px 9px;font-size:12px}
+      .sb-box h4{margin:0 0 5px;font-size:11.5px;color:#dfb974;display:flex;align-items:center;justify-content:space-between;gap:6px}
+      .sb-pregen{background:rgba(181,130,47,.09);border:1px solid rgba(240,202,120,.38);border-radius:9px;padding:10px;display:flex;flex-direction:column;gap:7px}
+      .sb-pregen[hidden]{display:none!important}
+      .sb-scene-pill{padding:4px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#ddd5c5;font-size:11.5px;cursor:pointer}
+      .sb-scene-pill.active{border-color:#eab963;background:rgba(116,24,39,.48);color:#fff4dc;font-weight:700}
+      .sb-tabs{display:flex;gap:5px;border-bottom:1px solid rgba(255,255,255,.08);padding-bottom:6px}
+      .sb-tab{flex:1;padding:5px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);color:#b9c2d0;font-size:11.5px;font-weight:600;cursor:pointer;text-align:center}
+      .sb-tab.active{border-color:rgba(223,185,116,.62);background:rgba(223,185,116,.16);color:#ffe4a8}
+      .sb-pane{display:flex;flex-direction:column;gap:8px}
+      .sb-pane[hidden]{display:none!important}
+      .dmr-scene-actions{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
+      .dmr-scene-actions[hidden]{display:none!important}
+      .dmr-scene-act-btn{height:28px;min-width:28px;padding:0 7px;border-radius:7px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#ede4d3;font-size:12.5px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,border-color .15s}
+      .dmr-scene-act-btn:hover:not(:disabled){background:rgba(223,185,116,.2);border-color:rgba(223,185,116,.6)}
+      .dmr-scene-act-btn:disabled{opacity:.45;cursor:wait}
+      .dmr-scene-act-btn.primary{background:linear-gradient(135deg,#c93b4b,#871a29);border-color:#eb7a88;color:#fff8ee}
+      .dmr-scene-act-btn.primary:hover:not(:disabled){filter:brightness(1.12)}
+      .dmr-scene-act-btn.danger:hover:not(:disabled){background:rgba(160,36,48,.35);border-color:rgba(248,113,113,.75);color:#fecaca}
+      .dmr-scene-act-btn[hidden]{display:none!important}
+      .sb-status{font-size:11.5px;color:#9fd8b5;min-height:16px}
+      .sb-meta-line{font-size:11.5px;color:#b9c2d0;line-height:1.45}
+      .sb-grid-2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+      @media(max-width:768px){
+        .dmr-window{left:0!important;top:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;min-width:0!important;min-height:0!important;border-radius:0!important;border:0!important;resize:none!important;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+        .dmr-topbar [data-action="close"]{flex:0 0 auto!important;white-space:nowrap!important}
+        #dmr-sandbox-drawer{top:8px;left:8px;right:8px;width:auto;max-height:calc(100% - 76px)}
+        .dmr-hud-pill{max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center}
+      }
+    `;
+    modalEl.appendChild(style);
+    drawer = doc.createElement('div');
+    drawer.id = 'dmr-sandbox-drawer';
+    drawer.hidden = true;
+    drawer.dataset.sbTab = 'scenes';
+    drawer.innerHTML = `
+      <div class="sb-hd">
+        <strong>🎲 原创沙盒导演台</strong>
+        <div class="sb-row" style="gap:4px">
+          <button type="button" class="sb-btn sb-btn-gold sb-btn-sm" data-sb-toggle-pregen>🧭 预规划</button>
+          <button type="button" class="sb-btn sb-btn-sm" data-sb-close>收起</button>
+        </div>
+      </div>
+
+      <div class="sb-tabs">
+        <button type="button" class="sb-tab active" data-sb-tab-btn="scenes">🗺️ 本图微调与遭遇</button>
+        <button type="button" class="sb-tab" data-sb-tab-btn="outline">📖 剧情大纲</button>
+      </div>
+
+      <div class="sb-pregen" data-sb-pregen-panel hidden>
+        <div style="font-weight:700;color:#f5dc99;font-size:12.5px;">🧭 提前预规划后续多张连通地图</div>
+        <div class="sb-meta-line">读取近 20 楼剧情提前准备 2–3 张备选场景图（计划有变时随时点左上角「⚡」按最新剧情速画新场景）。</div>
+        <textarea class="sb-textarea" data-sb-pregen-prompt placeholder="补充想提前准备的后续方向（留空则顺着近 20 楼剧情推演）..."></textarea>
+        <div class="sb-grid-2">
+          <select class="sb-select" data-sb-pregen-count>
+            <option value="2" selected>预规划 2 张连通地图</option>
+            <option value="3">预规划 3 张连通地图</option>
+            <option value="1">仅规划 1 张后续地图</option>
+          </select>
+          <select class="sb-select" data-sb-pregen-style>
+            <option value="均衡探索与战斗" selected>节奏：均衡探索战斗</option>
+            <option value="重战斗地城推进">节奏：重战斗地城</option>
+            <option value="重社交悬疑解谜">节奏：悬疑社交解谜</option>
+          </select>
+        </div>
+        <div class="sb-grid-2">
+          <select class="sb-select" data-sb-pregen-mode>
+            <option value="append" selected>模式：保留现有场景并追加</option>
+            <option value="replace">模式：覆盖重建为全新模组</option>
+          </select>
+          <button type="button" class="sb-btn sb-btn-gold" data-sb-run-pregen>🚀 开始预规划</button>
+        </div>
+      </div>
+
+      <div class="sb-pane" data-sb-pane="scenes">
+        <input type="text" class="sb-input" data-sb-intent placeholder="可选：一句话说明地形微调（留空则自动读最新聊天）..." />
+        <div class="sb-row" data-sb-adhoc-row hidden>
+          <button type="button" class="sb-btn sb-btn-primary" data-sb-gen-scene style="flex:1">⚡ 为当前官模环节速画临场战图</button>
+        </div>
+        <div class="sb-row" style="gap:5px">
+          <button type="button" class="sb-btn sb-btn-sm" data-sb-regen-cur style="flex:1" title="结合最新聊天与上方提示原地重绘当前地图">🔄 按剧情重绘本图</button>
+          <button type="button" class="sb-btn sb-btn-sm" data-sb-gen-img title="用生图API美化当前底图">🎨 美化底图</button>
+          <button type="button" class="sb-btn sb-btn-sm" data-sb-open-imgapi title="配置生图 API">⚙️</button>
+          <button type="button" class="sb-btn sb-btn-sm" data-sb-clean-demo hidden title="清理默认占位图（如断齿酒馆等）">🧹</button>
+        </div>
+        <div class="sb-status" data-sb-status></div>
+        <div class="sb-box">
+          <h4>
+            <span data-sb-enc-title>⚔️ 当前场景要点与遭遇</span>
+            <button type="button" class="sb-btn sb-btn-sm" data-sb-add-enemy hidden title="从官方 MM 图鉴选用或 AI 生成完整 2024 面板">+ 添加敌人</button>
+          </h4>
+          <div data-sb-encounters style="white-space:pre-line;color:#d6cfc2;max-height:240px;overflow-y:auto;"></div>
+        </div>
+      </div>
+
+      <div class="sb-pane" data-sb-pane="outline" hidden>
+        <div class="sb-row">
+          <select class="sb-select" data-sb-tone style="flex:1">
+            <option value="剑湾标准奇幻">基调：剑湾标准奇幻</option>
+            <option value="魔导蒸汽朋克">基调：魔导蒸汽朋克</option>
+            <option value="暗黑低魔悬疑">基调：暗黑低魔悬疑</option>
+            <option value="边疆拓荒探索">基调：边疆拓荒探索</option>
+            <option value="海盗群岛冒险">基调：海盗群岛冒险</option>
+            <option value="东方仙侠志怪">基调：东方仙侠志怪</option>
+            <option value="克苏鲁秘术惊悚">基调：克苏鲁秘术惊悚</option>
+          </select>
+        </div>
+        <div class="sb-box" data-sb-brief-box>
+          <h4>📖 原创战役总纲</h4>
+          <div data-sb-brief style="white-space:pre-line;color:#d8d0c0;font-size:11.5px;"></div>
+        </div>
+        <div class="sb-box">
+          <h4>📜 势力、活跃任务与伏笔</h4>
+          <div data-sb-quests style="white-space:pre-line;color:#d6cfc2;"></div>
+        </div>
+      </div>
+    `;
+    modalEl.querySelector('.dmr-map-stage')?.appendChild(drawer);
+
+    // Click on map canvas closes drawer automatically so it doesn't block token dragging
+    const canvasEl = modalEl.querySelector('canvas');
+    if (canvasEl && !canvasEl.dataset.sbOutsideBound) {
+      canvasEl.dataset.sbOutsideBound = '1';
+      canvasEl.addEventListener('pointerdown', () => {
+        if (!drawer.hidden) drawer.hidden = true;
+      });
+    }
+
+    // Bind top-left map/scene dropdown capture listener & inject unified scene action buttons [⚡][＋][✏️][🗑️]
+    const mapSelectEl = modalEl.querySelector('[data-dmr-map]');
+    if (mapSelectEl && !mapSelectEl.dataset.sbSceneSelectBound) {
+      mapSelectEl.dataset.sbSceneSelectBound = '1';
+      mapSelectEl.addEventListener('change', async (ev) => {
+        const val = String(mapSelectEl.value || '');
+        if (val.startsWith('__sb_scene__:')) {
+          ev.stopImmediatePropagation();
+          const targetId = val.slice('__sb_scene__:'.length);
+
+
+          view.cachedSvgKey = '';
+          const explored = new Set(currentState.exploredRooms || []);
+          explored.add(targetId);
+          currentState.exploredRooms = [...explored];
+          await saveChatState({ ...currentState, currentRoomId: targetId, exploredRooms: currentState.exploredRooms, svgViewMode: true });
+          renderSandboxDrawer();
+          renderModal();
+          fitMapToViewport();
+          drawMapCanvas();
+        } else if (val.startsWith('__custom_scene__:')) {
+          ev.stopImmediatePropagation();
+          const targetId = val.slice('__custom_scene__:'.length);
+
+
+
+          view.cachedSvgKey = '';
+          await saveChatState({ ...currentState, currentMapId: '__custom_zone__', currentRoomId: targetId, svgViewMode: true });
+          renderSandboxDrawer();
+          renderModal();
+          fitMapToViewport();
+          drawMapCanvas();
+        } else if (currentState.currentMapId === '__custom_zone__') {
+          currentState.svgViewMode = false;
+          view.cachedSvgKey = '';
+        }
+      }, true);
+    }
+
+    if (mapSelectEl && !modalEl.querySelector('[data-dmr-scene-actions]')) {
+      const actionsWrap = doc.createElement('span');
+      actionsWrap.className = 'dmr-scene-actions';
+      actionsWrap.dataset.dmrSceneActions = '1';
+      actionsWrap.hidden = true;
+      actionsWrap.innerHTML = `
+        <button type="button" class="dmr-scene-act-btn primary" data-dmr-top-quick-scene title="按最新剧情速画自定义场景">⚡</button>
+        <button type="button" class="dmr-scene-act-btn" data-dmr-top-add-blank title="新建空白自定义场景">＋</button>
+        <button type="button" class="dmr-scene-act-btn" data-dmr-top-ren-scene title="重命名当前自定义场景" hidden>✏️</button>
+        <button type="button" class="dmr-scene-act-btn danger" data-dmr-top-del-scene title="删除当前自定义场景" hidden>🗑️</button>
+      `;
+      mapSelectEl.insertAdjacentElement('afterend', actionsWrap);
+      actionsWrap.querySelector('[data-dmr-top-quick-scene]').addEventListener('click', () => {
+        drawer.hidden = false;
+        drawer.dataset.sbTab = 'scenes';
+        renderSandboxDrawer();
+        void runSandboxGenerateNextScene({ forceCustomArea: true });
+      });
+      actionsWrap.querySelector('[data-dmr-top-add-blank]').addEventListener('click', () => {
+        void addBlankSandboxScene();
+      });
+      actionsWrap.querySelector('[data-dmr-top-ren-scene]').addEventListener('click', () => {
+        if (currentState.currentRoomId) void renameSandboxScene(currentState.currentRoomId);
+      });
+      actionsWrap.querySelector('[data-dmr-top-del-scene]').addEventListener('click', () => {
+        if (currentState.currentRoomId) void deleteSandboxSceneById(currentState.currentRoomId);
+      });
+    }
+
+    const hudPill = modalEl.querySelector('.dmr-hud-pill');
+    if (hudPill && !hudPill.querySelector('[data-action="toggle-sandbox-drawer"]')) {
+      const sbToggle = doc.createElement('button');
+      sbToggle.type = 'button';
+      sbToggle.className = 'dmr-btn';
+      sbToggle.dataset.action = 'toggle-sandbox-drawer';
+      sbToggle.textContent = '🎲 导演台';
+      sbToggle.hidden = false;
+      hudPill.insertBefore(sbToggle, hudPill.firstChild);
+      sbToggle.addEventListener('click', () => {
+        drawer.hidden = !drawer.hidden;
+        if (!drawer.hidden) renderSandboxDrawer();
+      });
+    }
+    hudPill?.querySelector('[data-action="quick-sandbox-scene"]')?.remove();
+    hudPill?.querySelector('[data-action="open-sandbox-pregen"]')?.remove();
+
+    const imgRow = drawer.querySelector('[data-sb-gen-img]')?.parentElement;
+    if (imgRow && !drawer.querySelector('[data-sb-restore-official]')) {
+      const restoreBtn = doc.createElement('button');
+      restoreBtn.type = 'button';
+      restoreBtn.className = 'sb-btn sb-btn-sm';
+      restoreBtn.dataset.sbRestoreOfficial = '1';
+      restoreBtn.textContent = '🗺️ 切回官模原图';
+      restoreBtn.hidden = true;
+      imgRow.insertAdjacentElement('afterend', restoreBtn);
+      restoreBtn.addEventListener('click', async () => {
+        currentState.svgViewMode = false;
+        view.cachedSvgKey = '';
+        await saveChatState({ ...currentState, svgViewMode: false });
+        renderSandboxDrawer();
+        renderModal();
+        fitMapToViewport();
+        drawMapCanvas();
+      });
+    }
+
+    drawer.querySelectorAll('[data-sb-tab-btn]').forEach(tbtn => {
+      tbtn.addEventListener('click', () => {
+        drawer.dataset.sbTab = tbtn.dataset.sbTabBtn;
+        renderSandboxDrawer();
+      });
+    });
+    drawer.querySelector('[data-sb-close]').addEventListener('click', () => { drawer.hidden = true; });
+    drawer.querySelector('[data-sb-toggle-pregen]').addEventListener('click', () => {
+      const panel = drawer.querySelector('[data-sb-pregen-panel]');
+      if (panel) {
+        panel.hidden = !panel.hidden;
+        if (!panel.hidden) drawer.querySelector('[data-sb-pregen-prompt]')?.focus();
+      }
+    });
+    drawer.querySelector('[data-sb-open-imgapi]').addEventListener('click', () => {
+      (host.__dndApiHub || globalThis.__dndApiHub)?.openSettings?.('mapImage');
+    });
+    drawer.querySelector('[data-sb-tone]').addEventListener('change', async (ev) => {
+      const sb = currentState.sandboxData || defaultSandboxData();
+      sb.tone = ev.target.value;
+      await applySandboxDataUpdate(sb, currentState.currentRoomId);
+    });
+    drawer.querySelector('[data-sb-run-pregen]').addEventListener('click', () => void runSandboxPreAuthorModule());
+    drawer.querySelector('[data-sb-gen-scene]').addEventListener('click', () => void runSandboxGenerateNextScene());
+    drawer.querySelector('[data-sb-gen-img]').addEventListener('click', () => void runSandboxGenerateBgImage());
+    drawer.querySelector('[data-sb-regen-cur]').addEventListener('click', () => void runSandboxRegenerateCurrentMap());
+    drawer.querySelector('[data-sb-clean-demo]')?.addEventListener('click', () => void cleanLegacyPlaceholderScenes());
+    drawer.querySelector('[data-sb-add-enemy]')?.addEventListener('click', () => openAddEnemyModal());
+    return drawer;
+  }
+
+  function getActiveAdHocKey() {
+    const map = getCurrentMap();
+    const curRoom = map?.rooms?.find(r => r.id === currentState.currentRoomId) || map?.rooms?.[0] || null;
+    return map ? `${map.id}:${curRoom?.id || ''}` : '';
+  }
+
+  function getOfficialCustomPack() {
+    const modId = String(currentState.moduleId || '');
+    const all = currentState.customModuleAreas && typeof currentState.customModuleAreas === 'object' ? currentState.customModuleAreas : {};
+    const pack = all[modId] && typeof all[modId] === 'object' ? JSON.parse(JSON.stringify(all[modId])) : { title: '', brief: '', areas: [] };
+    if (!Array.isArray(pack.areas)) pack.areas = [];
+    return pack;
+  }
+
+  async function applyOfficialCustomZoneUpdate(pack, focusAreaId) {
+    const modId = String(currentState.moduleId || '');
+    if (!modId || !currentAdv) return;
+    const nextAll = { ...(currentState.customModuleAreas || {}), [modId]: pack };
+
+    attachOfficialCustomZone(currentAdv, { ...currentState, customModuleAreas: nextAll });
+    const customMap = currentAdv.maps.find(m => m.id === '__custom_zone__');
+    const targetRoomId = focusAreaId || pack.areas.at(-1)?.id || customMap?.rooms?.[0]?.id || '__custom_placeholder__';
+
+
+
+    view.cachedSvgKey = '';
+    await saveChatState({
+      ...currentState,
+      customModuleAreas: nextAll,
+      currentMapId: '__custom_zone__',
+      currentRoomId: targetRoomId,
+      svgViewMode: true,
+    });
+    renderSandboxDrawer();
+    renderModal();
+    fitMapToViewport();
+    drawMapCanvas();
+  }
+
+  function syncTopLeftSceneSelect() {
+    const mapSelect = modalEl?.querySelector('[data-dmr-map]');
+    const actionsEl = modalEl?.querySelector('[data-dmr-scene-actions]');
+    const renBtn = actionsEl?.querySelector('[data-dmr-top-ren-scene]');
+    const delBtn = actionsEl?.querySelector('[data-dmr-top-del-scene]');
+    const quickBtn = actionsEl?.querySelector('[data-dmr-top-quick-scene]');
+    const hasModule = Boolean(currentState.moduleId && currentAdv);
+    if (actionsEl) actionsEl.hidden = !hasModule;
+    if (!mapSelect || !hasModule) return;
+
+    const isSandbox = String(currentState.moduleId || '').toUpperCase() === 'SANDBOX-DIY';
+    if (isSandbox) {
+      const sb = currentState.sandboxData || defaultSandboxData();
+      const scenes = Array.isArray(sb.scenes) ? sb.scenes : [];
+      const html = scenes.length
+        ? scenes.map((sc, i) => `<option value="__sb_scene__:${escapeHtml(sc.id)}">${escapeHtml(sc.name || ((i + 1) + '. 未命名场景'))}</option>`).join('')
+        : '<option value="">（暂无场景，点右侧 ⚡ 或 ＋ 添加）</option>';
+      if (mapSelect.innerHTML !== html) mapSelect.innerHTML = html;
+      const activeId = currentState.currentRoomId || scenes[0]?.id || '';
+      const curVal = '__sb_scene__:' + activeId;
+      if (mapSelect.value !== curVal) mapSelect.value = curVal;
+      const canEdit = scenes.some(s => s.id === activeId);
+      if (renBtn) renBtn.hidden = !canEdit;
+      if (delBtn) delBtn.hidden = !canEdit;
+      if (quickBtn) quickBtn.title = '按最新剧情速画新场景（AI）';
+      return;
+    }
+
+    const maps = (currentAdv?.maps || []).filter(m => m.id !== '__custom_zone__');
+    const pack = getOfficialCustomPack();
+    const officialOpts = maps.map(m => {
+      const tag = m.mapKind === 'overworld' ? '大地图' : m.mapKind === 'settlement' ? '城镇' : `${m.rooms.length}区域`;
+      return `<option value="${escapeHtml(m.id)}">[${escapeHtml(m.chapterName)}] ${escapeHtml(m.title)} (${tag})</option>`;
+    }).join('');
+    const customOpts = pack.areas.map(a => `<option value="__custom_scene__:${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`).join('');
+    const html = [
+      officialOpts ? `<optgroup label="🗺️ 官方模组地图">${officialOpts}</optgroup>` : '',
+      customOpts ? `<optgroup label="✨ 自定义场景 (${pack.areas.length})">${customOpts}</optgroup>` : '',
+    ].filter(Boolean).join('') || '<option value="">-- 请先选择模组 --</option>';
+
+    if (mapSelect.innerHTML !== html) mapSelect.innerHTML = html;
+
+    const isCustomActive = currentState.currentMapId === '__custom_zone__' && pack.areas.some(a => a.id === currentState.currentRoomId);
+    const desiredVal = isCustomActive
+      ? '__custom_scene__:' + currentState.currentRoomId
+      : (maps.some(m => m.id === currentState.currentMapId) ? currentState.currentMapId : (maps[0]?.id || ''));
+    if (desiredVal && mapSelect.value !== desiredVal) mapSelect.value = desiredVal;
+
+    if (renBtn) renBtn.hidden = !isCustomActive;
+    if (delBtn) delBtn.hidden = !isCustomActive;
+    if (quickBtn) quickBtn.title = '为当前官方模组按最新剧情速画自定义场景（AI）';
+  }
+
+  function renderSandboxDrawer() {
+    const isSandbox = String(currentState.moduleId || '').toUpperCase() === 'SANDBOX-DIY';
+    const hasModule = Boolean(currentState.moduleId);
+    const map = getCurrentMap();
+    const isCustomZone = Boolean(!isSandbox && map?.id === '__custom_zone__');
+    const curRoom = map?.rooms?.find(r => r.id === currentState.currentRoomId) || map?.rooms?.[0] || null;
+    const isUnmappedNode = Boolean(!isSandbox && !isCustomZone && map && (curRoom?.isStoryNode || !map.imageUrl || map.mapKind === 'overworld'));
+    const toggleBtn = modalEl?.querySelector('[data-action="toggle-sandbox-drawer"]');
+    if (toggleBtn) {
+      toggleBtn.hidden = !hasModule;
+      toggleBtn.textContent = isSandbox ? '🎲 导演台' : (isCustomZone ? '✨ 场景详情' : (isUnmappedNode ? '✨ 临场战术图' : '✨ 导演/详情'));
+      toggleBtn.dataset.active = String(Boolean(currentState.svgViewMode && (isSandbox || isCustomZone || currentState.adHocSvgMaps?.[getActiveAdHocKey()])));
+    }
+    syncTopLeftSceneSelect();
+    const drawer = modalEl?.querySelector('#dmr-sandbox-drawer');
+    if (!drawer) return;
+    if (!hasModule) { drawer.hidden = true; return; }
+
+    // Sync active tab
+    const activeTab = drawer.dataset.sbTab || 'scenes';
+    drawer.querySelectorAll('[data-sb-tab-btn]').forEach(b => b.classList.toggle('active', b.dataset.sbTabBtn === activeTab));
+    drawer.querySelectorAll('[data-sb-pane]').forEach(p => { p.hidden = p.dataset.sbPane !== activeTab; });
+
+    const titleEl = drawer.querySelector('.sb-hd strong');
+    const preToggleBtn = drawer.querySelector('[data-sb-toggle-pregen]');
+    const prePanel = drawer.querySelector('[data-sb-pregen-panel]');
+    const preTitleEl = prePanel?.querySelector('div:first-child');
+    const preDescEl = prePanel?.querySelector('.sb-meta-line');
+    const prePromptEl = prePanel?.querySelector('[data-sb-pregen-prompt]');
+    const preModeEl = prePanel?.querySelector('[data-sb-pregen-mode]');
+    const toneRow = drawer.querySelector('[data-sb-tone]')?.parentElement;
+    const adhocRow = drawer.querySelector('[data-sb-adhoc-row]');
+    const genBtn = drawer.querySelector('[data-sb-gen-scene]');
+    const intentInp = drawer.querySelector('[data-sb-intent]');
+    const restoreBtn = drawer.querySelector('[data-sb-restore-official]');
+    const briefBox = drawer.querySelector('[data-sb-brief-box]');
+    const briefTitleEl = briefBox?.querySelector('h4');
+    const cleanDemoBtn = drawer.querySelector('[data-sb-clean-demo]');
+    const questsBox = drawer.querySelector('[data-sb-quests]')?.closest('.sb-box');
+    const encBox = drawer.querySelector('[data-sb-encounters]')?.closest('.sb-box');
+    const addEnemyBtn = drawer.querySelector('[data-sb-add-enemy]');
+    const encTitleSpan = drawer.querySelector('[data-sb-enc-title]');
+    if (!isSandbox && !isCustomZone && map && curRoom) {
+      currentState.lastOfficialAnchor = `${map.title || map.id} · ${curRoom.name || curRoom.id}`;
+    }
+    if (addEnemyBtn) addEnemyBtn.hidden = !(isSandbox || isCustomZone);
+
+    if (!isSandbox) {
+      const pack = getOfficialCustomPack();
+      if (titleEl) titleEl.textContent = isCustomZone ? `✨ ${pack.title || '自定义场景'}（${currentAdv?.name || currentState.moduleId}）` : `✨ 场景与临场战图（${currentAdv?.name || currentState.moduleId}）`;
+      if (preToggleBtn) { preToggleBtn.hidden = false; preToggleBtn.textContent = '🧭 预规划'; }
+      if (preTitleEl) preTitleEl.textContent = `🧭 为《${currentAdv?.name || currentState.moduleId}》预规划后续自定义场景`;
+      if (preDescEl) preDescEl.textContent = '读取近 20 楼剧情与官模设定，提前准备后续支线场景并加入左上角场景下拉栏。';
+      if (prePromptEl) prePromptEl.placeholder = '补充想提前准备的后续方向（留空则顺着近 20 楼剧情延展）...';
+      if (preModeEl) {
+        if (preModeEl.options[0]) preModeEl.options[0].textContent = '模式：保留现有并追加自定义场景';
+        if (preModeEl.options[1]) preModeEl.options[1].textContent = '模式：覆盖重建本模组自定义场景';
+      }
+      if (toneRow) toneRow.hidden = true;
+      if (questsBox) questsBox.hidden = true;
+      if (cleanDemoBtn) cleanDemoBtn.hidden = true;
+      if (briefBox) briefBox.hidden = !pack.brief && !pack.title;
+      if (briefTitleEl) briefTitleEl.textContent = `📖 ${pack.title || '本模组自定义扩展总纲'}`;
+      const briefEl = drawer.querySelector('[data-sb-brief]');
+      if (briefEl && (pack.brief || pack.title)) {
+        briefEl.textContent = `【区域集】${pack.title || '自定义场景'} ｜ 【已建场景】${pack.areas.length} 个\n${pack.brief || ''}`;
+      }
+      const regenBtn = drawer.querySelector('[data-sb-regen-cur]');
+      const activeCustomArea = isCustomZone ? pack.areas.find(a => a.id === currentState.currentRoomId) : null;
+      if (regenBtn) regenBtn.disabled = !activeCustomArea;
+      if (adhocRow) adhocRow.hidden = isCustomZone;
+      if (restoreBtn) restoreBtn.hidden = isCustomZone || !currentState.svgViewMode;
+      if (genBtn) genBtn.textContent = '⚡ 为当前官模环节速画临场战图';
+      if (intentInp) intentInp.placeholder = isCustomZone
+        ? '可选：一句话描述想重绘/微调的地形（留空自动读最新聊天）...'
+        : `当前环节：${curRoom?.name || map?.title || '未知'}（可补充地形要求，留空自动读剧情）`;
+
+      if (encBox) {
+        encBox.hidden = false;
+        const h4 = encBox.querySelector('h4');
+        const encEl = encBox.querySelector('[data-sb-encounters]');
+        if (isCustomZone && activeCustomArea) {
+          if (encTitleSpan) encTitleSpan.textContent = `⚔️ ${activeCustomArea.name}`;
+          const lines = [];
+          if (activeCustomArea.readAloud) lines.push(`【朗读】${activeCustomArea.readAloud}`);
+          if (activeCustomArea.dmSecrets) lines.push(`【隐秘】${activeCustomArea.dmSecrets}`);
+          if (activeCustomArea.loot) lines.push(`【战利品】${activeCustomArea.loot}`);
+          const encHtml = (activeCustomArea.encounters || []).map((e, idx) => {
+            const tag = e.sourceType === 'official' ? `[官方 ${e.source || 'MM'}]` : (core.hasCompleteHomebrewStatBlock?.(e) ? '[完整原创面板]' : '[待补全]');
+            return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 6px;margin-top:4px;border-radius:6px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)"><span>• ${e.count || 1}× <b>${escapeHtml(e.name)}</b> <span style="color:#dfb974;font-size:11px">${escapeHtml(tag)} CR ${escapeHtml(e.cr ?? '?')}</span></span><button type="button" class="sb-btn sb-btn-sm" data-sb-rm-enc="${idx}" style="padding:1px 6px;font-size:11px">×</button></div>`;
+          }).join('');
+          if (encEl) {
+            encEl.innerHTML = `<div>${escapeHtml(lines.join('\n\n') || '自定义探索场景（已同步世界书与 SVG 坐标系）。')}</div>${encHtml ? '<div style="margin-top:6px;color:#dfb974;font-weight:600">【已配置敌人（完整 Stat Block 已进世界书）】</div>' + encHtml : ''}`;
+            encEl.querySelectorAll('[data-sb-rm-enc]').forEach(b => b.addEventListener('click', () => void removeActiveCustomEncounter(Number(b.dataset.sbRmEnc))));
+          }
+        } else {
+          const adHoc = currentState.adHocSvgMaps?.[getActiveAdHocKey()];
+          if (h4) h4.textContent = adHoc ? '🗺️ 当前已生成临场战术图' : '📍 官模无图兜底与自定义场景';
+          if (encEl) {
+            encEl.textContent = adHoc
+              ? `标题：${adHoc.title || curRoom?.name} (${adHoc.widthFt || 90}×${adHoc.heightFt || 65} ft)\n底图：${adHoc.bgImageUrl ? '已挂载 AI 俯视实景底图' : '纯 SVG 矢量战术图'}\n已同步世界书与战斗副脑坐标系。`
+              : `当前位于官模环节「${curRoom?.name || map?.title || '当前环节'}」。\n• 点左上角「⚡」或「＋」可新建独立自定义场景；\n• 点上方按钮可为当前官模环节速画临场战图。`;
+          }
+        }
+      }
+      return;
+    }
+
+    const sb = currentState.sandboxData || defaultSandboxData();
+    const sbScenes = Array.isArray(sb.scenes) ? sb.scenes : [];
+    const hasLegacyDemo = sbScenes.some(isLegacyPlaceholderScene) && sbScenes.some(s => !isLegacyPlaceholderScene(s));
+    if (titleEl) titleEl.textContent = `🎲 ${sb.campaignTitle || '原创沙盒导演台'}`;
+    if (preToggleBtn) { preToggleBtn.hidden = false; preToggleBtn.textContent = '🧭 预规划'; }
+    if (preTitleEl) preTitleEl.textContent = '🧭 提前预规划后续多张连通地图';
+    if (preDescEl) preDescEl.textContent = '读取近 20 楼聊天提前规划 2–3 张备选地图；计划有变时随时点左上角「⚡」按最新剧情速画新场景。';
+    if (prePromptEl) prePromptEl.placeholder = '补充想提前准备的后续方向（留空则顺着近 20 楼剧情推演）...';
+    if (preModeEl) {
+      if (preModeEl.options[0]) preModeEl.options[0].textContent = '模式：保留现有场景并追加';
+      if (preModeEl.options[1]) preModeEl.options[1].textContent = '模式：覆盖重建为全新模组';
+    }
+    if (toneRow) toneRow.hidden = false;
+    if (adhocRow) adhocRow.hidden = true;
+    if (briefBox) briefBox.hidden = false;
+    if (briefTitleEl) briefTitleEl.textContent = '📖 原创战役总纲';
+    if (cleanDemoBtn) cleanDemoBtn.hidden = !hasLegacyDemo;
+    if (questsBox) questsBox.hidden = false;
+    if (restoreBtn) restoreBtn.hidden = true;
+    if (intentInp) intentInp.placeholder = '可选：一句话描述当前地形微调（留空自动读最新聊天）...';
+    if (encBox) {
+      encBox.hidden = false;
+      if (encTitleSpan) encTitleSpan.textContent = '⚔️ 当前场景要点与遭遇';
+    }
+
+    const toneEl = drawer.querySelector('[data-sb-tone]');
+    if (toneEl && sb.tone) {
+      if (![...toneEl.options].some(o => o.value === sb.tone)) {
+        const opt = doc.createElement('option');
+        opt.value = sb.tone;
+        opt.textContent = '基调：' + sb.tone;
+        toneEl.appendChild(opt);
+      }
+      toneEl.value = sb.tone;
+    }
+    const briefEl = drawer.querySelector('[data-sb-brief]');
+    if (briefEl) {
+      briefEl.textContent = `【模组名】《${sb.campaignTitle || '原创沙盒战役'}》 ｜ 【据点】${sb.hub || '随剧情推进'} ｜ 【场景数】${sbScenes.length} 张\n${sb.worldBrief || '暂无总纲。可直接点左上角「⚡」按最新剧情速画战图，或点右上「🧭 预规划」生成完整大纲。'}`;
+    }
+    const regenBtn = drawer.querySelector('[data-sb-regen-cur]');
+    if (regenBtn) regenBtn.disabled = !sbScenes.length;
+
+    const qEl = drawer.querySelector('[data-sb-quests]');
+    if (qEl) {
+      const fLines = (sb.factions || []).map(f => `[势力] ${f}`);
+      const qLines = (sb.quests || []).map(q => `[任务] ${q}`);
+      qEl.textContent = [...fLines, ...qLines].join('\n') || '暂无活跃势力与任务';
+    }
+    const curSc = sbScenes.find(s => s.id === currentState.currentRoomId) || sbScenes[0];
+    const encEl = drawer.querySelector('[data-sb-encounters]');
+    if (encEl) {
+      const lines = [];
+      if (curSc?.readAloud) lines.push(`【朗读】${curSc.readAloud}`);
+      if (curSc?.dmSecrets) lines.push(`【隐秘】${curSc.dmSecrets}`);
+      if (curSc?.loot) lines.push(`【战利品】${curSc.loot}`);
+      const npcs = (sb.npcs || []).map(n => `• [NPC] ${n}`);
+      if (npcs.length) lines.push('【关键 NPC】\n' + npcs.join('\n'));
+      const encHtml = (curSc?.encounters || []).map((e, idx) => {
+        const tag = e.sourceType === 'official' ? `[官方 ${e.source || 'MM'}]` : (core.hasCompleteHomebrewStatBlock?.(e) ? '[完整原创面板]' : '[待补全]');
+        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 6px;margin-top:4px;border-radius:6px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)"><span>• ${e.count || 1}× <b>${escapeHtml(e.name)}</b> <span style="color:#dfb974;font-size:11px">${escapeHtml(tag)} CR ${escapeHtml(e.cr ?? '?')}</span></span><button type="button" class="sb-btn sb-btn-sm" data-sb-rm-enc="${idx}" style="padding:1px 6px;font-size:11px">×</button></div>`;
+      }).join('');
+      encEl.innerHTML = `<div>${escapeHtml(lines.join('\n\n') || '当前为自由探索场景。点左上角「⚡」或「＋」可新增场景。')}</div>${encHtml ? '<div style="margin-top:6px;color:#dfb974;font-weight:600">【已配置敌人（完整 Stat Block 已进世界书）】</div>' + encHtml : ''}`;
+      encEl.querySelectorAll('[data-sb-rm-enc]').forEach(b => b.addEventListener('click', () => void removeActiveCustomEncounter(Number(b.dataset.sbRmEnc))));
+    }
+  }
+
+
+  /* __dndEnemyStatblockUiV1 */
+  async function enrichMissingEnemyStatBlocks(encounters, statusEl) {
+    if (!Array.isArray(encounters) || !encounters.length) return encounters || [];
+    try {
+      await Promise.all([
+        sync.loadBestiarySource?.('XMM').catch(() => {}),
+        sync.loadBestiarySource?.('MM').catch(() => {}),
+      ]);
+    } catch {}
+    const bank = sync.getMonsterBankObject?.() || {};
+    const missing = [];
+    for (const enc of encounters) {
+      if (!enc || !enc.name) continue;
+      const official = core.lookupBestiaryMonster?.(enc, bank);
+      if (official && enc.sourceType !== 'homebrew') {
+        enc.sourceType = 'official';
+        enc.source = official.source || enc.source || 'XMM';
+        if (official.ENG_name && !enc.ENG_name) enc.ENG_name = official.ENG_name;
+        const crV = typeof official.cr === 'object' ? (official.cr.cr || '?') : (official.cr ?? '?');
+        const acV = Array.isArray(official.ac) ? (typeof official.ac[0] === 'object' ? official.ac[0].ac : official.ac[0]) : official.ac;
+        const hpV = official.hp?.average ?? official.hp;
+        if (crV != null) enc.cr = String(crV);
+        if (acV != null) enc.ac = acV;
+        if (hpV != null) enc.hp = hpV;
+        continue;
+      }
+      if (!core.hasCompleteHomebrewStatBlock?.(enc)) {
+        if (official) {
+          enc.sourceType = 'official';
+          enc.source = official.source || 'XMM';
+        } else {
+          enc.sourceType = 'homebrew';
+          missing.push(enc);
+        }
+      }
+    }
+    if (!missing.length) return encounters;
+
+    const hub = host.__dndApiHub || globalThis.__dndApiHub;
+    if (!hub?.callAi) return encounters;
+    if (statusEl) statusEl.textContent = `⏳ 正在为 ${missing.length} 种原创敌人补全完整 D&D 2024 Stat Block...`;
+    try {
+      const sys = `你是资深 D&D 2024 怪物设计师。请为给定敌人列表输出完整的 D&D 2024 Stat Block JSON（严格只输出 JSON，不要代码块或多余解释）。
+输出结构：
+{
+  "statBlocks": [
+    {
+      "name": "与输入完全一致的敌人中文名",
+      "ENG_name": "English Name",
+      "size": "微型|小型|中型|大型|巨型|超巨型",
+      "type": "类人|野兽|亡灵|构装|邪魔|精类|怪兽|龙类|元素|异怪|泥怪|植物|巨人|天界",
+      "alignment": "阵营",
+      "ac": 14,
+      "acNote": "护甲来源",
+      "hp": 32,
+      "hpFormula": "5d8+10",
+      "speed": "步行 30 尺",
+      "cr": "1",
+      "xp": 200,
+      "pb": 2,
+      "abilities": { "str": 15, "dex": 12, "con": 14, "int": 8, "wis": 10, "cha": 8 },
+      "saves": "体质 +4",
+      "skills": "察觉 +2",
+      "resistances": "",
+      "immunities": "",
+      "senses": "黑暗视觉 60 尺，被动察觉 12",
+      "languages": "通用语",
+      "traits": [{ "name": "特质名", "desc": "精确规则效果与 DC" }],
+      "actions": [{ "name": "动作名", "desc": "近战/远程攻击：命中 +X，触及/射程，伤害 XdY+Z 类型，附带豁免 DC" }],
+      "bonusActions": [],
+      "reactions": []
+    }
+  ]
+}`;
+      const usr = '需要补全完整 2024 面板的敌人：\n' + missing.map(e =>
+        `- ${e.name}（CR ${e.cr ?? '?'} | HP ${e.hp ?? '?'} | AC ${e.ac ?? '?'} | 攻击：${e.attack || '常规'} | 战术：${e.tactics || '常规'}）`
+      ).join('\n');
+      const raw = await hub.callAi({ moduleKey: 'moduleRunner', messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }], maxTokens: 2400, should_silence: true });
+      const parsed = extractJsonObjectFromText(raw);
+      const list = Array.isArray(parsed.statBlocks) ? parsed.statBlocks : [];
+      for (const enc of missing) {
+        const matched = list.find(x => String(x?.name || '').trim() === String(enc.name || '').trim()) || list[missing.indexOf(enc)];
+        if (matched && typeof matched === 'object') {
+          enc.statBlock = matched;
+          if (matched.cr != null) enc.cr = String(matched.cr);
+          if (matched.hp != null) enc.hp = matched.hp;
+          if (matched.ac != null) enc.ac = matched.ac;
+          if (matched.ENG_name && !enc.ENG_name) enc.ENG_name = matched.ENG_name;
+        }
+      }
+    } catch (err) {
+      console.warn('[enrichMissingEnemyStatBlocks] fallback to deterministic template:', err);
+    }
+    return encounters;
+  }
+
+  function getActiveCustomEncounterList() {
+    const isSandbox = String(currentState.moduleId || '').toUpperCase() === 'SANDBOX-DIY';
+    if (isSandbox) {
+      const sb = currentState.sandboxData || defaultSandboxData();
+      const curSc = (sb.scenes || []).find(s => s.id === currentState.currentRoomId) || sb.scenes?.[0];
+      return { mode: 'sandbox', sb, scene: curSc, list: Array.isArray(curSc?.encounters) ? curSc.encounters : [] };
+    }
+    const map = getCurrentMap();
+    if (map?.id === '__custom_zone__') {
+      const pack = getOfficialCustomPack();
+      const curArea = pack.areas.find(a => a.id === currentState.currentRoomId);
+      return { mode: 'official_custom', pack, scene: curArea, list: Array.isArray(curArea?.encounters) ? curArea.encounters : [] };
+    }
+    return { mode: 'official_map', scene: null, list: [] };
+  }
+
+  async function saveActiveCustomEncounter(newEnc, replaceIndex = -1) {
+    const ctxObj = getActiveCustomEncounterList();
+    if (!ctxObj.scene) return;
+    if (!Array.isArray(ctxObj.scene.encounters)) ctxObj.scene.encounters = [];
+    if (replaceIndex >= 0 && replaceIndex < ctxObj.scene.encounters.length) {
+      ctxObj.scene.encounters[replaceIndex] = newEnc;
+    } else {
+      ctxObj.scene.encounters.push(newEnc);
+    }
+    if (ctxObj.mode === 'sandbox') {
+      await applySandboxDataUpdate(ctxObj.sb, ctxObj.scene.id);
+    } else if (ctxObj.mode === 'official_custom') {
+      await applyOfficialCustomZoneUpdate(ctxObj.pack, ctxObj.scene.id);
+    }
+  }
+
+  async function removeActiveCustomEncounter(idx) {
+    const ctxObj = getActiveCustomEncounterList();
+    if (!ctxObj.scene || !Array.isArray(ctxObj.scene.encounters)) return;
+    ctxObj.scene.encounters.splice(idx, 1);
+    if (ctxObj.mode === 'sandbox') {
+      await applySandboxDataUpdate(ctxObj.sb, ctxObj.scene.id);
+    } else if (ctxObj.mode === 'official_custom') {
+      await applyOfficialCustomZoneUpdate(ctxObj.pack, ctxObj.scene.id);
+    }
+  }
+
+  function openAddEnemyModal() {
+    if (!modalEl) return;
+    const ctxObj = getActiveCustomEncounterList();
+    if (!ctxObj.scene) {
+      alert('请先切换到原创沙盒场景或官模自定义场景，再添加敌人。');
+      return;
+    }
+    let dlg = modalEl.querySelector('#dmr-enemy-modal');
+    if (!dlg) {
+      const st = doc.createElement('style');
+      st.textContent = `
+        #dmr-enemy-modal{position:absolute;inset:0;z-index:40;background:rgba(6,8,12,.76);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:14px}
+        #dmr-enemy-modal[hidden]{display:none!important}
+        .em-card{width:min(540px,100%);max-height:86vh;overflow-y:auto;background:#131722;border:1px solid rgba(223,185,116,.5);border-radius:12px;padding:14px;color:#ede4d3;box-shadow:0 20px 50px rgba(0,0,0,.8);display:flex;flex-direction:column;gap:10px;font:12.5px/1.5 'Noto Sans SC','Microsoft YaHei',sans-serif}
+        .em-list{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow-y:auto;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:6px;background:#0b0e14}
+        .em-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:6px;border:1px solid transparent;background:rgba(255,255,255,.03);color:#ede4d3;cursor:pointer;text-align:left;width:100%}
+        .em-item:hover{background:rgba(223,185,116,.14);border-color:rgba(223,185,116,.4)}
+        .em-item.selected{background:rgba(116,24,39,.48);border-color:#eab963}
+        .em-preview{background:#0b0e14;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:8px;font-size:11.5px;white-space:pre-line;color:#d6cfc2;max-height:150px;overflow-y:auto}
+        .em-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+      `;
+      modalEl.appendChild(st);
+      dlg = doc.createElement('div');
+      dlg.id = 'dmr-enemy-modal';
+      dlg.hidden = true;
+      dlg.innerHTML = `
+        <div class="em-card">
+          <div class="sb-hd">
+            <strong>⚔️ 为当前场景添加敌人（完整 Stat Block 进世界书）</strong>
+            <button type="button" class="sb-btn sb-btn-sm" data-em-close>关闭</button>
+          </div>
+          <div class="sb-tabs">
+            <button type="button" class="sb-tab active" data-em-tab="official">📚 官方图鉴（2024 MM / MM）</button>
+            <button type="button" class="sb-tab" data-em-tab="homebrew">✍️ 原创 / AI 生成完整面板</button>
+          </div>
+          <div class="sb-pane" data-em-pane="official">
+            <div class="sb-row">
+              <input type="text" class="sb-input" data-em-search placeholder="搜索官方怪物中/英文名（如：哥布林 / Goblin / 巨龙）..." style="flex:1" />
+              <input type="text" class="sb-input" data-em-cr-filter placeholder="CR" style="width:64px" />
+            </div>
+            <div class="sb-status" data-em-off-status>正在加载官方图鉴...</div>
+            <div class="em-list" data-em-list></div>
+            <div class="em-preview" data-em-off-preview>点击上方怪物查看完整 Stat Block 预览。</div>
+            <div class="sb-row">
+              <label style="font-size:11.5px;color:#b9c2d0">数量</label>
+              <input type="number" min="1" max="20" value="2" class="sb-input" data-em-off-count style="width:68px" />
+              <input type="text" class="sb-input" data-em-off-tactics placeholder="可选：本场战术（如：高台远程压制）" style="flex:1" />
+              <button type="button" class="sb-btn sb-btn-primary" data-em-off-add disabled>➕ 加入场景</button>
+            </div>
+          </div>
+          <div class="sb-pane" data-em-pane="homebrew" hidden>
+            <div class="em-grid-3">
+              <input type="text" class="sb-input" data-em-hb-name placeholder="原创敌人名称 *" />
+              <input type="text" class="sb-input" data-em-hb-cr placeholder="CR（如 2 或 1/2）" value="1" />
+              <input type="number" min="1" max="20" value="1" class="sb-input" data-em-hb-count placeholder="数量" />
+            </div>
+            <div class="sb-row">
+              <input type="text" class="sb-input" data-em-hb-concept placeholder="一句话描述特点/能力（如：被死雾寄生的战锻卫士，持锈蚀长戟，能再生）" style="flex:1" />
+              <button type="button" class="sb-btn sb-btn-gold" data-em-hb-gen>✨ AI生成完整2024面板</button>
+            </div>
+            <div class="sb-status" data-em-hb-status></div>
+            <textarea class="sb-textarea" data-em-hb-json style="min-height:175px;font-family:monospace;font-size:11.5px" placeholder="点击上方「AI生成完整2024面板」自动填充，或直接粘贴/编辑完整 Stat Block JSON..."></textarea>
+            <div class="sb-row" style="justify-content:flex-end">
+              <button type="button" class="sb-btn sb-btn-primary" data-em-hb-add>➕ 保存完整 Stat Block 并写入世界书</button>
+            </div>
+          </div>
+        </div>
+      `;
+      modalEl.querySelector('.dmr-map-stage')?.appendChild(dlg);
+
+      let selectedMonster = null;
+      const setTab = (tab) => {
+        dlg.querySelectorAll('[data-em-tab]').forEach(b => b.classList.toggle('active', b.dataset.emTab === tab));
+        dlg.querySelectorAll('[data-em-pane]').forEach(p => { p.hidden = p.dataset.emPane !== tab; });
+      };
+      dlg.querySelectorAll('[data-em-tab]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.emTab)));
+      dlg.querySelector('[data-em-close]').addEventListener('click', () => { dlg.hidden = true; });
+      dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.hidden = true; });
+
+      const renderOfficialList = () => {
+        const q = String(dlg.querySelector('[data-em-search]')?.value || '').trim().toLowerCase();
+        const crQ = String(dlg.querySelector('[data-em-cr-filter]')?.value || '').trim().toLowerCase();
+        const bank = sync.getMonsterBankObject?.() || {};
+        const seen = new Set();
+        const items = [];
+        for (const m of Object.values(bank)) {
+          if (!m || typeof m !== 'object' || !m.name) continue;
+          if (m.ac == null && m.hp == null) continue;
+          const uid = `${m.name}|${m.source || ''}`;
+          if (seen.has(uid)) continue;
+          seen.add(uid);
+          const crVal = String(typeof m.cr === 'object' ? (m.cr.cr || '') : (m.cr ?? '')).toLowerCase();
+          if (crQ && crVal !== crQ) continue;
+          if (q) {
+            const hay = `${m.name} ${m.ENG_name || ''} ${m.source || ''}`.toLowerCase();
+            if (!hay.includes(q)) continue;
+          }
+          items.push(m);
+          if (items.length >= 60) break;
+        }
+        items.sort((a, b) => (String(b.source || '').toUpperCase() === 'XMM' ? 1 : 0) - (String(a.source || '').toUpperCase() === 'XMM' ? 1 : 0));
+        const listEl = dlg.querySelector('[data-em-list]');
+        if (!items.length) {
+          listEl.innerHTML = '<div class="sb-meta-line" style="padding:6px">未找到匹配的官方怪物（可尝试英文名或切换到原创页签）。</div>';
+          return;
+        }
+        listEl.innerHTML = items.map((m, i) => {
+          const crV = typeof m.cr === 'object' ? (m.cr.cr || '?') : (m.cr ?? '?');
+          const acV = Array.isArray(m.ac) ? (typeof m.ac[0] === 'object' ? m.ac[0].ac : m.ac[0]) : (m.ac ?? '?');
+          const hpV = m.hp?.average ?? m.hp ?? '?';
+          const sel = selectedMonster === m ? 'selected' : '';
+          return `<button type="button" class="em-item ${sel}" data-em-pick="${i}"><span><b>${escapeHtml(m.name)}</b>${m.ENG_name ? ' <span style="opacity:.7">(' + escapeHtml(m.ENG_name) + ')</span>' : ''}</span><span style="font-size:11px;color:#dfb974;white-space:nowrap">CR ${escapeHtml(crV)} · AC ${escapeHtml(acV)} · HP ${escapeHtml(hpV)} · ${escapeHtml(m.source || 'MM')}</span></button>`;
+        }).join('');
+        listEl.querySelectorAll('[data-em-pick]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selectedMonster = items[Number(btn.dataset.emPick)];
+            listEl.querySelectorAll('.em-item').forEach(x => x.classList.remove('selected'));
+            btn.classList.add('selected');
+            dlg.querySelector('[data-em-off-preview]').textContent = core.formatMonsterStatblock(selectedMonster) || '无预览';
+            dlg.querySelector('[data-em-off-add]').disabled = false;
+          });
+        });
+      };
+
+      dlg.querySelector('[data-em-search]').addEventListener('input', renderOfficialList);
+      dlg.querySelector('[data-em-cr-filter]').addEventListener('input', renderOfficialList);
+
+      dlg.querySelector('[data-em-off-add]').addEventListener('click', async () => {
+        if (!selectedMonster) return;
+        const count = Math.max(1, Number(dlg.querySelector('[data-em-off-count]')?.value) || 1);
+        const tactics = String(dlg.querySelector('[data-em-off-tactics]')?.value || '').trim();
+        const crV = typeof selectedMonster.cr === 'object' ? (selectedMonster.cr.cr || '?') : (selectedMonster.cr ?? '?');
+        const acV = Array.isArray(selectedMonster.ac) ? (typeof selectedMonster.ac[0] === 'object' ? selectedMonster.ac[0].ac : selectedMonster.ac[0]) : selectedMonster.ac;
+        const hpV = selectedMonster.hp?.average ?? selectedMonster.hp;
+        try { dlg.checkTarget(); } catch (error) { dlg.querySelector('[data-em-off-status]').textContent = error.message; return; }
+        await saveActiveCustomEncounter({
+          sourceType: 'official',
+          source: selectedMonster.source || 'XMM',
+          name: selectedMonster.name,
+          ENG_name: selectedMonster.ENG_name || '',
+          count,
+          cr: String(crV),
+          ac: acV,
+          hp: hpV,
+          tactics,
+        });
+        dlg.hidden = true;
+      });
+
+      dlg.querySelector('[data-em-hb-gen]').addEventListener('click', async () => {
+        const name = String(dlg.querySelector('[data-em-hb-name]')?.value || '').trim();
+        const cr = String(dlg.querySelector('[data-em-hb-cr]')?.value || '1').trim();
+        const concept = String(dlg.querySelector('[data-em-hb-concept]')?.value || '').trim();
+        const stEl = dlg.querySelector('[data-em-hb-status]');
+        const genBtn = dlg.querySelector('[data-em-hb-gen]');
+        if (!name) { stEl.textContent = '❌ 请先填写敌人名称'; return; }
+        const hub = host.__dndApiHub || globalThis.__dndApiHub;
+        if (!hub?.callAi) { stEl.textContent = '❌ 未检测到统一 API 设置中心'; return; }
+        genBtn.disabled = true;
+        stEl.textContent = '⏳ 正在生成完整 D&D 2024 Stat Block...';
+        try {
+          const encStub = { sourceType: 'homebrew', name, cr, tactics: concept };
+          const valid = dlg.checkTarget;
+          await enrichMissingEnemyStatBlocks([encStub], stEl);
+          valid();
+          const sb = encStub.statBlock || core.buildFallbackStatBlock(encStub);
+          dlg.querySelector('[data-em-hb-json]').value = JSON.stringify(sb, null, 2);
+          stEl.textContent = '✅ 已生成完整 2024 面板，可直接微调后保存！';
+        } catch (err) {
+          stEl.textContent = '❌ 生成失败：' + (err?.message || String(err));
+        } finally {
+          genBtn.disabled = false;
+        }
+      });
+
+      dlg.querySelector('[data-em-hb-add]').addEventListener('click', async () => {
+        const stEl = dlg.querySelector('[data-em-hb-status]');
+        const name = String(dlg.querySelector('[data-em-hb-name]')?.value || '').trim();
+        const cr = String(dlg.querySelector('[data-em-hb-cr]')?.value || '1').trim();
+        const count = Math.max(1, Number(dlg.querySelector('[data-em-hb-count]')?.value) || 1);
+        const concept = String(dlg.querySelector('[data-em-hb-concept]')?.value || '').trim();
+        const jsonStr = String(dlg.querySelector('[data-em-hb-json]')?.value || '').trim();
+        let sbObj = null;
+        if (jsonStr) {
+          try { sbObj = JSON.parse(jsonStr); } catch (e) { stEl.textContent = '❌ JSON 格式有误：' + e.message; return; }
+        } else {
+          if (!name) { stEl.textContent = '❌ 请填写敌人名称或先生成面板'; return; }
+          sbObj = core.buildFallbackStatBlock({ name, cr, tactics: concept });
+        }
+        try { dlg.checkTarget(); } catch (error) { dlg.querySelector('[data-em-hb-status]').textContent = error.message; return; }
+        await saveActiveCustomEncounter({
+          sourceType: 'homebrew',
+          name: sbObj.name || name || '原创敌人',
+          ENG_name: sbObj.ENG_name || '',
+          count,
+          cr: String(sbObj.cr ?? cr),
+          ac: sbObj.ac,
+          hp: sbObj.hp,
+          tactics: concept,
+          statBlock: sbObj,
+        });
+        dlg.hidden = true;
+      });
+
+      dlg.__refreshOfficialList = renderOfficialList;
+    }
+
+    dlg.checkTarget = directorRequestGuard();
+    dlg.hidden = false;
+    const offStatus = dlg.querySelector('[data-em-off-status]');
+    if (offStatus) offStatus.textContent = '⏳ 正在加载官方怪物图鉴（XMM / MM）...';
+    Promise.all([
+      sync.loadBestiarySource?.('XMM').catch(() => {}),
+      sync.loadBestiarySource?.('MM').catch(() => {}),
+    ]).then(() => {
+      const count = Object.keys(sync.getMonsterBankObject?.() || {}).length;
+      if (offStatus) offStatus.textContent = `✅ 图鉴就绪（已载入 ${count} 条索引），点击列表项预览完整面板`;
+      dlg.__refreshOfficialList?.();
+    });
+  }
+
+
+  async function applySandboxDataUpdate(sb, focusSceneId) {
+
+    const raw = buildSandboxRawAdventure(sb);
+    const metaWithTitle = { ...SANDBOX_ADV_META, name: sb.campaignTitle || SANDBOX_ADV_META.name };
+    const compiled = core.compileAdventureData('SANDBOX-DIY', metaWithTitle, raw);
+    for (const m of compiled.maps) {
+      m.requiresFog = false;
+      m.mapKind = 'overworld';
+    }
+    currentAdv = compiled;
+    const map0 = compiled.maps[0];
+    const targetRoomId = focusSceneId || sb.scenes.at(-1)?.id || map0?.rooms?.[0]?.id || '';
+
+
+
+
+    view.cachedSvgKey = '';
+    await saveChatState({
+      ...currentState,
+      moduleName: compiled.name,
+      sandboxData: sb,
+      currentMapId: map0?.id || '',
+      currentRoomId: targetRoomId,
+      svgViewMode: true,
+    });
+    renderSandboxDrawer();
+    renderModal();
+    fitMapToViewport();
+    drawMapCanvas();
+  }
+
+  async function callDirectorMapAI(systemPrompt, userText, maxTokens) {
+    const image = currentState.sendMapImage !== false && view.img && !view.imgLoading ? captureMapSnapshotDataUrl() : '';
+    if (!image && currentState.sendMapImage !== false && view.img && !view.imgLoading) {
+      throw Error('当前地图无法截图。请等底图加载，或关闭“把截图发给AI”后用文字生成。');
+    }
+    return callCurrentTavernAI(systemPrompt, userText, image, maxTokens);
+  }
+
+  function directorRequestGuard() {
+    const chat = identity();
+    const moduleId = currentState.moduleId;
+    const mapId = currentState.currentMapId;
+    const roomId = currentState.currentRoomId;
+    const scenes = currentState.sandboxData;
+    const areas = currentState.customModuleAreas;
+    return () => {
+      if (disposed || chat !== identity() || moduleId !== currentState.moduleId || mapId !== currentState.currentMapId ||
+          roomId !== currentState.currentRoomId || scenes !== currentState.sandboxData || areas !== currentState.customModuleAreas) {
+        throw Error('聊天或场景已切换，已丢弃旧结果');
+      }
+    };
+  }
+
+  async function runSandboxPreAuthorModule() {
+    const checkScene = directorRequestGuard();
+    const drawer = ensureSandboxDrawer();
+    const statusEl = drawer?.querySelector('[data-sb-status]');
+    const btn = drawer?.querySelector('[data-sb-run-pregen]');
+    const promptText = (drawer?.querySelector('[data-sb-pregen-prompt]')?.value || '').trim();
+    const count = Math.max(1, Math.min(5, Number(drawer?.querySelector('[data-sb-pregen-count]')?.value || 3)));
+    const pacing = drawer?.querySelector('[data-sb-pregen-style]')?.value || '均衡探索与战斗';
+    const mode = drawer?.querySelector('[data-sb-pregen-mode]')?.value || 'replace';
+    const tone = drawer?.querySelector('[data-sb-tone]')?.value || '剑湾标准奇幻';
+    const hub = host.__dndApiHub || globalThis.__dndApiHub;
+    if (!hub?.callAi) {
+      if (statusEl) statusEl.textContent = '❌ 未检测到统一 API 设置中心';
+      return;
+    }
+    const isSandbox = String(currentState.moduleId || '').toUpperCase() === 'SANDBOX-DIY';
+    const party = getPartyLevelSummary();
+    const recentChat20 = getRecentChatTranscript(20);
+    btn.disabled = true;
+
+    if (!isSandbox) {
+      const pack = getOfficialCustomPack();
+      const baseIndex = mode === 'append' ? pack.areas.length : 0;
+      const recentChat = recentChat20;
+      if (statusEl) statusEl.textContent = `⏳ 正在为《${currentAdv?.name}》提前创作 ${count} 个自定义区域并自动命名...`;
+      try {
+        const sys = `你是资深 D&D 2024 官方模组扩展主笔与战术地图设计师。请贴合当前官方模组的世界观、风格与章节氛围，提前创作一套格式与官模完全衔接的自定义扩展区域（严格只输出合法 JSON，不要代码块或多余解释）。
+输出 JSON 结构：
+{
+  "zoneTitle": "为这组自定义区域起一个贴合官模风格的中文区域集名称（如：冰风谷外传·霜雾秘境）",
+  "brief": "2句概括这组自定义扩展区域的来历、与官模主线的衔接点",
+  "areas": [
+    {
+      "key": "c1",
+      "name": "C${baseIndex + 1}. 简短中文区域名（贴合官模命名风格）",
+      "ENG_name": "English Area Name",
+      "theme": "forest|cave|dungeon|town|tavern",
+      "connectsTo": ["c2"],
+      "readAloud": "2-3句有画面感的初见朗读描写",
+      "dmSecrets": "隐藏线索、机关/陷阱、检定 DC（仅 DM 可见）",
+      "loot": "本区战利品或关键线索",
+      "encounters": [
+        { "sourceType": "official|homebrew", "name": "怪物中文名", "ENG_name": "Official English Name (官怪必填)", "count": 2, "cr": "1/2", "hp": 15, "ac": 13, "tactics": "利用地形掩体作战", "statBlock": "仅 homebrew 必填完整 2024 面板(size/type/ac/hp/speed/abilities/saves/senses/traits/actions)" }
+      ],
+      "svgSpec": {
+        "title": "区域战术图标题",
+        "widthFt": 90,
+        "heightFt": 65,
+        "theme": "forest|cave|dungeon|town|tavern",
+        "paths": [{ "type": "road|trail|river", "points": [[0,32],[90,32]], "widthFt": 12, "label": "主路" }],
+        "polys": [{ "type": "foliage|cliff|water|wood", "points": [[15,8],[40,8],[38,20],[15,20]], "cover": "half", "los": "block", "label": "掩体名称" }],
+        "walls": [{ "x1": 10, "y1": 10, "x2": 80, "y2": 10 }, { "x1": 40, "y1": 10, "x2": 50, "y2": 10, "door": true, "open": false }],
+        "props": [{ "type": "fire|pillar|table|chest|tree", "x": 45, "y": 32, "label": "地标" }],
+        "tacticalSummary": "简短地形与掩体要点"
+      }
+    }
+  ]
+}
+要求：
+1. areas 数组恰好包含 ${count} 个区域，命名带序号前缀（C${baseIndex + 1}., C${baseIndex + 2}. ...），并通过 key/connectsTo 形成合理连通关系。
+2. encounters 严格匹配 ${party.count}名 Lv.${party.avgLevel} 队伍的 D&D 2024 难度；svgSpec 坐标严格在 widthFt × heightFt 内。`;
+        const usr = `当前官方模组：《${currentAdv?.name || currentState.moduleId}》${currentAdv?.ENG_name ? ' (' + currentAdv.ENG_name + ')' : ''}
+官模背景摘录：${String(currentAdv?.campaignBase || '').slice(0, 400)}
+冒险节奏：${pacing} ｜ 队伍：${party.count}人 Lv.${party.avgLevel}（${party.names.join('、')}）
+创作模式：${mode === 'append' ? `追加 ${count} 个新自定义区域（已有：${pack.areas.map(a => a.name).join('、') || '无'}）` : `覆盖新建 ${count} 个自定义区域`}
+玩家具体要求：${promptText || '请结合当前官模背景与近期剧情，自主构思并命名一组精彩的自定义支线/遭遇区域。'}
+最近聊天：${recentChat || '无'}`;
+        const maxTokens = count >= 5 ? 6000 : count >= 3 ? 4200 : 2600;
+        const rawText = await callDirectorMapAI(sys, usr, maxTokens);
+        checkScene();
+        const parsed = extractJsonObjectFromText(rawText);
+        const rawAreas = Array.isArray(parsed.areas) ? parsed.areas : (Array.isArray(parsed.scenes) ? parsed.scenes : []);
+        if (!rawAreas.length) throw new Error('模型未返回任何 areas 区域');
+
+        const stamp = Date.now().toString(36).slice(-3);
+        const keyToId = new Map();
+        rawAreas.forEach((sc, i) => {
+          const aid = `custom_area_${baseIndex + i + 1}_${stamp}`;
+          if (sc.key) keyToId.set(String(sc.key), aid);
+          sc.__resolvedId = aid;
+        });
+        const builtAreas = rawAreas.map((sc, i) => ({
+          id: sc.__resolvedId,
+          name: sc.name || `C${baseIndex + i + 1}. 自定义区域`,
+          ENG_name: sc.ENG_name || `Custom Area ${baseIndex + i + 1}`,
+          theme: sc.theme || 'dungeon',
+          connections: Array.isArray(sc.connectsTo) ? sc.connectsTo.map(k => keyToId.get(String(k))).filter(Boolean) : [],
+          readAloud: sc.readAloud || '',
+          dmSecrets: sc.dmSecrets || '',
+          loot: sc.loot || '',
+          encounters: Array.isArray(sc.encounters) ? sc.encounters : [],
+          svgSpec: sc.svgSpec || { title: sc.name || '自定义战术图', widthFt: 90, heightFt: 65, theme: sc.theme || 'dungeon', paths: [], polys: [], walls: [], props: [] },
+        }));
+
+        const nextPack = mode === 'append'
+          ? {
+              title: pack.title || parsed.zoneTitle || '自定义区域（AI 扩展支线）',
+              brief: [pack.brief, parsed.brief].filter(Boolean).join('\n'),
+              areas: [...pack.areas, ...builtAreas],
+            }
+          : {
+              title: parsed.zoneTitle || '自定义区域（AI 扩展支线）',
+              brief: parsed.brief || '',
+              areas: builtAreas,
+            };
+        const panel = drawer.querySelector('[data-sb-pregen-panel]');
+        if (panel) panel.hidden = true;
+        for (const a of builtAreas) { if (a.encounters?.length) await enrichMissingEnemyStatBlocks(a.encounters, statusEl); }
+        checkScene();
+        await applyOfficialCustomZoneUpdate(nextPack, builtAreas[0].id);
+        if (statusEl) statusEl.textContent = `✅ 已为官模创建「${nextPack.title}」（共 ${builtAreas.length} 个自定义区域）并同步世界书！`;
+      } catch (err) {
+        if (statusEl) statusEl.textContent = '❌ 创作失败：' + (err?.message || String(err));
+      } finally {
+        btn.disabled = false;
+      }
+      return;
+    }
+
+    if (statusEl) statusEl.textContent = `⏳ 正在按你的要求提前创作 ${count} 张连通地图与模组内容（${party.count}人 Lv.${party.avgLevel}）...`;
+    try {
+      const existingSb = currentState.sandboxData ? JSON.parse(JSON.stringify(currentState.sandboxData)) : defaultSandboxData();
+      if (mode === 'append') existingSb.scenes = (existingSb.scenes || []).filter(s => !s.isStarterPlaceholder);
+      const baseIndex = mode === 'append' ? (existingSb.scenes || []).length : 0;
+      const sys = `你是资深 D&D 2024 原创模组主笔与俯视战术地图架构师。请严格按玩家要求，一次性提前创作一套结构完整、地图相互连通的原创微型沙盒模组（严格只输出合法 JSON，不要 markdown 代码块或多余文字）。
+输出 JSON 结构：
+{
+  "campaignTitle": "为这套原创模组起一个有感染力的中文正式模组名（如：霜痕哨站：永冬之喉）",
+  "worldBrief": "2-3句战役背景、核心危机与开局钩子",
+  "hub": "起始据点名称",
+  "factions": ["势力名（立场 · 诉求与手段）"],
+  "quests": ["【主线】...", "【支线】..."],
+  "npcs": ["NPC名（身份 · 性格/态度 · 掌握的线索）"],
+  "scenes": [
+    {
+      "key": "s1",
+      "name": "${baseIndex + 1}. 简短中文场景名",
+      "ENG_name": "English Scene Name",
+      "theme": "forest|cave|dungeon|town|tavern",
+      "connectsTo": ["s2"],
+      "readAloud": "2-3句有画面感的初见朗读描写",
+      "dmSecrets": "隐藏线索、机关/陷阱、检定 DC（仅 DM 可见）",
+      "loot": "本区战利品或关键道具",
+      "encounters": [
+        { "sourceType": "official|homebrew", "name": "怪物中文名", "ENG_name": "Official English Name (官怪必填)", "count": 2, "cr": "1/2", "hp": 15, "ac": 13, "tactics": "利用地形与掩体作战", "statBlock": "仅 homebrew 必填完整 2024 面板(size/type/ac/hp/speed/abilities/saves/senses/traits/actions)" }
+      ],
+      "svgSpec": {
+        "title": "场景战术图标题",
+        "widthFt": 90,
+        "heightFt": 65,
+        "theme": "forest|cave|dungeon|town|tavern",
+        "paths": [{ "type": "road|trail|river", "points": [[0,32],[90,32]], "widthFt": 12, "label": "主路" }],
+        "polys": [{ "type": "foliage|cliff|water|wood", "points": [[15,8],[40,8],[38,20],[15,20]], "cover": "half", "los": "block", "label": "掩体名称" }],
+        "walls": [{ "x1": 10, "y1": 10, "x2": 80, "y2": 10 }, { "x1": 40, "y1": 10, "x2": 50, "y2": 10, "door": true, "open": false }],
+        "props": [{ "type": "fire|pillar|table|chest|tree", "x": 45, "y": 32, "label": "地标" }],
+        "tacticalSummary": "简短地形高低差与掩体要点"
+      }
+    }
+  ]
+}
+硬性要求：
+1. 必须为 campaignTitle 起一个贴合题材的正式原创模组名，并为每个场景起带序号的中文/英文名。
+2. scenes 数组必须恰好包含 ${count} 个场景，且通过 key 与 connectsTo 形成合理的探索连通路线（如起始据点 → 中段探索/遭遇 → 核心高潮/Boss区）。
+3. 所有 encounters 必须严格适配 ${party.count}名 Lv.${party.avgLevel} 队伍的 D&D 2024 遭遇平衡（安全据点或纯调查场景可为空数组）。
+4. 每张 svgSpec 坐标严格落在 widthFt × heightFt（英尺，5ft/格）内，布局清晰、有掩体/通道/门墙差异，不要重复敷衍。`;
+      const usr = `世界基调：${tone}
+冒险节奏：${pacing}
+队伍配置：${party.count}人，平均等级 Lv.${party.avgLevel}（${party.names.join('、')}）
+创作模式：${mode === 'append' ? `顺着当前游玩剧情与现有战役《${existingSb.campaignTitle || '沙盒'}》（已有场景：${(existingSb.scenes || []).map(s => s.name).join('、')}）提前创作后续 ${count} 个连通场景` : `结合近期聊天或玩家要求，覆盖创建全新 ${count} 场景原创战役`}
+玩家补充要求：
+${promptText || `请严格承接下方近 20 楼的酒馆实际游玩剧情、人物关系与未解伏笔，自然提前创作接下来的 ${count} 张连通地图与遭遇。`}
+酒馆近 20 楼实际游玩记录：
+${recentChat20 || '尚未开始聊天，请直接构思精彩开局。'}`;
+      const maxTokens = count >= 5 ? 6000 : count >= 3 ? 4200 : 2600;
+      const rawText = await callDirectorMapAI(sys, usr, maxTokens);
+      checkScene();
+      const parsed = extractJsonObjectFromText(rawText);
+      const rawScenes = Array.isArray(parsed.scenes) ? parsed.scenes : [];
+      if (!rawScenes.length) throw new Error('模型未返回任何 scenes 场景');
+
+      const stamp = Date.now().toString(36).slice(-3);
+      const keyToId = new Map();
+      rawScenes.forEach((sc, i) => {
+        const sid = `sb_scene_${baseIndex + i + 1}_${stamp}`;
+        if (sc.key) keyToId.set(String(sc.key), sid);
+        sc.__resolvedId = sid;
+      });
+      const builtScenes = rawScenes.map((sc, i) => ({
+        id: sc.__resolvedId,
+        name: sc.name || `${baseIndex + i + 1}. 探索区域`,
+        ENG_name: sc.ENG_name || `Area ${baseIndex + i + 1}`,
+        theme: sc.theme || 'dungeon',
+        connections: Array.isArray(sc.connectsTo) ? sc.connectsTo.map(k => keyToId.get(String(k))).filter(Boolean) : [],
+        readAloud: sc.readAloud || '',
+        dmSecrets: sc.dmSecrets || '',
+        loot: sc.loot || '',
+        encounters: Array.isArray(sc.encounters) ? sc.encounters : [],
+        svgSpec: sc.svgSpec || { title: sc.name || '沙盒战术图', widthFt: 90, heightFt: 65, theme: sc.theme || 'dungeon', paths: [], polys: [], walls: [], props: [] },
+      }));
+
+      let nextSb;
+      if (mode === 'append') {
+        nextSb = existingSb;
+        if (parsed.campaignTitle && (!nextSb.campaignTitle || nextSb.campaignTitle === '橡木十字路口边境志')) nextSb.campaignTitle = parsed.campaignTitle;
+        if (parsed.worldBrief) nextSb.worldBrief = (nextSb.worldBrief ? nextSb.worldBrief + '\n' : '') + parsed.worldBrief;
+        if (Array.isArray(parsed.factions) && parsed.factions.length) nextSb.factions = [...new Set([...(nextSb.factions || []), ...parsed.factions])];
+        if (Array.isArray(parsed.quests) && parsed.quests.length) nextSb.quests = [...new Set([...(nextSb.quests || []), ...parsed.quests])];
+        if (Array.isArray(parsed.npcs) && parsed.npcs.length) nextSb.npcs = [...new Set([...(nextSb.npcs || []), ...parsed.npcs])];
+        nextSb.scenes = [...(nextSb.scenes || []), ...builtScenes];
+      } else {
+        nextSb = {
+          campaignTitle: parsed.campaignTitle || '原创沙盒战役',
+          worldBrief: parsed.worldBrief || '',
+          tone,
+          hub: parsed.hub || builtScenes[0]?.name || '起始据点',
+          factions: Array.isArray(parsed.factions) ? parsed.factions : [],
+          quests: Array.isArray(parsed.quests) ? parsed.quests : [],
+          npcs: Array.isArray(parsed.npcs) ? parsed.npcs : [],
+          scenes: builtScenes,
+        };
+      }
+      const panel = drawer.querySelector('[data-sb-pregen-panel]');
+      if (panel) panel.hidden = true;
+      for (const s of builtScenes) { if (s.encounters?.length) await enrichMissingEnemyStatBlocks(s.encounters, statusEl); }
+      checkScene();
+      await applySandboxDataUpdate(nextSb, builtScenes[0].id);
+      if (statusEl) statusEl.textContent = `✅ 已提前创作《${nextSb.campaignTitle}》（共 ${builtScenes.length} 张连通地图）并写入世界书！`;
+    } catch (err) {
+      if (statusEl) statusEl.textContent = '❌ 提前创作失败：' + (err?.message || String(err));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function runSandboxRegenerateCurrentMap() {
+    const checkScene = directorRequestGuard();
+    const drawer = ensureSandboxDrawer();
+    const statusEl = drawer?.querySelector('[data-sb-status]');
+    const btn = drawer?.querySelector('[data-sb-regen-cur]');
+    const hub = host.__dndApiHub || globalThis.__dndApiHub;
+    if (!hub?.callAi) {
+      if (statusEl) statusEl.textContent = '❌ 未检测到统一 API 设置中心';
+      return;
+    }
+    const isSandbox = String(currentState.moduleId || '').toUpperCase() === 'SANDBOX-DIY';
+    const tweak = (drawer?.querySelector('[data-sb-intent]')?.value || '').trim();
+    const recentChat12 = getRecentChatTranscript(12);
+
+    if (!isSandbox) {
+      const pack = getOfficialCustomPack();
+      const curSc = pack.areas.find(a => a.id === currentState.currentRoomId);
+      if (!curSc) return;
+      btn.disabled = true;
+      if (statusEl) statusEl.textContent = `⏳ 正在结合最新剧情重绘「${curSc.name}」...`;
+      try {
+        const sys = `你是资深 D&D 2024 战术地图设计师。请优先贴合最新聊天中实际发生的地点/地形变化，结合玩家修改意见，重新设计一张 SVG 俯视战术图 JSON（严格只输出 JSON）。
+结构：{"title":"标题","widthFt":90,"heightFt":65,"theme":"forest|cave|dungeon|town|tavern","paths":[...],"polys":[...],"walls":[...],"props":[...],"tacticalSummary":"简短战术地形要点"}`;
+        const usr = `官模：《${currentAdv?.name}》 | 当前场景：${curSc.name}（主题：${curSc.theme}）
+朗读描写：${curSc.readAloud || ''}
+最新聊天剧情：
+${recentChat12 || '（无）'}
+重绘要求：${tweak || '以最新聊天中的实际战斗/探索地点与地形变化为准，丰富高低差、掩体、通道与战术层次'}`;
+        const rawText = await callDirectorMapAI(sys, usr, 1600);
+        checkScene();
+        const parsed = extractJsonObjectFromText(rawText);
+        curSc.svgSpec = {
+          title: parsed.title || curSc.name,
+          widthFt: Number(parsed.widthFt) || 90,
+          heightFt: Number(parsed.heightFt) || 65,
+          theme: parsed.theme || curSc.theme || 'dungeon',
+          paths: Array.isArray(parsed.paths) ? parsed.paths : [],
+          polys: Array.isArray(parsed.polys) ? parsed.polys : [],
+          walls: Array.isArray(parsed.walls) ? parsed.walls : [],
+          props: Array.isArray(parsed.props) ? parsed.props : [],
+          tacticalSummary: parsed.tacticalSummary || '',
+          bgImageUrl: '',
+        };
+        if (parsed.title && tweak) curSc.name = parsed.title;
+        if (drawer.querySelector('[data-sb-intent]')) drawer.querySelector('[data-sb-intent]').value = '';
+        checkScene();
+        await applyOfficialCustomZoneUpdate(pack, curSc.id);
+        if (statusEl) statusEl.textContent = `✅ 已按最新剧情重绘「${curSc.name}」并同步世界书！`;
+      } catch (err) {
+        if (statusEl) statusEl.textContent = '❌ 重绘失败：' + (err?.message || String(err));
+      } finally {
+        btn.disabled = false;
+      }
+      return;
+    }
+
+    const sb = currentState.sandboxData ? JSON.parse(JSON.stringify(currentState.sandboxData)) : defaultSandboxData();
+    const curSc = (sb.scenes || []).find(s => s.id === currentState.currentRoomId) || sb.scenes?.[0];
+    if (!curSc) return;
+    btn.disabled = true;
+    if (statusEl) statusEl.textContent = `⏳ 正在结合最新剧情重绘「${curSc.name}」...`;
+    try {
+      const sys = `你是资深 D&D 2024 战术地图设计师。请优先贴合最新聊天中实际发生的地点/地形变化，结合玩家修改意见，重新设计一张清晰、有战术深度的 SVG 俯视战术图 JSON（严格只输出 JSON）。
+结构：{"title":"更新后的场景标题","widthFt":90,"heightFt":65,"theme":"forest|cave|dungeon|town|tavern","paths":[...],"polys":[...],"walls":[...],"props":[...],"tacticalSummary":"简短战术地形要点"}`;
+      const usr = `当前场景：${curSc.name}（主题：${curSc.theme}）
+原描写：${curSc.readAloud || ''}
+最新聊天剧情：
+${recentChat12 || '（无）'}
+玩家重绘要求：${tweak || '严格贴合最新聊天里的当前所在地形、掩体、高低差与出入口重绘'}`;
+      const rawText = await callDirectorMapAI(sys, usr, 1600);
+      checkScene();
+      const parsed = extractJsonObjectFromText(rawText);
+      curSc.isStarterPlaceholder = false;
+      curSc.svgSpec = {
+        title: parsed.title || curSc.name,
+        widthFt: Number(parsed.widthFt) || 90,
+        heightFt: Number(parsed.heightFt) || 65,
+        theme: parsed.theme || curSc.theme || 'dungeon',
+        paths: Array.isArray(parsed.paths) ? parsed.paths : [],
+        polys: Array.isArray(parsed.polys) ? parsed.polys : [],
+        walls: Array.isArray(parsed.walls) ? parsed.walls : [],
+        props: Array.isArray(parsed.props) ? parsed.props : [],
+        tacticalSummary: parsed.tacticalSummary || '',
+        bgImageUrl: '',
+      };
+      if (parsed.tacticalSummary) curSc.readAloud = parsed.tacticalSummary;
+      if (drawer.querySelector('[data-sb-intent]')) drawer.querySelector('[data-sb-intent]').value = '';
+      checkScene();
+      await applySandboxDataUpdate(sb, curSc.id);
+      if (statusEl) statusEl.textContent = `✅ 已按最新剧情重绘「${curSc.name}」并同步世界书！`;
+    } catch (err) {
+      if (statusEl) statusEl.textContent = '❌ 重绘失败：' + (err?.message || String(err));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function addBlankSandboxScene() {
+    const isSandbox = String(currentState.moduleId || '').toUpperCase() === 'SANDBOX-DIY';
+    const rawName = typeof window.prompt === 'function' ? window.prompt('输入新场景名称（留空使用默认名）：', '') : '';
+    if (rawName === null) return;
+    if (!isSandbox) {
+      const pack = getOfficialCustomPack();
+      const num = pack.areas.length + 1;
+      const scName = String(rawName || '').trim() || `C${num}. 自定义场景`;
+      const newArea = {
+        id: 'custom_area_' + Date.now().toString(36),
+        name: scName,
+        ENG_name: scName,
+        theme: 'dungeon',
+        connections: [],
+        readAloud: '',
+        dmSecrets: '',
+        loot: '',
+        encounters: [],
+        svgSpec: {
+          title: scName,
+          widthFt: 80,
+          heightFt: 60,
+          theme: 'dungeon',
+          paths: [],
+          polys: [{ type: 'stone', points: [[10, 10], [70, 10], [70, 50], [10, 50]], label: scName }],
+          walls: [
+            { x1: 10, y1: 10, x2: 70, y2: 10 }, { x1: 70, y1: 10, x2: 70, y2: 50 },
+            { x1: 10, y1: 10, x2: 10, y2: 50 }, { x1: 10, y1: 50, x2: 70, y2: 50 },
+          ],
+          props: [],
+          bgImageUrl: '',
+        },
+      };
+      pack.areas.push(newArea);
+      await applyOfficialCustomZoneUpdate(pack, newArea.id);
+      return;
+    }
+    const sb = currentState.sandboxData ? JSON.parse(JSON.stringify(currentState.sandboxData)) : defaultSandboxData();
+    sb.scenes = (sb.scenes || []).filter(s => !s.isStarterPlaceholder);
+    const num = sb.scenes.length + 1;
+    const scName = String(rawName || '').trim() || `${num}. 新场景`;
+    const newSc = {
+      id: 'sb_scene_' + Date.now().toString(36),
+      name: scName,
+      ENG_name: scName,
+      theme: 'dungeon',
+      connections: [],
+      readAloud: '',
+      dmSecrets: '',
+      loot: '',
+      encounters: [],
+      svgSpec: {
+        title: scName,
+        widthFt: 80,
+        heightFt: 60,
+        theme: 'dungeon',
+        paths: [],
+        polys: [{ type: 'stone', points: [[10, 10], [70, 10], [70, 50], [10, 50]], label: scName }],
+        walls: [
+          { x1: 10, y1: 10, x2: 70, y2: 10 }, { x1: 70, y1: 10, x2: 70, y2: 50 },
+          { x1: 10, y1: 10, x2: 10, y2: 50 }, { x1: 10, y1: 50, x2: 70, y2: 50 },
+        ],
+        props: [],
+        bgImageUrl: '',
+      },
+    };
+    sb.scenes.push(newSc);
+    await applySandboxDataUpdate(sb, newSc.id);
+  }
+
+  async function renameSandboxScene(targetId) {
+    const isSandbox = String(currentState.moduleId || '').toUpperCase() === 'SANDBOX-DIY';
+    if (!isSandbox) {
+      const pack = getOfficialCustomPack();
+      const sc = pack.areas.find(a => a.id === targetId);
+      if (!sc) return;
+      const next = typeof window.prompt === 'function' ? window.prompt('重命名场景：', sc.name) : null;
+      if (!next || !next.trim()) return;
+      sc.name = next.trim();
+      if (sc.svgSpec) sc.svgSpec.title = sc.name;
+      await applyOfficialCustomZoneUpdate(pack, sc.id);
+      return;
+    }
+    const sb = currentState.sandboxData ? JSON.parse(JSON.stringify(currentState.sandboxData)) : defaultSandboxData();
+    const sc = (sb.scenes || []).find(s => s.id === targetId);
+    if (!sc) return;
+    const next = typeof window.prompt === 'function' ? window.prompt('重命名场景：', sc.name) : null;
+    if (!next || !next.trim()) return;
+    sc.name = next.trim();
+    if (sc.svgSpec) sc.svgSpec.title = sc.name;
+    await applySandboxDataUpdate(sb, sc.id);
+  }
+
+  async function deleteSandboxSceneById(targetId) {
+    const isSandbox = String(currentState.moduleId || '').toUpperCase() === 'SANDBOX-DIY';
+    if (!isSandbox) {
+      const pack = getOfficialCustomPack();
+      const idx = pack.areas.findIndex(a => a.id === targetId);
+      if (idx < 0) return;
+      pack.areas = pack.areas.filter(a => a.id !== targetId);
+      pack.areas.forEach(a => {
+        if (Array.isArray(a.connections)) a.connections = a.connections.filter(c => c !== targetId);
+      });
+      if (!pack.areas.length) {
+        const modId = String(currentState.moduleId || '');
+        const nextAll = { ...(currentState.customModuleAreas || {}), [modId]: pack };
+        currentState.customModuleAreas = nextAll;
+        attachOfficialCustomZone(currentAdv, currentState);
+        const firstOfficial = (currentAdv?.maps || []).find(m => m.id !== '__custom_zone__') || currentAdv?.maps?.[0];
+
+
+
+        view.cachedSvgKey = '';
+        await saveChatState({
+          ...currentState,
+          customModuleAreas: nextAll,
+          currentMapId: firstOfficial?.id || '',
+          currentRoomId: firstOfficial?.rooms?.[0]?.id || '',
+          svgViewMode: false,
+        });
+        renderSandboxDrawer();
+        renderModal();
+        fitMapToViewport();
+        drawMapCanvas();
+        return;
+      }
+      const nextFocus = currentState.currentRoomId === targetId
+        ? (pack.areas[Math.max(0, idx - 1)]?.id || pack.areas[0].id)
+        : currentState.currentRoomId;
+      await applyOfficialCustomZoneUpdate(pack, nextFocus);
+      return;
+    }
+    const sb = currentState.sandboxData ? JSON.parse(JSON.stringify(currentState.sandboxData)) : defaultSandboxData();
+    const idx = (sb.scenes || []).findIndex(s => s.id === targetId);
+    if (idx < 0) return;
+    sb.scenes = sb.scenes.filter(s => s.id !== targetId);
+    sb.scenes.forEach(s => {
+      if (Array.isArray(s.connections)) s.connections = s.connections.filter(c => c !== targetId);
+    });
+    if (!sb.scenes.length) {
+      sb.scenes = defaultSandboxData().scenes;
+    }
+    const nextFocus = currentState.currentRoomId === targetId
+      ? (sb.scenes[Math.max(0, idx - 1)]?.id || sb.scenes[0].id)
+      : currentState.currentRoomId;
+    await applySandboxDataUpdate(sb, nextFocus);
+  }
+
+  async function cleanLegacyPlaceholderScenes() {
+    const sb = currentState.sandboxData ? JSON.parse(JSON.stringify(currentState.sandboxData)) : defaultSandboxData();
+    const realScenes = (sb.scenes || []).filter(s => !isLegacyPlaceholderScene(s));
+    if (!realScenes.length) return;
+    sb.scenes = realScenes;
+    // Also clean legacy demo factions/quests if present
+    sb.factions = (sb.factions || []).filter(f => !/^(?:清理队|翠玉圆环|边境商行|红爪地精部族)/.test(String(f || '').trim()));
+    sb.quests = (sb.quests || []).filter(q => !/奥法引擎|橡木十字路口|北边废弃银矿|神秘药材/.test(String(q || '')));
+    const focusId = realScenes.some(s => s.id === currentState.currentRoomId) ? currentState.currentRoomId : realScenes[0].id;
+    await applySandboxDataUpdate(sb, focusId);
+  }
+
+  async function runSandboxGenerateNextScene(opts = {}) {
+    const checkScene = directorRequestGuard();
+    const drawer = ensureSandboxDrawer();
+    const statusEl = drawer?.querySelector('[data-sb-status]');
+    const btn = drawer?.querySelector('[data-sb-gen-scene]');
+    const topQuickBtn = modalEl?.querySelector('[data-dmr-top-quick-scene]');
+    const setBusy = (v) => {
+      if (btn) btn.disabled = v;
+      if (topQuickBtn) topQuickBtn.disabled = v;
+    };
+    const intent = (drawer?.querySelector('[data-sb-intent]')?.value || '').trim();
+    const hub = host.__dndApiHub || globalThis.__dndApiHub;
+    if (!hub?.callAi) {
+      if (statusEl) statusEl.textContent = '❌ 未检测到统一 API 设置中心';
+      return;
+    }
+    const isSandbox = String(currentState.moduleId || '').toUpperCase() === 'SANDBOX-DIY';
+    const party = getPartyLevelSummary();
+    const recentChat = getRecentChatTranscript(20);
+
+    if (!isSandbox) {
+      const map = getCurrentMap();
+      if (opts?.forceCustomArea || map?.id === '__custom_zone__') {
+        const pack = getOfficialCustomPack();
+        setBusy(true);
+        if (statusEl) statusEl.textContent = `⏳ 正在为《${currentAdv?.name}》新建自定义场景并自动命名...`;
+        try {
+          const nextNum = pack.areas.length + 1;
+          const sys = `你是资深 D&D 2024 模组扩展设计师。请贴合当前官方模组风格，创建一个新的自定义扩展区域（严格只输出合法 JSON，不要代码块）。
+JSON 结构：
+{
+  "zoneTitle": "若尚未命名区域集，起一个贴合官模的中文区域集名称",
+  "name": "C${nextNum}. 简短中文区域名（贴合官模风格）",
+  "ENG_name": "English Area Name",
+  "theme": "forest|cave|dungeon|town|tavern",
+  "readAloud": "2-3句有画面感的初见朗读描写",
+  "dmSecrets": "隐藏线索、陷阱/暗门与检定 DC",
+  "loot": "战利品或线索物品",
+  "encounters": [
+    { "sourceType": "official|homebrew", "name": "怪物中文名", "ENG_name": "Official English Name (官怪必填)", "count": 2, "cr": "1/2", "hp": 15, "ac": 13, "tactics": "常规作战", "statBlock": "仅 homebrew 必填完整 2024 面板(size/type/ac/hp/speed/abilities/saves/senses/traits/actions)" }
+  ],
+  "svgSpec": {
+    "title": "区域战术图标题",
+    "widthFt": 90,
+    "heightFt": 65,
+    "theme": "forest|cave|dungeon|town|tavern",
+    "paths": [{ "type": "road|trail|river", "points": [[0,32],[90,32]], "widthFt": 12, "label": "主路" }],
+    "polys": [{ "type": "foliage|cliff|water|wood", "points": [[15,8],[40,8],[38,20],[15,20]], "cover": "half", "los": "block", "label": "掩体名称" }],
+    "walls": [{ "x1": 10, "y1": 10, "x2": 80, "y2": 10 }, { "x1": 40, "y1": 10, "x2": 50, "y2": 10, "door": true, "open": false }],
+    "props": [{ "type": "fire|pillar|table|chest|tree", "x": 45, "y": 32, "label": "地标" }],
+    "tacticalSummary": "简短地形与掩体要点"
+  }
+}
+要求：encounters 匹配 ${party.count}名 Lv.${party.avgLevel} 队伍；svgSpec 坐标严格在 widthFt × heightFt 内。`;
+          const usr = `当前官方模组：《${currentAdv?.name || currentState.moduleId}》
+已有自定义区域：${pack.areas.map(a => a.name).join(' → ') || '无'}
+玩家想法/方向：${intent || '顺着当前官模剧情与最近聊天自然衍生一个新支线地点并自动取名'}
+最近聊天：${recentChat || '无'}`;
+          const rawText = await callDirectorMapAI(sys, usr, 2200);
+          checkScene();
+          const parsed = extractJsonObjectFromText(rawText);
+          const newId = `custom_area_${nextNum}_${Date.now().toString(36).slice(-3)}`;
+          const prevId = pack.areas.find(a => a.id === currentState.currentRoomId)?.id || pack.areas.at(-1)?.id || '';
+          const newArea = {
+            id: newId,
+            name: parsed.name || `C${nextNum}. 自定义扩展区域`,
+            ENG_name: parsed.ENG_name || `Custom Area ${nextNum}`,
+            theme: parsed.theme || 'dungeon',
+            connections: prevId ? [prevId] : [],
+            readAloud: parsed.readAloud || '',
+            dmSecrets: parsed.dmSecrets || '',
+            loot: parsed.loot || '',
+            encounters: Array.isArray(parsed.encounters) ? parsed.encounters : [],
+            svgSpec: parsed.svgSpec || { title: parsed.name || '自定义战术图', widthFt: 90, heightFt: 65, theme: parsed.theme || 'dungeon', paths: [], polys: [], walls: [], props: [] },
+          };
+          const prevArea = pack.areas.find(a => a.id === prevId);
+          if (prevArea) prevArea.connections = Array.isArray(prevArea.connections) ? [...new Set([...prevArea.connections, newId])] : [newId];
+          if (!pack.title && parsed.zoneTitle) pack.title = parsed.zoneTitle;
+          if (newArea.encounters.length) await enrichMissingEnemyStatBlocks(newArea.encounters, statusEl);
+          pack.areas.push(newArea);
+          if (drawer.querySelector('[data-sb-intent]')) drawer.querySelector('[data-sb-intent]').value = '';
+          checkScene();
+          await applyOfficialCustomZoneUpdate(pack, newId);
+          if (statusEl) statusEl.textContent = `✅ 已新建自定义区域「${newArea.name}」并同步官模世界书！`;
+        } catch (err) {
+          if (statusEl) statusEl.textContent = '❌ 新建失败：' + (err?.message || String(err));
+        } finally {
+          setBusy(false);
+        }
+        return;
+      }
+
+      const curRoom = map?.rooms?.find(r => r.id === currentState.currentRoomId) || map?.rooms?.[0] || null;
+      const adHocKey = getActiveAdHocKey();
+      if (!adHocKey) {
+        if (statusEl) statusEl.textContent = '❌ 请先加载一个官方模组';
+        return;
+      }
+      setBusy(true);
+      if (statusEl) statusEl.textContent = `⏳ 正在根据官模「${curRoom?.name || map?.title}」生成临场 SVG 战术图...`;
+      try {
+        const sys = `你是资深 D&D 2024 战术地图设计师。请根据官方模组当前场景的原文描述与最近剧情，设计一张清晰的俯视 SVG 战术图 JSON（严格只输出 JSON，不要代码块）。
+JSON 结构：
+{
+  "title": "场景战术图中文标题",
+  "widthFt": 90,
+  "heightFt": 65,
+  "theme": "forest|cave|dungeon|town|tavern",
+  "paths": [{ "type": "road|trail|river", "points": [[0,32],[90,32]], "widthFt": 12, "label": "主路" }],
+  "polys": [{ "type": "foliage|cliff|water|wood", "points": [[15,8],[40,8],[38,20],[15,20]], "cover": "half", "los": "block", "label": "掩体名称" }],
+  "walls": [{ "x1": 10, "y1": 10, "x2": 80, "y2": 10 }, { "x1": 40, "y1": 10, "x2": 50, "y2": 10, "door": true, "open": false }],
+  "props": [{ "type": "fire|pillar|table|chest|tree", "x": 45, "y": 32, "label": "地标" }],
+  "tacticalSummary": "简短地形与掩体提示（同步给世界书与战斗副脑）"
+}
+坐标必须严格在 widthFt × heightFt（英尺，5ft/格）内，贴合官模场景真实地形。`;
+        const usr = `当前官方模组：${currentAdv?.name || currentState.moduleId}
+当前地图/区域：${map?.title || ''} / ${curRoom?.name || ''}
+官模区域原文摘录：
+${String(curRoom?.fullText || curRoom?.dmDetails || '').slice(0, 900)}
+玩家补充要求：${intent || '按官模原文与当前战况还原最贴切的战术地形'}
+最近聊天：
+${recentChat || '无'}`;
+        const rawText = await callDirectorMapAI(sys, usr, 1600);
+        checkScene();
+        const parsed = extractJsonObjectFromText(rawText);
+        const spec = {
+          title: parsed.title || `${curRoom?.name || map?.title} · 临场战术图`,
+          widthFt: Number(parsed.widthFt) || 90,
+          heightFt: Number(parsed.heightFt) || 65,
+          theme: parsed.theme || 'dungeon',
+          paths: Array.isArray(parsed.paths) ? parsed.paths : [],
+          polys: Array.isArray(parsed.polys) ? parsed.polys : [],
+          walls: Array.isArray(parsed.walls) ? parsed.walls : [],
+          props: Array.isArray(parsed.props) ? parsed.props : [],
+          tacticalSummary: parsed.tacticalSummary || '',
+          bgImageUrl: '',
+        };
+        currentState.adHocSvgMaps = { ...(currentState.adHocSvgMaps || {}), [adHocKey]: spec };
+        currentState.svgViewMode = true;
+        view.cachedSvgKey = '';
+        await saveChatState({ ...currentState, adHocSvgMaps: currentState.adHocSvgMaps, svgViewMode: true });
+        if (drawer.querySelector('[data-sb-intent]')) drawer.querySelector('[data-sb-intent]').value = '';
+        renderSandboxDrawer();
+        renderModal();
+        fitMapToViewport();
+        drawMapCanvas();
+        if (statusEl) statusEl.textContent = `✅ 已生成「${spec.title}」并同步世界书坐标系！`;
+      } catch (err) {
+        if (statusEl) statusEl.textContent = '❌ 生成失败：' + (err?.message || String(err));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    const sb = currentState.sandboxData ? JSON.parse(JSON.stringify(currentState.sandboxData)) : defaultSandboxData();
+    sb.scenes = (sb.scenes || []).filter(s => !s.isStarterPlaceholder);
+    setBusy(true);
+    if (statusEl) statusEl.textContent = `⏳ 正在按最新聊天剧情速画当前战图（${party.count}人 Lv.${party.avgLevel}）...`;
+    try {
+      const nextNum = sb.scenes.length + 1;
+      const sys = `你是资深 D&D 2024 沙盒战役导演与战术地图设计师。计划常常赶不上变化，请【严格以最近聊天里角色当前所处的真实地点与即时战局地形】为核心，快速生成 1 张可直接开打/探索的俯视 SVG 战术图与场景卡（严格只输出合法 JSON，不要 markdown 代码块或多余解释）。
+输出 JSON 结构：
+{
+  "campaignTitle": "若原模组尚未起正式名，按聊天起一个中文战役名，否则留空",
+  "name": "${nextNum}. 简短中文场景名（精准对应最新聊天的当下地点，如：${nextNum}. 飞空艇轮机舱上层检修廊道）",
+  "ENG_name": "English Scene Name",
+  "theme": "forest|cave|dungeon|town|tavern",
+  "readAloud": "2-3句贴合当下战局与环境的画面感描写",
+  "dmSecrets": "隐藏线索、高低差/机关、检定 DC（仅 DM 可见）",
+  "loot": "本区可发现的战利品或线索物品",
+  "quests": ["更新后的2-4条活跃任务/传闻（仅在有新进展时更新）"],
+  "npcs": ["更新后的关键NPC与态度"],
+  "encounters": [
+    { "sourceType": "official|homebrew", "name": "怪物中文名", "ENG_name": "Official English Name (官怪必填)", "count": 2, "cr": "1/2", "hp": 15, "ac": 13, "tactics": "利用岩柱掩体夹击", "statBlock": "仅 homebrew 必填完整 2024 面板(size/type/ac/hp/speed/abilities/saves/senses/traits/actions)" }
+  ],
+  "svgSpec": {
+    "title": "场景战术图标题",
+    "widthFt": 90,
+    "heightFt": 65,
+    "theme": "forest|cave|dungeon|town|tavern",
+    "paths": [{ "type": "road|trail|river", "points": [[0,32],[90,32]], "widthFt": 12, "label": "主通道" }],
+    "polys": [{ "type": "foliage|cliff|water|wood", "points": [[15,8],[40,8],[38,20],[15,20]], "cover": "half", "los": "block", "label": "掩体名称" }],
+    "walls": [{ "x1": 10, "y1": 10, "x2": 80, "y2": 10 }, { "x1": 40, "y1": 10, "x2": 50, "y2": 10, "door": true, "open": false }],
+    "props": [{ "type": "fire|pillar|table|chest|tree", "x": 45, "y": 32, "label": "地标" }],
+    "tacticalSummary": "简短地形、高低差与掩体要点"
+  }
+}
+要求：若最新聊天已经进入具体战斗或新场景，必须按最新聊天画图，不要强行照搬旧的预规划场景；svgSpec 坐标严格在 widthFt × heightFt 内。`;
+      const usr = `原创战役：《${sb.campaignTitle || '原创沙盒战役'}》 | 基调：${sb.tone}
+队伍配置：${party.count}人，平均等级 Lv.${party.avgLevel}（${party.names.join('、')}）
+已有场景：${sb.scenes.map(s => s.name).join(' → ') || '无'}
+玩家补充要求：${intent || '请严格按下方最新聊天的当下所在地点与战局直接画图'}
+最近聊天记录（以最后几楼为最高优先级）：
+${recentChat || '刚开局，准备出发探索。'}`;
+      const rawText = await callDirectorMapAI(sys, usr, 2400);
+      checkScene();
+      const parsed = extractJsonObjectFromText(rawText);
+      const newId = 'sb_scene_' + nextNum + '_' + Date.now().toString(36).slice(-3);
+      const prevId = (sb.scenes.find(s => s.id === currentState.currentRoomId)?.id) || sb.scenes.at(-1)?.id || '';
+      const nextScene = {
+        id: newId,
+        name: parsed.name || `${nextNum}. 新探索区域`,
+        ENG_name: parsed.ENG_name || 'New Area',
+        theme: parsed.theme || 'dungeon',
+        connections: prevId ? [prevId] : [],
+        readAloud: parsed.readAloud || '',
+        dmSecrets: parsed.dmSecrets || '',
+        loot: parsed.loot || '',
+        encounters: Array.isArray(parsed.encounters) ? parsed.encounters : [],
+        svgSpec: parsed.svgSpec || { title: parsed.name || '沙盒战术图', widthFt: 90, heightFt: 65, theme: parsed.theme || 'dungeon', paths: [], polys: [], walls: [], props: [] },
+      };
+      const prevSc = sb.scenes.find(s => s.id === prevId);
+      if (prevSc) {
+        prevSc.connections = Array.isArray(prevSc.connections) ? [...new Set([...prevSc.connections, newId])] : [newId];
+      }
+      if ((!sb.campaignTitle || sb.campaignTitle === '原创沙盒战役') && parsed.campaignTitle) {
+        sb.campaignTitle = parsed.campaignTitle;
+      }
+      if (nextScene.encounters.length) await enrichMissingEnemyStatBlocks(nextScene.encounters, statusEl);
+      sb.scenes.push(nextScene);
+      if (Array.isArray(parsed.quests) && parsed.quests.length) sb.quests = parsed.quests;
+      if (Array.isArray(parsed.npcs) && parsed.npcs.length) sb.npcs = parsed.npcs;
+      if (drawer.querySelector('[data-sb-intent]')) drawer.querySelector('[data-sb-intent]').value = '';
+      checkScene();
+      await applySandboxDataUpdate(sb, newId);
+      if (statusEl) statusEl.textContent = `✅ 已速画「${nextScene.name}」并切入画布与左上角列表！`;
+    } catch (err) {
+      if (statusEl) statusEl.textContent = '❌ 生成失败：' + (err?.message || String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runSandboxGenerateBgImage() {
+    const checkScene = directorRequestGuard();
+    const drawer = ensureSandboxDrawer();
+    const statusEl = drawer?.querySelector('[data-sb-status]');
+    const btn = drawer?.querySelector('[data-sb-gen-img]');
+    const hub = host.__dndApiHub || globalThis.__dndApiHub;
+    if (!hub?.callImageGen) {
+      if (statusEl) statusEl.textContent = '❌ 未检测到生图接口，请先在「API设置 → 🎨 地图生图」配置';
+      return;
+    }
+    const isSandbox = String(currentState.moduleId || '').toUpperCase() === 'SANDBOX-DIY';
+    const themeDescMap = { forest: 'lush fantasy forest clearing and dirt trail', cave: 'natural rocky cavern floor with torchlight', dungeon: 'ancient stone dungeon hall and corridors', town: 'medieval cobblestone town square', tavern: 'cozy wooden medieval fantasy tavern interior' };
+
+    if (!isSandbox) {
+      const map = getCurrentMap();
+      const curRoom = map?.rooms?.find(r => r.id === currentState.currentRoomId) || map?.rooms?.[0] || null;
+      if (map?.id === '__custom_zone__') {
+        const pack = getOfficialCustomPack();
+        const curArea = pack.areas.find(a => a.id === currentState.currentRoomId);
+        if (!curArea) {
+          if (statusEl) statusEl.textContent = '❌ 请先新建或选择一个自定义区域再生成底图';
+          return;
+        }
+        btn.disabled = true;
+        if (statusEl) statusEl.textContent = '🎨 正在为当前自定义区域生成俯视实景战术底图（约 10–20 秒）...';
+        try {
+          const themeDesc = themeDescMap[curArea.theme || curArea.svgSpec?.theme] || 'fantasy RPG battlemap terrain';
+          const prompt = `Top-down 2D D&D tabletop RPG battlemap, strictly orthographic 90-degree bird's-eye overhead view, NO grid lines, NO text, NO labels, NO character tokens, crisp hand-painted fantasy VTT art style. Setting: ${curArea.ENG_name || curArea.name}, ${themeDesc}. Details: ${String(curArea.readAloud || curArea.svgSpec?.tacticalSummary || '').slice(0, 180)}`;
+          const imgUrl = await hub.callImageGen({ prompt, size: '1024x1024' });
+          checkScene();
+          curArea.svgSpec = curArea.svgSpec || { title: curArea.name, widthFt: 90, heightFt: 65, theme: curArea.theme || 'dungeon' };
+          curArea.svgSpec.bgImageUrl = imgUrl;
+          checkScene();
+          await applyOfficialCustomZoneUpdate(pack, curArea.id);
+          if (statusEl) statusEl.textContent = '✅ 已为当前自定义区域铺设 AI 俯视实景底图！';
+        } catch (err) {
+          if (statusEl) statusEl.textContent = '❌ 生图失败：' + (err?.message || String(err));
+        } finally {
+          btn.disabled = false;
+        }
+        return;
+      }
+
+      const adHocKey = getActiveAdHocKey();
+      const baseSpec = currentState.adHocSvgMaps?.[adHocKey] || core.getPresetSvgMapForNode(curRoom, map) || { title: curRoom?.name || map?.title || '战术遭遇地图', widthFt: 90, heightFt: 65, theme: 'forest', paths: [], polys: [], walls: [], props: [] };
+      const spec = JSON.parse(JSON.stringify(baseSpec));
+      btn.disabled = true;
+      if (statusEl) statusEl.textContent = '🎨 正在为当前官模环节生成俯视实景战术底图（约 10–20 秒）...';
+      try {
+        const themeDesc = themeDescMap[spec.theme] || 'fantasy RPG battlemap terrain';
+        const prompt = `Top-down 2D D&D tabletop RPG battlemap, strictly orthographic 90-degree bird's-eye overhead view, NO grid lines, NO text, NO labels, NO character tokens, crisp hand-painted fantasy VTT art style. Setting: ${curRoom?.ENG_name || curRoom?.name || spec.title}, ${themeDesc}. Details: ${String(curRoom?.readAloud || spec.tacticalSummary || '').slice(0, 180)}`;
+        const imgUrl = await hub.callImageGen({ prompt, size: '1024x1024' });
+        checkScene();
+        spec.bgImageUrl = imgUrl;
+        currentState.adHocSvgMaps = { ...(currentState.adHocSvgMaps || {}), [adHocKey]: spec };
+        currentState.svgViewMode = true;
+        view.cachedSvgKey = '';
+        await saveChatState({ ...currentState, adHocSvgMaps: currentState.adHocSvgMaps, svgViewMode: true });
+        renderSandboxDrawer();
+        renderModal();
+        fitMapToViewport();
+        drawMapCanvas();
+        if (statusEl) statusEl.textContent = '✅ 已为当前官模环节铺设 AI 俯视实景底图！';
+      } catch (err) {
+        if (statusEl) statusEl.textContent = '❌ 生图失败：' + (err?.message || String(err));
+      } finally {
+        btn.disabled = false;
+      }
+      return;
+    }
+
+    const sb = currentState.sandboxData || defaultSandboxData();
+    const curSc = (sb.scenes || []).find(s => s.id === currentState.currentRoomId) || sb.scenes?.[0];
+    if (!curSc) return;
+    btn.disabled = true;
+    if (statusEl) statusEl.textContent = '🎨 正在调用生图 API 绘制俯视实景战术底图（约 10–20 秒）...';
+    try {
+      const themeDesc = themeDescMap[curSc.theme || curSc.svgSpec?.theme] || 'fantasy RPG battlemap terrain';
+      const prompt = `Top-down 2D D&D tabletop RPG battlemap, strictly orthographic 90-degree bird's-eye overhead view, NO grid lines, NO text, NO labels, NO character tokens, crisp hand-painted fantasy VTT art style. Setting: ${curSc.ENG_name || curSc.name}, ${themeDesc}. Atmosphere: ${String(curSc.readAloud || '').slice(0, 180)}`;
+      const imgUrl = await hub.callImageGen({ prompt, size: '1024x1024' });
+      checkScene();
+      curSc.svgSpec = curSc.svgSpec || { title: curSc.name, widthFt: 90, heightFt: 65, theme: curSc.theme || 'dungeon' };
+      curSc.svgSpec.bgImageUrl = imgUrl;
+      checkScene();
+      await applySandboxDataUpdate(sb, curSc.id);
+      if (statusEl) statusEl.textContent = '✅ 已将 AI 俯视实景底图铺设到 SVG 网格与墙体层下方！';
+    } catch (err) {
+      if (statusEl) statusEl.textContent = '❌ 生图失败：' + (err?.message || String(err));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
 
   function bindModalEvents() {
     const winEl = modalEl.querySelector('.dmr-window');
@@ -7697,8 +10195,12 @@ function mountDndModuleRunner() {
     });
 
     const searchInput = modalEl.querySelector('[data-dmr-search]');
+    const lvlSelect = modalEl.querySelector('[data-dmr-lvl-filter]');
     searchInput?.addEventListener('input', () => {
-      populateCatalogSelect(searchInput.value);
+      populateCatalogSelect(searchInput.value, lvlSelect?.value || '');
+    });
+    lvlSelect?.addEventListener('change', () => {
+      populateCatalogSelect(searchInput?.value || '', lvlSelect.value);
     });
 
     const modSelect = modalEl.querySelector('[data-dmr-module]');
@@ -8351,7 +10853,9 @@ function mountDndModuleRunner() {
     }
 
     // 2. Check if the <battle> block itself contains LLM SVG Tactical Map directives (@map/@wall/@poly/@path/@prop or <svg>)
-    const parsedSvg = core.parseTacticalMapDirectives(currentState.battleOverride?.customField?.terrain || rawBattleText || '');
+    const room = map?.rooms.find(r => r.id === currentState.currentRoomId);
+    const showingDirectorMap = (currentState.svgViewMode || !map?.imageUrl) && (currentState.moduleId === 'SANDBOX-DIY' || room?.svgSpec || currentState.adHocSvgMaps?.[`${map?.id}:${room?.id || ''}`]);
+    const parsedSvg = core.parseTacticalMapDirectives(currentState.battleOverride?.customField?.terrain || (!showingDirectorMap && rawBattleText) || '');
     if (parsedSvg) {
       const compiled = core.compileSvgTacticalMap(parsedSvg, 8);
       return {
@@ -8372,7 +10876,9 @@ function mountDndModuleRunner() {
     // 3. Fallback: Preset SVG Tactical Map for story/overworld encounters (e.g. #00e 地精伏击)
     if (currentState?.enabled && currentAdv && map) {
       const curRoom = map.rooms.find(r => r.id === currentState.currentRoomId) || map.rooms[0] || null;
-      const presetSpec = core.getPresetSvgMapForNode(curRoom, map);
+      const _sbSc = String(currentState.moduleId || '').toUpperCase() === 'SANDBOX-DIY' ? (currentState.sandboxData?.scenes || []).find(s => s.id === curRoom?.id) : null;
+      const _adHoc = currentState.adHocSvgMaps?.[`${map.id}:${curRoom?.id || ''}`] || null;
+      const presetSpec = _sbSc?.svgSpec || curRoom?.svgSpec || _adHoc || core.getPresetSvgMapForNode(curRoom, map);
       if (presetSpec) {
         const compiled = core.compileSvgTacticalMap(presetSpec, 8);
         return {
@@ -8424,7 +10930,7 @@ function mountDndModuleRunner() {
     const map = getCurrentMap();
     const surface = getActiveSurface(map);
     const mapCtx = {
-      rooms: currentState.battleOverride?.customField ? [] : map?.rooms || [],
+      rooms: surface?.isSvg ? [] : map?.rooms || [],
       officialMap: map?.imageUrl && map.mapKind !== 'overworld' && surface && !surface.isSvg ? { ...map, walls: surface.walls } : null,
       pxPerFt: surface?.pxPerFt || 15,
       legacyPxPerFt: (map?.grid?.size || map?.gridSize || 72) / 5,
@@ -8434,7 +10940,7 @@ function mountDndModuleRunner() {
       offsetY: surface?.gridOffsetY || 0,
       walls: surface?.walls || [],
       curRoomId: currentState.currentRoomId || '',
-      isOverworld: !currentState.battleOverride?.customField && (map?.mapKind === 'overworld' || !map?.imageUrl),
+      isOverworld: !surface?.isSvg && !currentState.battleOverride?.customField && (map?.mapKind === 'overworld' || !map?.imageUrl),
     };
     const previousTerrain = battleState.svgRawBlock;
     const ov = currentState?.battleOverride;
@@ -8937,7 +11443,7 @@ function mountDndModuleRunner() {
     }, { passive: false });
   }
 
-  async function callCurrentTavernAI(systemPrompt, userText, imageDataUrl = '') {
+  async function callCurrentTavernAI(systemPrompt, userText, imageDataUrl = '', maxTokens = 2048) {
     const hub = host.__dndApiHub;
     const hubEff = hub?.getEffectiveConfig?.('moduleRunner');
     if (hub?.callAi && hubEff && hubEff.mode !== 'st_default') {
@@ -8954,7 +11460,7 @@ function mountDndModuleRunner() {
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userText },
       ];
-      return await hub.callAi({ moduleKey: 'moduleRunner', messages, maxTokens: 2048 });
+      return await hub.callAi({ moduleKey: 'moduleRunner', messages, maxTokens });
     }
 
     const genRaw = api('generateRaw', true);
@@ -9090,6 +11596,7 @@ function mountDndModuleRunner() {
       const clearedSet = new Set(currentState.clearedRooms || []);
 
       const localField = currentState.battleOverride?.customField;
+      const localGrid = surface.isSvg;
       const stateCodeSnapshot = {
         module: currentAdv?.name || '',
         mapId: map.id,
@@ -9106,7 +11613,7 @@ function mountDndModuleRunner() {
         exploredRooms: [...exploredSet],
         clearedRooms: [...clearedSet],
         ...(localField ? { terrain: localField.terrain } : {}),
-        rooms: (localField ? [] : map.rooms || []).map(r => ({
+        rooms: (localGrid ? [] : map.rooms || []).map(r => ({
           id: r.id,
           name: r.name,
           posFt: (r.cx != null && r.cy != null)
@@ -9157,8 +11664,8 @@ function mountDndModuleRunner() {
       if (sendImage && !imageDataUrl) throw Error('无法截取地图，请等地图图片加载完成后重试；或关闭“把截图发给AI”使用文字校准');
       const rawReply = await callCurrentTavernAI(systemPrompt, userText, imageDataUrl);
       if (disposed || identity() !== requestIdentity || getCurrentMap() !== map || currentState !== requestState || ctx()?.chat?.length !== requestLength || ctx()?.chat?.at(-1)?.mes !== requestLastMessage) throw Error('聊天或地图已切换，本次修正结果未应用');
-      const parsed = core.parseAiCorrectionResult(rawReply, localField ? {rooms: []} : map, surface, battleState.units);
-      if (localField) { parsed.exploredRooms = null; parsed.clearedRooms = null; }
+      const parsed = core.parseAiCorrectionResult(rawReply, localGrid ? {rooms: []} : map, surface, battleState.units);
+      if (localGrid) { parsed.exploredRooms = null; parsed.clearedRooms = null; }
 
       const nextExplored = parsed.exploredRooms || [...(currentState.exploredRooms || [])];
       if (parsed.currentRoomId && !nextExplored.includes(parsed.currentRoomId)) {
@@ -9190,7 +11697,7 @@ function mountDndModuleRunner() {
           lastDeltaCount: parsed.units ? parsed.units.length : 0,
         };
         nextOverride = { ...nextOverride, chatLen: chat.length, state: nextBattle };
-        if (!localField && parsed.units && nextBattle.active && typeof ctx()?.saveChat === 'function') {
+        if (!localGrid && parsed.units && nextBattle.active && typeof ctx()?.saveChat === 'function') {
           const message = chat.findLast(m => !m.is_user && !m.is_system && typeof m.mes === 'string');
           const history = core.compileBattleTimeline(chat);
           if (message && history.active) {

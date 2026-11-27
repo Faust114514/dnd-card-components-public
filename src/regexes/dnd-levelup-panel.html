@@ -2734,40 +2734,701 @@ select:not([multiple]):not([size]),.dnd-choice-search input{height:44px;line-hei
 .dnd-choice-empty{color:#bbb;cursor:default}
 @media(max-width:600px){.field.dnd-choice-field{grid-column:1/-1}}
 </style>
-<style id="dnd-fvtt-shared-theme">
-:root { --fvtt-crimson: #741827; --fvtt-gold: #d4af6a; }
-body { background: #13151b !important; color: #f3ede2 !important; }
-.fvtt-inline-ico { vertical-align: middle; margin-right: 7px; }
+<style id="dnd-levelup-modern-ui-css">
+/* ===== Modern BG3 x FVTT 2024 Level-Up Panel Theme ===== */
+:root {
+  --bg: #111319;
+  --panel: #181b23;
+  --card: #1e222d;
+  --surface: #1b1f29;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-gold: rgba(212, 175, 106, 0.34);
+  --accent: #a62b3d;
+  --accent-hover: #c4394d;
+  --gold: #d4af6a;
+  --gold-bright: #f2d492;
+  --crimson: #741827;
+  --success: #69db7c;
+  --danger: #ff7b7b;
+  --text-primary: #f3ede2;
+  --text-muted: #9ea6b5;
+}
+body {
+  background: radial-gradient(ellipse at 50% 0%, rgba(116, 24, 39, 0.24), transparent 58%), #111319 !important;
+  color: #f3ede2 !important;
+  font-family: 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif !important;
+  padding: 16px !important;
+}
+.vtt-dialog {
+  max-width: 1020px !important;
+  margin: 0 auto !important;
+  background: linear-gradient(180deg, #181b23 0%, #13161d 100%) !important;
+  border: 1px solid rgba(212, 175, 106, 0.32) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65) !important;
+  overflow: hidden !important;
+}
+/* Hero Header */
+.dialog-header {
+  background: linear-gradient(135deg, rgba(116, 24, 39, 0.52), rgba(24, 27, 35, 0.96)) !important;
+  border-bottom: 1px solid rgba(212, 175, 106, 0.32) !important;
+  padding: 16px 22px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  flex-wrap: wrap !important;
+}
+.dialog-header h1 {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  margin: 0 !important;
+  font-size: 21px !important;
+  font-weight: 800 !important;
+  color: #fff6e4 !important;
+  letter-spacing: 0.03em !important;
+}
+.dialog-header .badge {
+  background: rgba(212, 175, 106, 0.16) !important;
+  border: 1px solid rgba(212, 175, 106, 0.45) !important;
+  color: #ffe3a3 !important;
+  padding: 5px 12px !important;
+  border-radius: 999px !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+}
+.dialog-body {
+  padding: 18px 22px 24px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+}
+/* Panels */
+.panel {
+  background: rgba(26, 30, 40, 0.88) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 11px !important;
+  padding: 14px 16px !important;
+  margin: 0 !important;
+}
+.panel h3 {
+  margin: 0 0 11px !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  color: #e8cc8e !important;
+  letter-spacing: 0.05em !important;
+  padding-bottom: 7px !important;
+  border-bottom: 1px solid rgba(212, 175, 106, 0.18) !important;
+}
+/* Planning Cards */
+.planning-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+.planning-card {
+  background: #141720 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 9px !important;
+  padding: 10px 12px !important;
+}
+.planning-card label {
+  display: block !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #d7ccb8 !important;
+  margin-bottom: 6px !important;
+}
+.planning-card .hint, .hint {
+  font-size: 11.5px !important;
+  color: #8f98a8 !important;
+  margin-top: 6px !important;
+  line-height: 1.45 !important;
+}
+/* Form Controls */
+.dialog-body select,
+.dialog-body input[type="text"],
+.dialog-body input[type="number"],
+.dialog-body input[type="search"],
+.dialog-body textarea {
+  background: #0f1219 !important;
+  border: 1px solid rgba(212, 175, 106, 0.28) !important;
+  color: #f3ede2 !important;
+  border-radius: 8px !important;
+  padding: 8px 10px !important;
+  font-size: 13px !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+.dialog-body select:focus,
+.dialog-body input:focus,
+.dialog-body textarea:focus {
+  outline: none !important;
+  border-color: #eab963 !important;
+  box-shadow: 0 0 0 2px rgba(234, 185, 99, 0.18) !important;
+}
+.route-summary {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 7px !important;
+  margin-top: 10px !important;
+}
+.route-chip {
+  background: rgba(212, 175, 106, 0.11) !important;
+  border: 1px solid rgba(212, 175, 106, 0.32) !important;
+  color: #f3dfb6 !important;
+  border-radius: 999px !important;
+  padding: 3px 10px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+/* Level & HP Preview Cards */
+.preview-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px !important;
+}
+.preview-box {
+  background: linear-gradient(135deg, rgba(116, 24, 39, 0.2), rgba(22, 26, 36, 0.94)) !important;
+  border: 1px solid rgba(212, 175, 106, 0.28) !important;
+  border-radius: 11px !important;
+  padding: 13px 16px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+}
+.stat-label {
+  font-size: 12.5px !important;
+  color: #b7bfce !important;
+  font-weight: 600 !important;
+}
+.stat-value {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  color: #fff6e4 !important;
+}
+.stat-value .arrow { color: #d4af6a !important; font-size: 16px !important; }
+.stat-value .gain {
+  background: rgba(105, 219, 124, 0.16) !important;
+  border: 1px solid rgba(105, 219, 124, 0.42) !important;
+  color: #7ee790 !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  padding: 2px 8px !important;
+  border-radius: 999px !important;
+}
+/* Gained Features Accordion Cards */
+#feature-list.feature-list {
+  list-style: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 7px !important;
+}
+#feature-list.feature-list > li {
+  background: #151822 !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 8px !important;
+  padding: 8px 12px !important;
+  color: #ede5d6 !important;
+  font-size: 13px !important;
+  line-height: 1.55 !important;
+  transition: border-color 0.15s ease, background 0.15s ease !important;
+}
+#feature-list.feature-list > li.lu-feat-expandable {
+  cursor: pointer !important;
+}
+#feature-list.feature-list > li.lu-feat-expandable:hover {
+  border-color: rgba(212, 175, 106, 0.42) !important;
+  background: #1b1f2c !important;
+}
+.lu-feat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lu-feat-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 600;
+  color: #f6efe2;
+}
+.lu-en-sub {
+  font-size: 11px;
+  color: #8f98a8;
+  font-weight: 400;
+  margin-left: 5px;
+}
+.lu-feat-chev {
+  font-size: 11px;
+  color: #9ea6b5;
+  transition: transform 0.16s ease;
+  flex-shrink: 0;
+}
+li.lu-feat-open .lu-feat-chev {
+  transform: rotate(180deg);
+  color: #eab963;
+}
+.lu-feat-desc {
+  display: none;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 12.5px;
+  color: #d6cfc2;
+  line-height: 1.62;
+  white-space: pre-line;
+}
+li.lu-feat-open .lu-feat-desc {
+  display: block;
+}
+/* Required Choices Cards */
+.req-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+.req-card {
+  background: #151822 !important;
+  border: 1px solid rgba(212, 175, 106, 0.22) !important;
+  border-radius: 10px !important;
+  padding: 13px 14px !important;
+}
+.req-card > label {
+  display: block !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  color: #f4dfa8 !important;
+  margin-bottom: 8px !important;
+}
+/* Live Option Info Card under <select> */
+.lu-select-preview {
+  margin-top: 9px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(212, 175, 106, 0.06);
+  border: 1px solid rgba(212, 175, 106, 0.24);
+  font-size: 12.5px;
+  color: #dcd5c8;
+  line-height: 1.6;
+}
+.lu-select-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: #ffe4a8;
+  margin-bottom: 5px;
+}
+.lu-select-preview-body {
+  white-space: pre-line;
+}
+/* Checklist Items */
+.checklist {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)) !important;
+  gap: 8px !important;
+}
+.check-item {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 8px 10px !important;
+  border-radius: 8px !important;
+  background: #1b1f2c !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  cursor: pointer !important;
+  transition: all 0.14s ease !important;
+  font-size: 12.5px !important;
+  color: #ece4d5 !important;
+}
+.check-item:hover:not(.disabled) {
+  border-color: rgba(212, 175, 106, 0.48) !important;
+  background: #232838 !important;
+}
+.check-item:has(input:checked) {
+  background: linear-gradient(135deg, rgba(116, 24, 39, 0.42), rgba(28, 31, 42, 0.96)) !important;
+  border-color: #e5be78 !important;
+  color: #fff6e4 !important;
+}
+.check-item.disabled { opacity: 0.48 !important; cursor: not-allowed !important; }
+.check-item input[type="checkbox"] {
+  accent-color: #d4af6a !important;
+  width: 15px !important;
+  height: 15px !important;
+  flex-shrink: 0 !important;
+}
+.check-item em { font-style: normal !important; color: #9ea6b5 !important; font-size: 11px !important; }
+/* Spell Selector Cards */
+.spell-list-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)) !important;
+  gap: 10px !important;
+}
+.spell-card {
+  background: #1a1e2a !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  border-radius: 9px !important;
+  padding: 10px 12px !important;
+  transition: border-color 0.14s ease, transform 0.12s ease, background 0.14s ease !important;
+  color: #f3ede2 !important;
+}
+.spell-card:hover {
+  border-color: rgba(212, 175, 106, 0.5) !important;
+  background: #212636 !important;
+}
+.spell-card.selected {
+  background: linear-gradient(135deg, rgba(116, 24, 39, 0.42), rgba(26, 30, 42, 0.96)) !important;
+  border-color: #eab963 !important;
+  box-shadow: 0 0 0 1px rgba(234, 185, 99, 0.28) !important;
+}
+.spell-card .spell-name {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  color: #fff6e4 !important;
+  font-weight: 700 !important;
+  font-size: 13.5px !important;
+}
+.spell-card .spell-card-desc { color: #c7c0b2 !important; font-size: 12px !important; line-height: 1.5 !important; }
+.spell-card .spell-card-meta { color: #9ea6b5 !important; font-size: 11.5px !important; }
+.spell-detail-btn {
+  background: rgba(212, 175, 106, 0.14) !important;
+  border: 1px solid rgba(212, 175, 106, 0.36) !important;
+  color: #f3dfb6 !important;
+  border-radius: 6px !important;
+  padding: 3px 9px !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+}
+.spell-detail-btn:hover { background: rgba(212, 175, 106, 0.28) !important; }
+.spell-picked-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  background: rgba(116, 24, 39, 0.38) !important;
+  border: 1px solid rgba(212, 175, 106, 0.45) !important;
+  color: #ffe8b8 !important;
+  border-radius: 999px !important;
+  padding: 3px 9px !important;
+  font-size: 12px !important;
+}
+/* Spell Modal */
+.spell-modal {
+  background: rgba(8, 10, 15, 0.78) !important;
+  backdrop-filter: blur(5px) !important;
+}
+.spell-modal-content {
+  background: linear-gradient(160deg, #1c202c, #13161e) !important;
+  border: 1px solid rgba(212, 175, 106, 0.42) !important;
+  border-radius: 13px !important;
+  color: #f3ede2 !important;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.8) !important;
+}
+.spell-modal-title {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  color: #fff6e4 !important;
+}
+.spell-modal-description {
+  color: #e4ddd0 !important;
+  line-height: 1.7 !important;
+  font-size: 13.5px !important;
+}
+/* Confirm Preview */
+.confirm-preview {
+  background: #141720 !important;
+  border: 1px solid rgba(212, 175, 106, 0.22) !important;
+  border-radius: 9px !important;
+  padding: 12px 14px !important;
+}
+.confirm-preview-title { color: #e8cc8e !important; font-weight: 700 !important; margin-bottom: 6px !important; }
+.confirm-preview-line { color: #ddd6c8 !important; font-size: 13px !important; line-height: 1.6 !important; }
+/* Sticky Footer */
+.dialog-footer {
+  position: sticky !important;
+  bottom: 0 !important;
+  z-index: 30 !important;
+  background: rgba(19, 22, 29, 0.96) !important;
+  backdrop-filter: blur(10px) !important;
+  border-top: 1px solid rgba(212, 175, 106, 0.28) !important;
+  padding: 13px 22px !important;
+}
+#btn-submit {
+  background: linear-gradient(135deg, #c93b4b, #871a29) !important;
+  border: 1px solid #eb7a88 !important;
+  color: #fff8ee !important;
+  border-radius: 9px !important;
+  padding: 10px 24px !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 6px 20px rgba(154, 32, 52, 0.42) !important;
+  transition: transform 0.12s ease, filter 0.14s ease !important;
+}
+#btn-submit:hover:not(:disabled) {
+  filter: brightness(1.1) !important;
+  transform: translateY(-1px) !important;
+}
+#btn-submit:disabled {
+  background: #2f3542 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #8b93a3 !important;
+  box-shadow: none !important;
+}
+/* Demo Banner */
+.demo-banner {
+  background: rgba(212, 175, 106, 0.08) !important;
+  border: 1px solid rgba(212, 175, 106, 0.28) !important;
+  border-radius: 10px !important;
+}
+.demo-class-btn, .demo-level-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  background: #1b1f2c !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #e6dfd1 !important;
+  border-radius: 7px !important;
+  padding: 5px 10px !important;
+  font-size: 12px !important;
+}
+.demo-class-btn.active, .demo-level-btn.active {
+  background: rgba(116, 24, 39, 0.55) !important;
+  border-color: #eab963 !important;
+  color: #fff6e4 !important;
+}
+/* FVTT Icon Sprite Base */
+.lu-fvtt-ico {
+  display: inline-block;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 175, 106, 0.34);
+  background-color: #10131a;
+  flex-shrink: 0;
+  vertical-align: middle;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+@media (max-width: 720px) {
+  body { padding: 0 !important; }
+  .vtt-dialog { border-radius: 0 !important; border-left: none !important; border-right: none !important; }
+  .planning-grid, .preview-grid { grid-template-columns: 1fr !important; }
+  .checklist { grid-template-columns: 1fr !important; }
+}
 </style>
-<script>
+<script id="dnd-levelup-fvtt-decorator">
 (() => {
-  if (window.__fvttSharedDecoratorMounted) return;
-  window.__fvttSharedDecoratorMounted = true;
+  if (window.__fvttLevelupOverhaulMounted) return;
+  window.__fvttLevelupOverhaulMounted = true;
+
   const getVault = () => {
     try { return window.top?.__dndAssetVault || window.parent?.__dndAssetVault || window.__dndAssetVault || null; }
     catch (_) { return window.__dndAssetVault || null; }
   };
-  const decorate = () => {
-    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
-    const v = getVault();
-    if (!v?.getIconHtml) return;
-    const targets = document.querySelectorAll('[data-class-name], [data-species-name], [data-bg-name], .class-card h3, .class-card .card-title, .race-card h3, .bg-card h3, .option-card h4, .option-title, .spell-card-title, .weapon-name, .feat-name, .feature-name');
-    targets.forEach((el) => {
-      if (el.dataset.fvttIcoDone) return;
-      const txt = (el.textContent || '').trim();
-      if (!txt || txt.length > 48) return;
-      const cat = el.dataset.className ? 'class' : (el.dataset.speciesName ? 'species' : (el.dataset.bgName ? 'background' : 'feature'));
-      const html = v.getIconHtml(txt, cat, 26);
-      if (html) {
-        el.dataset.fvttIcoDone = '1';
-        el.insertAdjacentHTML('afterbegin', html.replace('class="fvtt-ico"', 'class="fvtt-ico fvtt-inline-ico"'));
+
+  const makeIconHtml = (vault, key, cat, size = 24) => {
+    if (!vault?.getIconHtml || !key) return '';
+    const raw = vault.getIconHtml(key, cat, size);
+    if (!raw) return '';
+    return raw.replace('class="fvtt-ico"', 'class="fvtt-ico lu-fvtt-ico"');
+  };
+
+  const getActiveClassName = () => {
+    const sel = document.getElementById('next-class-select');
+    const optTxt = sel?.options?.[sel.selectedIndex]?.textContent || '';
+    const m = optTxt.match(/(野蛮人|吟游诗人|牧师|德鲁伊|战士|武僧|圣武士|游侠|游荡者|术士|魔契师|法师)/);
+    if (m) return m[1];
+    const badgeTxt = document.getElementById('char-class-level')?.textContent || '';
+    const m2 = badgeTxt.match(/(野蛮人|吟游诗人|牧师|德鲁伊|战士|武僧|圣武士|游侠|游荡者|术士|魔契师|法师)/);
+    return m2 ? m2[1] : '';
+  };
+
+  const cleanLookupName = (txt) => String(txt || '')
+    .replace(/^\[[^\]]+\]\s*/, '')
+    .replace(/（[^）]*）|\([^)]*\)/g, '')
+    .replace(/\s*[·•:].*$/, '')
+    .replace(/\s*(Demo|已选|R|C)$/g, '')
+    .trim();
+
+  const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  let decorating = false;
+  const decorateAll = () => {
+    if (decorating) return;
+    const vault = getVault();
+    if (!vault) return;
+    decorating = true;
+    try {
+      const clsName = getActiveClassName();
+
+      // 1. Header class emblem icon next to #char-name
+      const charNameEl = document.getElementById('char-name');
+      if (charNameEl && clsName && charNameEl.dataset.luClassIco !== clsName) {
+        charNameEl.querySelector('.lu-header-ico')?.remove();
+        const ico = makeIconHtml(vault, clsName, 'class', 34);
+        if (ico) {
+          charNameEl.insertAdjacentHTML('afterbegin', ico.replace('lu-fvtt-ico', 'lu-fvtt-ico lu-header-ico'));
+          charNameEl.dataset.luClassIco = clsName;
+        }
       }
+
+      // 2. Demo class buttons
+      document.querySelectorAll('.demo-class-btn').forEach((btn) => {
+        if (btn.dataset.luIcoDone) return;
+        const name = cleanLookupName(btn.textContent);
+        const ico = makeIconHtml(vault, name, 'class', 18);
+        if (ico) {
+          btn.dataset.luIcoDone = '1';
+          btn.insertAdjacentHTML('afterbegin', ico);
+        }
+      });
+
+      // 3. Gained Features list (#feature-list > li) -> FVTT icon + bilingual subtitle + expandable PHB 2024 CHM description
+      document.querySelectorAll('#feature-list > li').forEach((li) => {
+        if (li.dataset.luFeatDone) return;
+        const rawTxt = (li.textContent || '').trim();
+        if (!rawTxt || /无新特性|终点|仅支持|无可用升级/.test(rawTxt)) return;
+        const clean = cleanLookupName(rawTxt);
+        const comp = vault.lookupFeature?.(clean, { className: clsName }) || vault.lookupSpell?.(clean) || null;
+        const cat = vault.lookupSpell?.(clean) ? 'spell' : 'feature';
+        const ico = makeIconHtml(vault, comp?.en || clean, cat, 26);
+        li.dataset.luFeatDone = '1';
+        if (comp?.desc && !li.querySelector('details')) {
+          const enSub = (comp.en && comp.en.toLowerCase() !== clean.toLowerCase())
+            ? '<span class="lu-en-sub">' + escHtml(comp.en) + '</span>' : '';
+          li.classList.add('lu-feat-expandable');
+          li.innerHTML =
+            '<div class="lu-feat-head">' +
+              '<span class="lu-feat-title-wrap">' + ico + '<span>' + li.innerHTML + enSub + '</span></span>' +
+              '<span class="lu-feat-chev">▾</span>' +
+            '</div>' +
+            '<div class="lu-feat-desc">' + escHtml(comp.desc) + '</div>';
+          li.addEventListener('click', () => li.classList.toggle('lu-feat-open'));
+        } else if (ico) {
+          li.insertAdjacentHTML('afterbegin', ico + ' ');
+        }
+      });
+
+      // 4. Spell cards (.spell-card .spell-name) & picked chips (.spell-picked-chip)
+      document.querySelectorAll('.spell-card .spell-name').forEach((el) => {
+        if (el.dataset.luIcoDone) return;
+        const clean = cleanLookupName(el.childNodes[0]?.textContent || el.textContent);
+        const comp = vault.lookupSpell?.(clean);
+        const ico = makeIconHtml(vault, comp?.en || clean, 'spell', 24);
+        if (ico) {
+          el.dataset.luIcoDone = '1';
+          el.insertAdjacentHTML('afterbegin', ico);
+        }
+      });
+      document.querySelectorAll('.spell-picked-chip > span').forEach((el) => {
+        if (el.dataset.luIcoDone) return;
+        const clean = cleanLookupName((el.textContent || '').replace(/^\d+\.\s*/, ''));
+        const comp = vault.lookupSpell?.(clean);
+        const ico = makeIconHtml(vault, comp?.en || clean, 'spell', 16);
+        if (ico) {
+          el.dataset.luIcoDone = '1';
+          el.insertAdjacentHTML('afterbegin', ico + ' ');
+        }
+      });
+
+      // 5. Spell detail modal (.spell-modal) -> icon + official PHB 2024 CHM description hydration
+      document.querySelectorAll('.spell-modal').forEach((modal) => {
+        if (modal.dataset.luModalDone) return;
+        modal.dataset.luModalDone = '1';
+        const titleEl = modal.querySelector('.spell-modal-title');
+        if (!titleEl) return;
+        const clean = cleanLookupName(titleEl.childNodes[0]?.textContent || titleEl.textContent);
+        const comp = vault.lookupSpell?.(clean);
+        const ico = makeIconHtml(vault, comp?.en || clean, 'spell', 32);
+        if (ico) titleEl.insertAdjacentHTML('afterbegin', ico);
+        if (comp?.en) {
+          const sub = modal.querySelector('.spell-modal-subtitle');
+          if (sub && !sub.textContent.includes(comp.en)) {
+            sub.textContent = comp.en + ' · ' + sub.textContent;
+          }
+        }
+        if (comp?.desc) {
+          const descEl = modal.querySelector('.spell-modal-description');
+          const hintEl = modal.querySelector('.hint');
+          if (hintEl && /精简法术索引/.test(hintEl.textContent || '')) hintEl.remove();
+          if (descEl && (descEl.textContent.trim().length < 60 || /暂无描述/.test(descEl.textContent))) {
+            descEl.innerHTML = escHtml(comp.desc).replace(/\n/g, '<br>');
+          }
+        }
+      });
+
+      // 6. Checklist items (.check-item) -> FVTT icons for weapons / features / skills
+      document.querySelectorAll('.check-item > span').forEach((el) => {
+        if (el.dataset.luIcoDone) return;
+        const clean = cleanLookupName(el.childNodes[0]?.textContent || el.textContent);
+        if (!clean || clean.length > 36) return;
+        const compItem = vault.lookupItem?.(clean);
+        const compFeat = !compItem ? vault.lookupFeature?.(clean, { className: clsName }) : null;
+        const compSpell = (!compItem && !compFeat) ? vault.lookupSpell?.(clean) : null;
+        const cat = compItem ? 'weapon' : (compSpell ? 'spell' : 'feature');
+        const key = compItem?.en || compFeat?.en || compSpell?.en || clean;
+        const ico = makeIconHtml(vault, key, cat, 20);
+        if (ico) {
+          el.dataset.luIcoDone = '1';
+          el.insertAdjacentHTML('afterbegin', ico + ' ');
+        }
+      });
+
+      // 7. Live PHB 2024 Preview Card under <select> inside #choices-container (feats, subclasses, styles, invocations)
+      document.querySelectorAll('#choices-container .req-card select').forEach((sel) => {
+        if (sel.id.endsWith('_mode') || sel.dataset.luPreviewBound) return;
+        sel.dataset.luPreviewBound = '1';
+        const updatePreview = () => {
+          const optTxt = sel.options?.[sel.selectedIndex]?.textContent || '';
+          const valTxt = sel.value || '';
+          const clean = cleanLookupName(optTxt) || cleanLookupName(valTxt);
+          let box = sel.parentElement?.querySelector(':scope > .lu-select-preview[data-for="' + sel.id + '"]');
+          const comp = vault.lookupFeature?.(clean, { className: clsName }) || vault.lookupFeature?.(valTxt, { className: clsName }) || vault.lookupSpell?.(clean) || null;
+          if (!comp?.desc) {
+            if (box) box.remove();
+            return;
+          }
+          if (!box) {
+            box = document.createElement('div');
+            box.className = 'lu-select-preview';
+            box.dataset.for = sel.id;
+            sel.insertAdjacentElement('afterend', box);
+          }
+          const ico = makeIconHtml(vault, comp.en || clean, vault.lookupSpell?.(clean) ? 'spell' : 'feature', 24);
+          const enSub = (comp.en && comp.en.toLowerCase() !== (comp.zh || clean).toLowerCase())
+            ? '<span class="lu-en-sub">' + escHtml(comp.en) + '</span>' : '';
+          box.innerHTML =
+            '<div class="lu-select-preview-head">' + ico + '<span>' + escHtml(comp.zh || clean) + enSub + '</span></div>' +
+            '<div class="lu-select-preview-body">' + escHtml(comp.desc) + '</div>';
+        };
+        sel.addEventListener('change', updatePreview);
+        updatePreview();
+      });
+    } finally {
+      decorating = false;
+    }
+  };
+
+  let rafId = 0;
+  const scheduleDecorate = () => {
+    if (rafId) return;
+    rafId = requestAnimationFrame(() => {
+      rafId = 0;
+      decorateAll();
     });
   };
-  const mo = typeof MutationObserver === 'function' ? new MutationObserver(() => decorate()) : null;
+
+  const mo = typeof MutationObserver === 'function' ? new MutationObserver(scheduleDecorate) : null;
   const start = () => {
-    decorate();
-    if (mo && document?.body) mo.observe(document.body, { childList: true, subtree: true });
+    decorateAll();
+    if (mo && document.body) mo.observe(document.body, { childList: true, subtree: true });
   };
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener?.('DOMContentLoaded', start, { once: true });
@@ -3324,8 +3985,20 @@ body { background: #13151b !important; color: #f3ede2 !important; }
     function pickListU(obj,keys,fb=[]){
       return toList(unwrapListValue(pick(obj,keys,fb)));
     }
+    /* __dndLevelupReadFixV1 */
+    function _luGetVault(){
+      try{ return window.top?.__dndAssetVault||window.parent?.__dndAssetVault||window.__dndAssetVault||null; }catch(_){ return window.__dndAssetVault||null; }
+    }
     function normalizeSpellLookupKey(raw){
-      return String(raw||"").trim().toLowerCase().replace(/\s+/g,"");
+      let s=String(raw||"").normalize("NFKC").trim();
+      if(!s) return "";
+      const v=_luGetVault();
+      const hit=v?.lookupSpell?.(s);
+      if(hit?.zh) s=String(hit.zh);
+      if(/[\u3400-\u9fff]/.test(s)){
+        s=s.replace(/[（(][^）)]*[a-zA-Z][^）)]*[）)]/g,"").replace(/[a-zA-Z]+/g,"");
+      }
+      return s.toLowerCase().replace(/[\s:：·_'’\-()（）\[\]【】]/g,"");
     }
     function isUsableSpellDatabase(db){
       if(!db||typeof db!=="object") return false;
@@ -3701,6 +4374,7 @@ body { background: #13151b !important; color: #f3ede2 !important; }
         state.pending[req.id]=req.preparationClass?unique(req.defaultSelected):unique(req.defaultSelected).slice(0, req.count);
       }
       const selected=selectedSpellNames(req.id);
+      const knownExcluded=Array.isArray(req.exclude)?unique(req.exclude).filter(Boolean):[];
       const sourceNames=Array.isArray(req.spellSources)&&req.spellSources.length ? req.spellSources : [req.spellClass];
       const availableSpells=req.preparationClass?preparationOptions(req):(sourceNames.length>1 ? buildSpellOptionsFromSources(sourceNames,{
         spellLevels:Array.isArray(req.spellLevels)&&req.spellLevels.length ? req.spellLevels : (Number.isFinite(Number(req.spellLevel)) ? [Number(req.spellLevel)] : null),
@@ -3940,9 +4614,33 @@ body { background: #13151b !important; color: #f3ede2 !important; }
       return charObj;
     }
     function getCharacterSpellBook(charObj=state.charObj){
-      const spellcasting=pickU(charObj,["施法","spellcasting"],{})||{};
-      const spellBook=pickU(spellcasting,["法术书","spellBook"],{})||{};
-      return spellBook&&typeof spellBook==="object"&&!Array.isArray(spellBook) ? spellBook : {};
+      const spellcasting=pickU(charObj,["施法","spellcasting","法术","spells"],{})||{};
+      const rawBook=pickU(spellcasting,["法术书","spellBook","法术列表","已知法术"],{})||{};
+      const out=(rawBook&&typeof rawBook==="object"&&!Array.isArray(rawBook)) ? { ...rawBook } : {};
+      // Also merge legacy/creator buckets like 法术.已知法术.{戏法:[],1环:[]} or 施法.戏法 / 施法.已备法术
+      const mergeBucket=(bucket,defaultLevel)=>{
+        if(!bucket) return;
+        if(Array.isArray(bucket)){
+          for(const item of bucket){
+            const nm=typeof item==="string"?item.trim():String(item?.名称||item?.name||"").trim();
+            if(nm && !Object.hasOwn(out,nm)) out[nm]={ 名称:nm, 等级:defaultLevel, 准备中:true };
+          }
+        }else if(typeof bucket==="object"){
+          for(const [k,v] of Object.entries(bucket)){
+            if(k==="$meta") continue;
+            if(Array.isArray(v)){
+              const lv=/戏法|cantrip|^0$/i.test(k)?0:parseSpellLevelValue(k,defaultLevel);
+              mergeBucket(v,lv);
+            }else if(v&&typeof v==="object"){
+              const nm=String(v.名称||v.name||k).trim();
+              if(nm && !Object.hasOwn(out,nm)) out[nm]=v;
+            }
+          }
+        }
+      };
+      const altKnown=charObj?.法术?.已知法术||charObj?.施法?.已知法术||charObj?.spells?.known;
+      if(altKnown) mergeBucket(altKnown,1);
+      return out;
     }
     function removeSpellFromCharacterSpellBook(charObj,spellName){
       const book=getCharacterSpellBook(charObj);
@@ -3976,17 +4674,25 @@ body { background: #13151b !important; color: #f3ede2 !important; }
       const spellNames=[];
       const cantrips=[];
       const prepared=[];
+      const isPureWizard=getActiveSpellcastingClassIds(classDataMap,state.classLevels).every(id=>id==="wizard") && toInt(state.classLevels?.wizard,0)>0;
+      const v=_luGetVault();
       for(const [rawName,rawValue] of Object.entries(spellBook)){
+        if(rawName==="$meta") continue;
         const entry=(rawValue&&typeof rawValue==="object"&&!Array.isArray(rawValue)) ? rawValue : {};
-        const name=String(pickU(entry,["名称","name"],rawName)||rawName||"").trim();
-        if(!name) continue;
-        const spell=(sourceNames||[]).length ? getSpellFromSources(sourceNames,name) : getSpellFromIndex("",name);
-        if(!spell && !looseMatch) continue;
-        const levelValue=pickU(entry,["等级","level"],spell?.level);
-        const level=parseSpellLevelValue(levelValue, parseSpellLevelValue(spell?.level,0));
+        const rawLabel=String(pickU(entry,["名称","name"],rawName)||rawName||"").trim();
+        if(!rawLabel) continue;
+        const vHit=v?.lookupSpell?.(rawLabel);
+        const spell=(sourceNames||[]).length ? (getSpellFromSources(sourceNames,rawLabel)||(vHit?.zh?getSpellFromSources(sourceNames,vHit.zh):null)) : (getSpellFromIndex("",rawLabel)||(vHit?.zh?getSpellFromIndex("",vHit.zh):null));
+        const name=spell?.name||vHit?.zh||rawLabel;
+        if(!spell && !vHit && !looseMatch) continue;
+        const levelValue=pickU(entry,["等级","环阶","level","ring"], spell?.level ?? vHit?.lv);
+        const level=parseSpellLevelValue(levelValue, parseSpellLevelValue(spell?.level ?? vHit?.lv, 0));
+        const prepRaw=pickU(entry,["准备中","已准备","prepared","isPrepared"], undefined);
+        const explicitlyUnprepared=(prepRaw===false || prepRaw==="false" || prepRaw===0 || prepRaw==="0");
+        const isPrepared=(prepRaw===true || prepRaw==="always" || prepRaw==="true" || prepRaw===1 || prepRaw==="1") || (!isPureWizard && !explicitlyUnprepared);
         spellNames.push(name);
         if(level===0) cantrips.push(name);
-        if(level>0 && !!pickU(entry,["准备中","prepared"],false)) prepared.push(name);
+        if(level>0 && isPrepared) prepared.push(name);
       }
       return {
         spellNames:unique(spellNames),
@@ -4177,11 +4883,18 @@ body { background: #13151b !important; color: #f3ede2 !important; }
         ]), "武器精通");
       }
       if(classId==="warlock"){
-        setByKnownKey(data,["魔能祈唤","invocations"], unique([
-          ...pickListU(data,["魔能祈唤","invocations"],[]),
-          ...pickListU(charObj,["魔能祈唤","invocations"],[]),
-          ...traitSelections.invocations
-        ]), "魔能祈唤");
+        const existingDataInv=pickListU(data,["魔能祈唤","invocations"],[]).map(normalizeInvocationValue).filter(Boolean);
+        const mergedInv=existingDataInv.length
+          ? unique([...existingDataInv, ...traitSelections.invocations.map(normalizeInvocationValue).filter(Boolean)])
+          : unique([
+              ...pickListU(charObj,["魔能祈唤","invocations"],[]).map(normalizeInvocationValue).filter(Boolean),
+              ...traitSelections.invocations.map(normalizeInvocationValue).filter(Boolean)
+            ]);
+        setByKnownKey(data,["魔能祈唤","invocations"], mergedInv, "魔能祈唤");
+      }
+      if(classId==="sorcerer"){
+        const existingMm=pickListU(data,["超魔","metamagic"],[]).map(x=>normalizeBilingualListOption(x,METAMAGIC_OPTIONS)).filter(Boolean);
+        if(existingMm.length) setByKnownKey(data,["超魔","metamagic"], unique(existingMm), "超魔");
       }
       return data;
     }
@@ -4436,9 +5149,12 @@ body { background: #13151b !important; color: #f3ede2 !important; }
       }
     }
     function appendWarlockTomeReqs(req,pending,classData){
-      const hasTome=getProjectedWarlockInvocations(classData,pending).includes(WARLOCK_TOME_INVOCATION);
+      const projectedInvs=getProjectedWarlockInvocations(classData,pending);
+      const existingInvs=pickListU(classData||{},["魔能祈唤","invocations"],[]);
+      const hasTomeNow=hasInvocationByName(projectedInvs, WARLOCK_TOME_INVOCATION);
+      const hadTomeBefore=hasInvocationByName(existingInvs, WARLOCK_TOME_INVOCATION);
       const sourceLabel=`职业特性: ${WARLOCK_TOME_INVOCATION}`;
-      if(!hasTome || hasGrantedSpellEntry(state.charObj,sourceLabel)) return;
+      if(!hasTomeNow || hasGrantedSpellEntry(state.charObj,sourceLabel) || hadTomeBefore) return;
       req.push({id:"warlock_tome_cantrips",kind:"spell_picker",label:"书之魔契：选择 3 个任意职业戏法",count:3,spellClass:"法师",spellSources:EXTRA_SPELL_SOURCE_NAMES,spellLevel:0,helpText:"这些戏法会写入额外法术，不占用魔契师戏法上限。"});
       req.push({id:"warlock_tome_rituals",kind:"spell_picker",label:"书之魔契：选择 2 个 1环仪式法术",count:2,spellClass:"法师",spellSources:EXTRA_SPELL_SOURCE_NAMES,spellLevel:1,spellPredicate:(spell)=>!!spell?.ritual,helpText:"这些仪式法术会写入额外法术，不占用魔契师已备法术上限。"});
     }
@@ -4454,23 +5170,124 @@ body { background: #13151b !important; color: #f3ede2 !important; }
         keyAbility:"cha"
       });
     }
+    /* __dndGrantedSpellsLifecycleV1 */
+    const WARLOCK_INVOCATION_GRANTED_SPELLS = {
+      "幽影护甲 Armor of Shadows": { spells: ["法师护甲"], prepared: ["法师护甲"] },
+      "千面之颜 Mask of Many Faces": { spells: ["易容术"], prepared: ["易容术"] },
+      "幻象迷踪 Misty Visions": { spells: ["无声幻影"], prepared: ["无声幻影"] },
+      "邪魔活力 Fiendish Vigor": { spells: ["虚假生命"], prepared: ["虚假生命"] },
+      "超凡跳跃 Otherworldly Leap": { spells: ["跳跃术"], prepared: ["跳跃术"] },
+      "星移步法 Ascendant Step": { spells: ["浮空术"], prepared: ["浮空术"] },
+      "融身入影 One with Shadows": { spells: ["隐形术"], prepared: ["隐形术"] },
+      "穹宇尽视 Visions of Distant Realms": { spells: ["秘法眼"], prepared: ["秘法眼"] },
+      "万形之主 Master of Myriad Forms": { spells: ["变身术"], prepared: ["变身术"] }
+    };
+
+    function isSpellHeldByOtherSource(charObj, spellName) {
+      const targetKey = normalizeSpellLookupKey(spellName);
+      if (!targetKey || !charObj) return false;
+      // 1. Check all remaining granted entries
+      const entries = getGrantedSpellEntries(charObj);
+      for (const ent of Object.values(entries || {})) {
+        const list = [
+          ...pickListU(ent, ["戏法", "cantrips"], []),
+          ...pickListU(ent, ["法术", "spells"], []),
+          ...pickListU(ent, ["已备法术", "preparedSpells"], [])
+        ];
+        if (list.some((n) => normalizeSpellLookupKey(n) === targetKey)) return true;
+      }
+      // 2. Check all class details (cantrips, prepared, spellbook, alwaysPrepared, mysticArcanum)
+      const detail = charObj.职业详情 || charObj.classDetails || {};
+      for (const clsObj of Object.values(detail)) {
+        if (!clsObj || typeof clsObj !== "object") continue;
+        const list = [
+          ...pickListU(clsObj, ["戏法", "cantrips"], []),
+          ...pickListU(clsObj, ["已备法术", "preparedSpells"], []),
+          ...pickListU(clsObj, ["法术书", "spellbook"], []),
+          ...pickListU(clsObj, ["玄奥秘法", "mysticArcanum"], []),
+          ...pickListU(clsObj, ["始终准备", "alwaysPrepared"], [])
+        ];
+        if (list.some((n) => normalizeSpellLookupKey(n) === targetKey)) return true;
+      }
+      return false;
+    }
+
     function removeGrantedSpellEntry(charObj,sourceLabel){
       const data=getGrantedSpellData(charObj);
       const entries=getGrantedSpellEntries(charObj);
-      const entry=entries[String(sourceLabel||"").trim()];
+      const keyStr=String(sourceLabel||"").trim();
+      const entry=entries[keyStr];
       if(!entry) return;
       const removed=unique([
         ...pickListU(entry,["戏法","cantrips"],[]),
         ...pickListU(entry,["法术","spells"],[]),
         ...pickListU(entry,["已备法术","preparedSpells"],[])
       ]);
-      delete entries[String(sourceLabel||"").trim()];
-      for(const keyPair of [[["戏法","cantrips"],"戏法"],[["法术","spells"],"法术"],[["已备法术","preparedSpells"],"已备法术"]]){
-        const [keys,defKey]=keyPair;
-        const next=pickListU(data,keys,[]).filter((name)=>!removed.some((item)=>normalizeSpellLookupKey(item)===normalizeSpellLookupKey(name)));
-        setByKnownKey(data,keys,next,defKey);
+      delete entries[keyStr];
+      // Rebuild aggregate arrays from remaining entries so shared spells are never lost
+      const remCantrips=[], remSpells=[], remPrepared=[];
+      for(const ent of Object.values(entries||{})){
+        remCantrips.push(...pickListU(ent,["戏法","cantrips"],[]));
+        remSpells.push(...pickListU(ent,["法术","spells"],[]));
+        remPrepared.push(...pickListU(ent,["已备法术","preparedSpells"],[]));
       }
-      for(const spellName of removed) removeSpellFromCharacterSpellBook(charObj,spellName);
+      setByKnownKey(data,["戏法","cantrips"],unique(remCantrips),"戏法");
+      setByKnownKey(data,["法术","spells"],unique(remSpells),"法术");
+      setByKnownKey(data,["已备法术","preparedSpells"],unique(remPrepared),"已备法术");
+      for(const spellName of removed){
+        if(!isSpellHeldByOtherSource(charObj, spellName)){
+          removeSpellFromCharacterSpellBook(charObj,spellName);
+        }
+      }
+    }
+
+    function hasInvocationByName(list, fullName) {
+      const zh = String(fullName || "").split(/\s+/)[0].trim();
+      return (list || []).some((x) => {
+        const s = String(x || "").trim();
+        return s === fullName || (zh && (s === zh || s.startsWith(zh + " ") || s.includes(zh)));
+      });
+    }
+
+    function syncWarlockInvocationGrantedSpells(charObj, classData) {
+      const invs = pickListU(classData || {}, ["魔能祈唤", "invocations"], []);
+      for (const [invName, spec] of Object.entries(WARLOCK_INVOCATION_GRANTED_SPELLS)) {
+        const srcLabel = "祈唤: " + invName;
+        if (hasInvocationByName(invs, invName)) {
+          if (!hasGrantedSpellEntry(charObj, srcLabel)) {
+            addGrantedSpellEntry(charObj, srcLabel, {
+              spells: spec.spells || [],
+              prepared: spec.prepared || [],
+              sourceNames: EXTRA_SPELL_SOURCE_NAMES,
+              keyAbility: "cha"
+            });
+          }
+        } else {
+          removeGrantedSpellEntry(charObj, srcLabel);
+        }
+      }
+    }
+
+    function getProjectedAlwaysPreparedInfo(classId, toLevel, classData, pending = {}) {
+      const names = [];
+      try {
+        if (typeof subclassSpellNames === "function") {
+          names.push(...(subclassSpellNames(classId, toLevel, classData, pending) || []));
+        }
+      } catch (_) {}
+      const def = getClassDef(classId);
+      if (def?.alwaysPrepared && typeof def.alwaysPrepared === "object") {
+        for (const [lvKey, list] of Object.entries(def.alwaysPrepared)) {
+          if (Number(lvKey) <= toLevel && Array.isArray(list)) names.push(...list);
+        }
+      }
+      const gData = getGrantedSpellData(state?.charObj);
+      if (gData) {
+        names.push(...pickListU(gData, ["已备法术", "preparedSpells"], []));
+      }
+      const cleanNames = unique(names.filter(Boolean));
+      const keySet = new Set(cleanNames.map(normalizeSpellLookupKey));
+      return { names: cleanNames, keySet };
     }
     function getProjectedWarlockInvocations(classData,pending={}){
       let projected=unique([
@@ -4557,7 +5374,7 @@ body { background: #13151b !important; color: #f3ede2 !important; }
         });
       }
     }
-    function appendSpellReplacementReqs(req,{classId,sourceNames,currentCantrips=[],currentPrepared=[],spellLevels=[],pending={},labelPrefix=""}){
+    function appendSpellReplacementReqs(req,{classId,sourceNames,currentCantrips=[],currentPrepared=[],alwaysPreparedNames=[],spellLevels=[],pending={},labelPrefix=""}){
       if(!sourceNames?.length) return;
       const prefix=labelPrefix||getClassLabel(classId)||"职业";
       const cantripFromId=`${classId}_cantrip_replace_from`;
@@ -4584,28 +5401,64 @@ body { background: #13151b !important; color: #f3ede2 !important; }
           });
         }
       }
-      const preparedFromId=`${classId}_prepared_replace_from`;
-      const preparedToId=`${classId}_prepared_replace_to`;
-      if(currentPrepared.length && spellLevels.length){
+      const isFullLongRestCaster = (classId === "cleric" || classId === "druid" || classId === "artificer");
+      const isHalfLongRestCaster = (classId === "paladin" || classId === "ranger");
+      if (isFullLongRestCaster && spellLevels.length) {
+        const reprepModeId = `${classId}_longrest_reprep_mode`;
+        const reprepSpellsId = `${classId}_longrest_reprep_spells`;
+        const nextLv = Math.min(20, (Number(state.classLevels?.[classId]) || 0) + 1);
+        const capFromTable = Number(getClassDef(classId)?.prepared?.[nextLv]) || 0;
+        const maxPrep = Math.max(currentPrepared.length, capFromTable || (currentPrepared.length + 1));
         req.push({
-          id:preparedFromId,
-          kind:"single",
-          label:`${prefix}：升级替换 1 个已知/已备法术（可选）`,
-          rebuild:true,
-          options:[{value:NO_CHANGE_VALUE,label:"不替换法术"}, ...currentPrepared.map((name)=>({value:name,label:name}))]
+          id: reprepModeId,
+          kind: "single",
+          label: `${prefix}：长休法术准备调整（2024 规则 · 免费重配）`,
+          rebuild: true,
+          options: [
+            { value: NO_CHANGE_VALUE, label: "保持原有已备法术（仅选本级新增）" },
+            { value: "reprep", label: `🔄 重配全部已备 1+ 环法术（上限 ${maxPrep} 道，可自由退选旧法术）` }
+          ]
         });
-        const from=String(pending?.[preparedFromId]||NO_CHANGE_VALUE);
-        if(from && from!==NO_CHANGE_VALUE){
+        if (String(pending?.[reprepModeId] || NO_CHANGE_VALUE) === "reprep") {
+          const addIdx = req.findIndex(r => r && r.id === `${classId}_prepared_add`);
+          if (addIdx >= 0) req.splice(addIdx, 1);
           req.push({
-            id:preparedToId,
-            kind:"spell_picker",
-            label:`${prefix}：选择新的法术`,
-            count:1,
-            spellClass:sourceNames[0],
-            spellSources:sourceNames,
+            id: reprepSpellsId,
+            kind: "spell_picker",
+            label: `${prefix}：自由重配已备法术（共选 ${maxPrep} 道 · 始终准备法术不占上限）`,
+            count: maxPrep,
+            spellClass: sourceNames[0],
+            spellSources: sourceNames,
             spellLevels,
-            exclude:currentPrepared.filter((name)=>normalizeSpellLookupKey(name)!==normalizeSpellLookupKey(from))
+            defaultSelected: currentPrepared,
+            exclude: unique(alwaysPreparedNames || []),
+            helpText: `D&D 2024 长休规则：${prefix}可免费重配全部已准备的 1+ 环法术（不超过新等级准备上限 ${maxPrep} 道），已为你预选原有法术，可直接取消旧法术并换入新环阶法术。`
           });
+        }
+      } else {
+        const preparedFromId=`${classId}_prepared_replace_from`;
+        const preparedToId=`${classId}_prepared_replace_to`;
+        if(currentPrepared.length && spellLevels.length){
+          req.push({
+            id:preparedFromId,
+            kind:"single",
+            label: isHalfLongRestCaster ? `${prefix}：长休/升级替换 1 个已备法术（2024 规则，可选）` : `${prefix}：升级替换 1 个已知/已备法术（可选）`,
+            rebuild:true,
+            options:[{value:NO_CHANGE_VALUE,label:"不替换法术"}, ...currentPrepared.map((name)=>({value:name,label:name}))]
+          });
+          const from=String(pending?.[preparedFromId]||NO_CHANGE_VALUE);
+          if(from && from!==NO_CHANGE_VALUE){
+            req.push({
+              id:preparedToId,
+              kind:"spell_picker",
+              label:`${prefix}：选择新的法术`,
+              count:1,
+              spellClass:sourceNames[0],
+              spellSources:sourceNames,
+              spellLevels,
+              exclude:currentPrepared.filter((name)=>normalizeSpellLookupKey(name)!==normalizeSpellLookupKey(from))
+            });
+          }
         }
       }
     }
@@ -5015,13 +5868,15 @@ body { background: #13151b !important; color: #f3ede2 !important; }
         delete resources.契约魔法;
       }
     }
+    /* __dndCleanClassTraitStubsV1 */
+    const IS_PLACEHOLDER_CLASS_TRAIT = /^(?:子职特性|.+子职|属性值提升|传奇恩惠)$/;
     function syncGenericClassTraits(primaryClass, primaryLevel, primarySub){
       const traits=ensureObjectField(state.charObj,["特性"],{职业:{},种族:{},专长:{}},"特性");
       const classTraits=ensureObjectField(traits,["职业"],{},"职业");
       MvuLite.normalizeFeatures(state.charObj);
       for(let lv=1; lv<=primaryLevel; lv+=1){
         for(const feature of getClassFeaturesForLevel(primaryClass, lv)){
-          if(!feature||/子职|属性值提升|传奇恩惠/.test(feature)) continue;
+          if(!feature||IS_PLACEHOLDER_CLASS_TRAIT.test(feature)||/子职|属性值提升|传奇恩惠/.test(feature)) continue;
           const key=MvuLite.featureName(feature.replace(/（.*?）/g,"").trim()||feature);
           classTraits[key]={...(classTraits[key]||{}),描述:feature,来源:`${getClassLabel(primaryClass)} ${lv}级`};
         }
@@ -5078,6 +5933,47 @@ body { background: #13151b !important; color: #f3ede2 !important; }
       }
       return unique(out);
     }
+    /* __levelupSelectionsAlignmentV1 */
+    function normSelectionToken(s){
+      return String(s||"").trim().toLowerCase().replace(/^[\s\u3000]+|[\s\u3000]+$/g,"").replace(/[\s'’‘`"“”\-–—_:：/／·•.,，。()（）]/g,"");
+    }
+    function findInvocationMeta(raw){
+      const s=String(raw||"").replace(/^魔能祈唤[:：]\s*/,"").trim();
+      if(!s) return null;
+      const nk=normSelectionToken(s);
+      for(const item of ELDRITCH_INVOCATIONS){
+        if(item.value===s || item.label===s) return item;
+        const val=String(item.value||"");
+        const zhPart=val.split(/\s+/)[0]||"";
+        const enPart=val.replace(/^[\u4e00-\u9fff·：:（）()\-\s]+/,"").trim();
+        if((zhPart && (zhPart===s || normSelectionToken(zhPart)===nk)) ||
+           (enPart && (enPart.toLowerCase()===s.toLowerCase() || normSelectionToken(enPart)===nk)) ||
+           normSelectionToken(val)===nk){
+          return item;
+        }
+      }
+      return null;
+    }
+    function normalizeInvocationValue(raw){
+      const s=String(raw||"").replace(/^魔能祈唤[:：]\s*/,"").trim();
+      if(!s) return "";
+      const meta=findInvocationMeta(s);
+      return meta ? meta.value : s;
+    }
+    function normalizeBilingualListOption(raw, optionList){
+      const s=String(raw||"").trim();
+      if(!s) return "";
+      const nk=normSelectionToken(s);
+      for(const opt of (optionList||[])){
+        const val=typeof opt==="string"?opt:String(opt?.value||opt?.label||"");
+        if(!val) continue;
+        if(val===s || normSelectionToken(val)===nk) return val;
+        const zhPart=val.split(/\s+/)[0]||"";
+        const enPart=val.replace(/^[\u4e00-\u9fff·：:（）()\-\s]+/,"").trim();
+        if((zhPart && normSelectionToken(zhPart)===nk) || (enPart && normSelectionToken(enPart)===nk)) return val;
+      }
+      return s;
+    }
     function extractTraitSelections(charObj){
       const traits=pickU(charObj,["特性","traits"],{})||{};
       const classTraits=pickU(traits,["职业","class"],{})||{};
@@ -5087,6 +5983,7 @@ body { background: #13151b !important; color: #f3ede2 !important; }
       const invocations=[];
       for(const rawKey of Object.keys(classTraits)){
         const key=String(rawKey||"").trim();
+        if(!key) continue;
         let match=key.match(/^战斗风格[:：]\s*(.+)$/);
         if(match){
           const style=findFightingStyleMeta(match[1]);
@@ -5101,11 +5998,24 @@ body { background: #13151b !important; color: #f3ede2 !important; }
         }
         match=key.match(/^魔能祈唤[:：]\s*(.+)$/);
         if(match){
-          const invocation=ELDRITCH_INVOCATIONS.find((item)=>item.value===match[1].trim()||item.label===match[1].trim());
-          invocations.push(invocation?.value||match[1].trim());
+          invocations.push(normalizeInvocationValue(match[1]));
+          continue;
+        }
+        // Also match unprefixed invocations (e.g. "魔能意志" or "Eldritch Mind" from Status Bar / Compendium Picker)
+        const invMeta=findInvocationMeta(key);
+        if(invMeta){
+          invocations.push(invMeta.value);
+          continue;
+        }
+        // Also check item's 英文名/en field if present
+        const info=classTraits[rawKey];
+        const enHint=(info && typeof info==="object") ? (info.英文名||info.en||"") : "";
+        if(enHint){
+          const invByEn=findInvocationMeta(enHint);
+          if(invByEn){ invocations.push(invByEn.value); continue; }
         }
       }
-      return {styles:unique(styles), masteries:unique(masteries), invocations:unique(invocations)};
+      return {styles:unique(styles), masteries:unique(masteries), invocations:unique(invocations.filter(Boolean))};
     }
     function syncWeaponMasteryItems(charObj,masteries){
       const items=ensureObjectField(charObj,["物品"],{武器:{},护甲:{},奇物:{},杂物:{}},"物品");
@@ -5139,22 +6049,32 @@ body { background: #13151b !important; color: #f3ede2 !important; }
       }
     }
     function getKnownWeaponMasteries(charObj,classDataMap=null){
-      const out=[
+      // When classDataMap already tracks weaponMasteries explicitly, treat it as authoritative so deletions/replacements stick!
+      let hasAuthoritative=false;
+      const fromClasses=[];
+      for(const id of CLASS_ID_ORDER){
+        const cd=classDataMap?.[id];
+        if(cd && (Array.isArray(cd["武器精通"]) || Array.isArray(cd.weaponMasteries))){
+          hasAuthoritative=true;
+          fromClasses.push(...pickListU(cd,["武器精通","weaponMasteries"],[]));
+        }
+      }
+      if(hasAuthoritative) return normalizedMasteries(fromClasses);
+      return normalizedMasteries([
         ...pickListU(charObj,["武器精通","weaponMasteries"],[]),
         ...extractTraitSelections(charObj).masteries,
         ...extractWeaponMasteries(charObj)
-      ];
-      for(const id of CLASS_ID_ORDER){
-        out.push(...pickListU(classDataMap?.[id]||{},["武器精通","weaponMasteries"],[]));
-      }
-      return normalizedMasteries(out);
+      ]);
     }
     function getKnownWarlockInvocations(charObj,classDataMap=null){
+      const wd=classDataMap?.warlock;
+      if(wd && (Array.isArray(wd["魔能祈唤"]) || Array.isArray(wd.invocations))){
+        return unique(pickListU(wd,["魔能祈唤","invocations"],[]).map(normalizeInvocationValue).filter(Boolean));
+      }
       return unique([
         ...pickListU(charObj,["魔能祈唤","invocations"],[]),
-        ...extractTraitSelections(charObj).invocations,
-        ...pickListU(classDataMap?.warlock||{},["魔能祈唤","invocations"],[])
-      ]);
+        ...extractTraitSelections(charObj).invocations
+      ].map(normalizeInvocationValue).filter(Boolean));
     }
     function syncSelectionRoots(charObj,classDataMap=null){
       MvuLite.syncExpertise(charObj);
@@ -5175,7 +6095,7 @@ body { background: #13151b !important; color: #f3ede2 !important; }
       const classTraits=ensureObjectField(traits,["职业"],{},"职业");
       const oldSelections={...classTraits};
       for(const key of Object.keys(classTraits)){
-        if(/^武器精通[:：]\s*/.test(key)||/^魔能祈唤[:：]\s*/.test(key)) delete classTraits[key];
+        if(/^武器精通[:：]\s*/.test(key)||/^魔能祈唤[:：]\s*/.test(key)||findInvocationMeta(key)) delete classTraits[key];
       }
       const primaryClass=getPrimaryClass(state.classLevels,state.classNorm);
       const masterySourceLabel=primaryClass ? getClassLabel(primaryClass) : "职业";
@@ -5189,8 +6109,9 @@ body { background: #13151b !important; color: #f3ede2 !important; }
       }
       const warlockData=map?.warlock||null;
       for(const invocationName of pickListU(warlockData||{},["魔能祈唤","invocations"],[])){
-        const meta=ELDRITCH_INVOCATIONS.find((item)=>item.value===invocationName||item.label===invocationName);
-        const key=`魔能祈唤: ${meta?.value||invocationName}`;
+        const meta=findInvocationMeta(invocationName);
+        const canonVal=meta?.value||normalizeInvocationValue(invocationName);
+        const key=`魔能祈唤: ${canonVal}`;
         const bound=getWarlockInvocationBindings(warlockData)[meta?.value||invocationName]||"";
         const parts=[];
         const levelText=invocationLevelRequirementText(meta);
@@ -6073,25 +6994,33 @@ body { background: #13151b !important; color: #f3ede2 !important; }
       }
 
       const preparedTarget=getClassPreparedLimit(classId,to,subclassId,classData);
-      const currentPrepared=currentSpellState.prepared;
+      const rawCurrentPrepared=currentSpellState.prepared;
+      const alwaysInfo=getProjectedAlwaysPreparedInfo(classId,to,classData,pending);
+      const promotedAlways=rawCurrentPrepared.filter((sp)=>alwaysInfo.keySet.has(normalizeSpellLookupKey(sp)));
+      const currentPrepared=rawCurrentPrepared.filter((sp)=>!alwaysInfo.keySet.has(normalizeSpellLookupKey(sp)));
       const preparedNeed=Math.max(0, preparedTarget-currentPrepared.length);
       const maxSpellLevelForClass=getClassMaxSpellLevel(classId,to,subclassId);
       const spellLevelsForClass=Array.from({length:maxSpellLevelForClass},(_,i)=>i+1);
+      const freedNotice=promotedAlways.length
+        ? `✨ ${promotedAlways.map((s)=>`《${s}》`).join("、")}已转为始终准备（不占上限），自动空出 ${promotedAlways.length} 个常规准备名额，请在下方补选。`
+        : "";
       if(preparedNeed>0 && sourceNames.length){
         const isBardMagicSecrets=classId==="bard" && to>=10 && sourceNames.length>1;
         req.push({
           id:`${classId}_prepared_add`,
           kind:"spell_picker",
-          label:isBardMagicSecrets?`魔法奥秘：新增已备法术（需 ${preparedNeed} 个）`:`新增已备法术（需 ${preparedNeed} 个）`,
+          label:isBardMagicSecrets
+            ?`魔法奥秘：新增已备法术（需 ${preparedNeed} 个${promotedAlways.length?`，含空出${promotedAlways.length}名额`:""}）`
+            :`新增已备法术（需 ${preparedNeed} 个${promotedAlways.length?`，含空出${promotedAlways.length}名额`:""}）`,
           count:preparedNeed,
           spellClass:sourceNames[0],
           spellSources:sourceNames,
           spellLevels:spellLevelsForClass,
-          exclude:currentPrepared,
-          helpText:isBardMagicSecrets?`可从${sourceNames.join(" / ")}法术列表中选择符合当前最高环阶的法术。`:""
+          exclude:unique([...currentPrepared,...alwaysInfo.names]),
+          helpText:[freedNotice, isBardMagicSecrets?`可从${sourceNames.join(" / ")}法术列表中选择符合当前最高环阶的法术。`:""].filter(Boolean).join(" ")
         });
       }
-      appendSpellReplacementReqs(req,{classId,sourceNames,currentCantrips,currentPrepared,spellLevels:spellLevelsForClass,pending});
+      appendSpellReplacementReqs(req,{classId,sourceNames,currentCantrips,currentPrepared,alwaysPreparedNames:alwaysInfo.names,spellLevels:spellLevelsForClass,pending});
       if(classId==="bard")for(const r of req.filter(r=>r.id==="bard_cantrip_replace_to")){r.spellClass="吟游诗人";r.spellSources=["吟游诗人"];}
 
       if(classId==="sorcerer"){
@@ -12771,14 +13700,28 @@ arcanaConfigure=function(enabled){
   for(const s of bookAllSubs)SUBCLASS_LOOKUP[s.id]={classId:s.classId,label:s.name+' '+s.nameEN};
 };
 const bookArcanaSpells=arcanaSpellList;
+/* __dndLevelupExpansionSyncV3 */
 arcanaSpellList=function(className,list){
   const base=bookArcanaSpells(className,list);
+  const artBase=(className==='奇械师' && Array.isArray(BOOK_LIBRARY.artificerSpells)) ? BOOK_LIBRARY.artificerSpells : [];
   const extras=BOOK_LIBRARY.books.filter(b=>bookEnabled.has(b.id)).flatMap(b=>b.spells).filter(s=>s.classList.includes(className));
   const keys=new Set(base.map(s=>choiceKey(s.name)));
-  return [...base,...extras.filter(s=>!keys.has(choiceKey(s.name)))];
+  const merged=[...base];
+  for(const sp of [...artBase,...extras]){
+    const k=choiceKey(sp.name);
+    if(!keys.has(k)){ keys.add(k); merged.push(sp); }
+  }
+  return merged;
 };
 function bookConfigure(ids){bookEnabled.clear();for(const b of BOOK_LIBRARY.books)if(ids.includes(b.id))bookEnabled.add(b.id);arcanaConfigure(arcanaEnabled);}
-function bookInit(){bookConfigure(BOOK_LIBRARY.books.map(b=>b.id));}
+function bookInit(){
+  let enabled;
+  try { enabled = JSON.parse((window.top?.localStorage || localStorage).getItem('dnd2024_enabled_books_v1') || 'null'); } catch {}
+  const sourceBooks={faerun:'FRHoF',efa:'EFA',ravenloft:'RTHW','exploring-eberron':'EXE'};
+  const ids=BOOK_LIBRARY.books.filter(b=>!Array.isArray(enabled)||!sourceBooks[b.id]||enabled.includes(sourceBooks[b.id])).map(b=>b.id);
+  bookConfigure(ids);
+  if(Array.isArray(enabled)) arcanaConfigure(enabled.includes('AU'));
+}
 function bookPrecheck(name,level){
   const feat=bookFeat(name);if(!feat)return null;
   if(!bookEnabled.has(feat.sourceBook))return {ok:false,reason:'未启用'+bookName(feat.sourceBook)};
@@ -15410,8 +16353,17 @@ async function savePreparation(){
 
     // Choice guards run against the currently selected character, never a global roster cache.
 function choiceKey(value) {
-  const s=String(value?.name ?? value?.value ?? value ?? '').normalize('NFKC').trim();
-  return (/[\u3400-\u9fff]/.test(s)?s.replace(/[a-zA-Z]+/g,''):s.toLowerCase()).replace(/[\s:：·_'’\-]/g,'');
+  let s=String(value?.name ?? value?.value ?? value ?? '').normalize('NFKC').trim();
+  if(!s) return '';
+  if(!/[\u3400-\u9fff]/.test(s)){
+    const v=_luGetVault();
+    const hit=v?.lookupSpell?.(s)||v?.lookupFeature?.(s)||v?.lookupItem?.(s);
+    if(hit?.zh) s=String(hit.zh);
+  }
+  if(/[\u3400-\u9fff]/.test(s)){
+    s=s.replace(/[（(][^）)]*[a-zA-Z][^）)]*[）)]/g,'').replace(/[a-zA-Z]+/g,'');
+  }
+  return s.toLowerCase().replace(/[\s:：·_'’\-()（）\[\]【】]/g,'');
 }
 function choiceDomain(req) {
   const id=req?.id||'';
@@ -15451,15 +16403,37 @@ function ownedChoices(domain) {
     const inventory=state.charObj?.物品||{};
     for(const [name,item] of Object.entries(inventory.武器||inventory))if(item?.已掌握===true)add([name]);
   }
-  if(['skill','expertise'].includes(domain))for(const [k,v] of Object.entries(state.charObj?.熟练配置?.技能||{})) {
-    const s=String(v).toLowerCase();
-    if(domain==='skill' ? ['1','2','熟练','专精'].includes(s)||/[pe]$/.test(s) : (s==='2'||s==='专精'||/e$/.test(s)))add([k]);
+  if(['skill','expertise'].includes(domain)){
+    const skillSources=[state.charObj?.熟练配置?.技能, state.charObj?.技能];
+    for(const src of skillSources){
+      for(const [k,v] of Object.entries(src||{})) {
+        if(k==='$meta') continue;
+        const s=String(v).toLowerCase();
+        if(domain==='skill' ? ['1','2','熟练','专精'].includes(s)||/[pe]$/.test(s) : (s==='2'||s==='专精'||/e$/.test(s)))add([k]);
+      }
+    }
   }
   if(domain==='tool') { const tools=state.charObj?.熟练配置?.工具;add(Array.isArray(tools)||typeof tools==='string'?tools:Object.entries(tools||{}).filter(([,v])=>v!==false&&v!==0&&v!=='0').map(([k])=>k)); }
-  const traits=state.charObj?.特性?.职业||{};
-  for(const name of Object.keys(traits)) {
-    if(domain==='style'&&/^战斗风格\s*[:：]/.test(name))add([name.replace(/^战斗风格\s*[:：]\s*/,'')]);
-    if(domain==='mastery'&&/^武器精通\s*[:：]/.test(name))add([name.replace(/^武器精通\s*[:：]\s*/,'')]);
+  const traitBuckets=[
+    state.charObj?.特性?.职业,
+    state.charObj?.特性?.职业特性,
+    state.charObj?.特性?.专长,
+    state.charObj?.特性?.种族,
+    state.charObj?.特性?.种族特性,
+    state.charObj?.特性?.背景,
+    state.charObj?.特性?.其他
+  ];
+  for(const bucket of traitBuckets){
+    if(!bucket||typeof bucket!=='object') continue;
+    for(const name of Object.keys(bucket)) {
+      if(name==='$meta') continue;
+      if(domain==='feat'&&(bucket===state.charObj?.特性?.专长||/^专长\s*[:：]/.test(name)))add([name.replace(/^专长\s*[:：]\s*/,'')]);
+      if(domain==='style'&&/^战斗风格\s*[:：]/.test(name))add([name.replace(/^战斗风格\s*[:：]\s*/,'')]);
+      if(domain==='mastery'&&/^武器精通\s*[:：]/.test(name))add([name.replace(/^武器精通\s*[:：]\s*/,'')]);
+      if(domain==='invocation'&&/^魔能祈唤\s*[:：]/.test(name))add([name.replace(/^魔能祈唤\s*[:：]\s*/,'')]);
+      if(domain==='metamagic'&&/^超魔法\s*[:：]/.test(name))add([name.replace(/^超魔法\s*[:：]\s*/,'')]);
+      if(domain==='maneuver'&&/^战技\s*[:：]/.test(name))add([name.replace(/^战技\s*[:：]\s*/,'')]);
+    }
   }
   return out;
 }
@@ -16633,10 +17607,29 @@ function levelGrowthPreview(selections={}){
           replaceOneListValue(classData,["戏法","cantrips"],selections[`${planClass}_cantrip_replace_from`],selections[`${planClass}_cantrip_replace_to`][0],"戏法",normalizeSpellLookupKey);
           removeSpellFromCharacterSpellBook(state.charObj,selections[`${planClass}_cantrip_replace_from`]);
         }
+        {
+          const __apInfo = getProjectedAlwaysPreparedInfo(planClass, Number(state.classLevels?.[planClass] || 0) + 1, classData, selections);
+          const __curP = pickListU(classData, ["已备法术", "preparedSpells"], []);
+          const __cleanedP = __curP.filter((sp) => !__apInfo.keySet.has(normalizeSpellLookupKey(sp)));
+          if (__cleanedP.length !== __curP.length) {
+            setByKnownKey(classData, ["已备法术", "preparedSpells"], __cleanedP, "已备法术");
+          }
+        }
         if(Array.isArray(selections[`${planClass}_prepared_add`])&&selections[`${planClass}_prepared_add`].length){
           pushUnique(classData,["已备法术","preparedSpells"],selections[`${planClass}_prepared_add`],"已备法术");
         }
-        if(selections[`${planClass}_prepared_replace_from`] && Array.isArray(selections[`${planClass}_prepared_replace_to`])&&selections[`${planClass}_prepared_replace_to`].length){
+        if(selections[`${planClass}_longrest_reprep_mode`]==="reprep" && Array.isArray(selections[`${planClass}_longrest_reprep_spells`]) && selections[`${planClass}_longrest_reprep_spells`].length){
+            const oldPrepList = pickListU(classData, ["已备法术","preparedSpells"], []);
+            const nextPrepList = unique(selections[`${planClass}_longrest_reprep_spells`]);
+            const nextKeys = new Set(nextPrepList.map(normalizeSpellLookupKey));
+            for (const oldSp of oldPrepList) {
+              if (!nextKeys.has(normalizeSpellLookupKey(oldSp))) {
+                removeSpellFromCharacterSpellBook(state.charObj, oldSp);
+              }
+            }
+            setByKnownKey(classData, ["已备法术","preparedSpells"], nextPrepList, "已备法术");
+          }
+          if(selections[`${planClass}_prepared_replace_from`] && Array.isArray(selections[`${planClass}_prepared_replace_to`])&&selections[`${planClass}_prepared_replace_to`].length){
           replaceOneListValue(classData,["已备法术","preparedSpells"],selections[`${planClass}_prepared_replace_from`],selections[`${planClass}_prepared_replace_to`][0],"已备法术",normalizeSpellLookupKey);
           removeSpellFromCharacterSpellBook(state.charObj,selections[`${planClass}_prepared_replace_from`]);
         }
@@ -16649,7 +17642,7 @@ function levelGrowthPreview(selections={}){
         if(Array.isArray(selections.sorcerer_metamagic_pick)&&selections.sorcerer_metamagic_pick.length) pushUnique(classData,["超魔法","metamagic"],selections.sorcerer_metamagic_pick,"超魔法");
         if(Array.isArray(selections.warlock_invocation_pick)&&selections.warlock_invocation_pick.length) pushUnique(classData,["魔能祈唤","invocations"],selections.warlock_invocation_pick,"魔能祈唤");
         if(planClass==="warlock" && selections.warlock_invocation_replace_from && selections.warlock_invocation_replace_from!==NO_CHANGE_VALUE && selections.warlock_invocation_replace_to && selections.warlock_invocation_replace_to!==NO_CHANGE_VALUE){
-          replaceOneListValue(classData,["魔能祈唤","invocations"],selections.warlock_invocation_replace_from,selections.warlock_invocation_replace_to,"魔能祈唤");
+          replaceOneListValue(classData,["魔能祈唤","invocations"],selections.warlock_invocation_replace_from,selections.warlock_invocation_replace_to,"魔能祈唤",normalizeInvocationValue);
           removeWarlockInvocationBinding(classData,selections.warlock_invocation_replace_from);
           for(const key of Object.keys(state.charObj.特性?.职业||{}))if(/^魔能祈唤[:：]/.test(key)&&choiceKey(key.replace(/^魔能祈唤[:：]\s*/,''))===choiceKey(selections.warlock_invocation_replace_from))delete state.charObj.特性.职业[key];
           state.charObj.魔能祈唤=pickListU(classData,['魔能祈唤','invocations'],[]);
@@ -16659,10 +17652,15 @@ function levelGrowthPreview(selections={}){
           applyWarlockInvocationBindingsFromSelections(classData,selections);
           pruneWarlockInvocationBindings(classData);
         }
-        if(planClass==="warlock" && !pickListU(classData,["魔能祈唤","invocations"],[]).includes(WARLOCK_TOME_INVOCATION)){
-          removeGrantedSpellEntry(state.charObj,`职业特性: ${WARLOCK_TOME_INVOCATION}`);
+        if(planClass==="warlock"){
+          const curInvs=pickListU(classData,["魔能祈唤","invocations"],[]);
+          if(!hasInvocationByName(curInvs, WARLOCK_TOME_INVOCATION)){
+            removeGrantedSpellEntry(state.charObj,`职业特性: ${WARLOCK_TOME_INVOCATION}`);
+            removeGrantedSpellEntry(state.charObj,"职业特性: 书之魔契");
+          }
+          applyWarlockTomeGrantedSpells();
+          syncWarlockInvocationGrantedSpells(state.charObj, classData);
         }
-        if(planClass==="warlock") applyWarlockTomeGrantedSpells();
         for(const levelReq of [6,7,8,9]){
           const key=`warlock_mystic_${levelReq}`;
           if(Array.isArray(selections[key])&&selections[key].length) pushUnique(classData,["玄奥秘法","mysticArcanum"],selections[key],"玄奥秘法");
