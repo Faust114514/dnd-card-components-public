@@ -148,6 +148,31 @@ installedDirector.entries[movedArtificer.uid].content+='\n个人补充';
 check(directorPlan(installedDirector).find(p=>p.uid===movedArtificer.uid).action===''&&directorPlan(installedDirector,[movedArtificer.uid]).find(p=>p.uid===movedArtificer.uid).action==='keep','keep choice uses the real relocated UID for a personal director rule edit');
 const protectedOldRule={entries:{13:{uid:13,content:directorRules.retiredMonsterRule+' 我的批注'}}};
 check(directorPlan(protectedOldRule).every(p=>p.uid!==13),'personally edited legacy monster instruction is retained');
+const oldDiceTerms=advancement.find(p=>p.uid===10), oldRulesTerms=directorRules.patches.find(p=>p.uid===4);
+const oldCharacterTerms=v18Book.entries[781506];
+const terminologyBook={entries:{
+  4:{uid:4,content:oldRulesTerms.content},10:{uid:10,content:oldDiceTerms.content},
+  950:{uid:950,comment:'个人建卡规范',content:oldCharacterTerms.content,disable:true},
+}};
+const terminologyPlan=(book,kept=[])=>context.planDirectorWorldbook(book,context.planDndWorldbook(book,[oldDiceTerms],kept,[oldCharacterTerms]),directorRules,kept);
+const terminologyRows=terminologyPlan(terminologyBook).filter(p=>[4,10,950].includes(p.uid));
+check(terminologyRows.length===3 && terminologyRows.every(p=>p.action==='replace') &&
+  terminologyRows.find(p=>p.uid===4).content.includes('Cleave (横扫)') &&
+  terminologyRows.find(p=>p.uid===10).content.includes('游说检定') &&
+  terminologyRows.find(p=>p.uid===950).content.includes('流浪者 (Wayfarer)'),
+  'upgrade all three shipped v.21 texts, including a manually inserted character rule at another UID');
+for(const row of terminologyRows)terminologyBook.entries[row.uid].content=row.content;
+check(terminologyPlan(terminologyBook).filter(p=>[4,10,950].includes(p.uid)).every(p=>p.action==='current') &&
+  terminologyBook.entries[950].disable && terminologyBook.entries[950].comment==='个人建卡规范','updated terms are current on recheck and keep the relocated rule settings');
+terminologyBook.entries[950].content+='\n个人备注';
+check(terminologyPlan(terminologyBook).find(p=>p.uid===950).action==='' &&
+  terminologyPlan(terminologyBook,[950]).find(p=>p.uid===950).action==='keep','a custom translated rule still requires a choice, saved under its actual UID');
+delete terminologyBook.entries[950];
+terminologyBook.entries[10].content=oldDiceTerms.previous;
+const fromOlderBook=terminologyPlan(terminologyBook), addedTerms=fromOlderBook.find(p=>p.uid===781506);
+check(fromOlderBook.find(p=>p.uid===10).action==='replace' && addedTerms.action==='add' &&
+  addedTerms.template.content===addedTerms.content && addedTerms.content.includes('流浪者 (Wayfarer)'),
+  'older rules and newly added entries receive the final terminology in one plan');
 const unrelatedTag={entries:Object.fromEntries(patches.map(p=>[p.uid,{uid:p.uid,content:p.content}]))};
 unrelatedTag.entries[6].content+=presence.weak;
 check(context.planDndWorldbook(unrelatedTag,patches).find(p=>p.uid===6).action==='','DM markers in unrelated rules are not ignored');

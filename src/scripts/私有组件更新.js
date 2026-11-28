@@ -231,6 +231,16 @@ function planDirectorWorldbook(book, plan, release, kept) {
       isPersona && removeMode(before) === removeMode(release.previousKonata) ? 'replace' : '';
     rows.set(target, {uid:target, name:template.comment, content, before, action, template:{...template,uid:target}});
   }
+  for (const row of rows.values()) {
+    const uid = row.template?.uid ?? row.uid;
+    if (![4, 10, 781506].includes(uid) || !release.terminology?.[uid]) continue;
+    let content = row.content;
+    for (const [old, next] of release.terminology[uid]) content = content.replace(old, () => next);
+    row.content = content;
+    if (row.template) row.template = {...row.template, content};
+    if (row.before === content) row.action = 'current';
+    else if (row.action === 'current') row.action = 'replace';
+  }
   if (book.entries[13]?.content === release.retiredMonsterRule)
     rows.set(13, {uid:13, name:'移除旧怪物数据提示', before:release.retiredMonsterRule, action:'remove'});
   return [...rows.values()];

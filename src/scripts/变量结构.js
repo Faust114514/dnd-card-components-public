@@ -403,7 +403,7 @@ function normalizeEquipmentItem(item) {
     item.effects = normalizeEffects(item.effects);
 
     const mageArmorDetected = isMageArmorLike(item.name, item.details, item.customData, item.tags);
-    if (mageArmorDetected) {
+    if (mageArmorDetected && item.category !== 'wondrous' && item.category !== 'misc') {
         item.type = 'armor';
         item.category = 'armor';
         item.armorType = 'light';
