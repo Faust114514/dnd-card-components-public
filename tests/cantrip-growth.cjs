@@ -22,7 +22,7 @@ function panel(filename) {
 
 
 const p=panel(path.join(__dirname,'../src/regexes/dnd-levelup-panel.html'));
-p.run('bookInit()');
+p.run("bookInit(); bookConfigure([...bookEnabled,'unearthed-arcana']);");
 
 const read=code=>JSON.parse(JSON.stringify(p.run(code)));
 let checks=0;function check(ok,label){assert.ok(ok,label);checks++;}
@@ -43,7 +43,7 @@ p.run(`
  window.fixtureNames=(id,sub)=>buildSpellOptionsFromSources(fixtureSources(id,sub),{spellLevels:[0]}).map(s=>s.name).filter(n=>!['次级幻象','光亮术','神导术','圣火术',...subclassSpellNames(id,20,{子职业:sub})].includes(n));
 `);
 // Expected ordinary quotas, transcribed from the local translated 2024 tables (artificer: Forge of the Artificer).
-const base={bard:2,cleric:3,druid:2,sorcerer:4,warlock:2,wizard:3};
+const base={psion:2,bard:2,cleric:3,druid:2,sorcerer:4,warlock:2,wizard:3};
 function limit(id,level,sub=''){
  if(base[id])return base[id]+(level>=4?1:0)+(level>=10?1:0);
  if(id==='artificer')return 2+(level>=10?1:0)+(level>=14?1:0);

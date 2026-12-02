@@ -1142,7 +1142,7 @@ const MvuLite = (() => {
   const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
   const entries = v => object(v) ? Object.entries(v) : [];
   let ui = {};
-  const classes = { barbarian:'野蛮人', bard:'吟游诗人', cleric:'牧师', druid:'德鲁伊', fighter:'战士', monk:'武僧', paladin:'圣武士', ranger:'游侠', rogue:'游荡者', sorcerer:'术士', warlock:'魔契师', wizard:'法师', artificer:'奇械师' };
+  const classes = { psion:'灵能使', barbarian:'野蛮人', bard:'吟游诗人', cleric:'牧师', druid:'德鲁伊', fighter:'战士', monk:'武僧', paladin:'圣武士', ranger:'游侠', rogue:'游荡者', sorcerer:'术士', warlock:'魔契师', wizard:'法师', artificer:'奇械师' };
   const list = v => Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[,，、;；\n]/).map(x=>x.trim()).filter(Boolean) : [];
   const join = (...values) => [...new Set(values.flat().filter(v=>v!==undefined && v!==null && String(v).trim()).map(String))].join('；');
   function prune(v) {
@@ -1508,6 +1508,8 @@ function normalizeCantripPreparation(character) {
 
 // Rules are from the translated local PHB 2024, EFA, Exploring Eberron and Ravenloft.
 const RACIAL_MAGIC = {
+  '灵吸裔':{label:'灵吸裔·灵能',cantrips:['法师之手'],spells:[[3,'命令术'],[5,'浮空术']],usage:'每道有环法术各可免费施展一次，长休恢复。'},
+  '蛛化卓尔':{label:'蛛化卓尔·蛛后法术',cantrips:['舞光术'],spells:[[3,'妖火'],[5,'蛛网术']],usage:'每道有环法术各可免费施展一次，长休恢复。'},
   '精灵(卓尔)': {label:'卓尔精灵·精灵血系',cantrips:['舞光术'],spells:[[3,'妖火'],[5,'黑暗术']],usage:'每道种族赠送的一环及以上法术各可免费施展一次，长休恢复，也可使用相应法术位。'},
   '精灵(高等)': {label:'高等精灵·精灵血系',cantrips:['魔法伎俩'],flexible:true,spells:[[3,'侦测魔法'],[5,'迷踪步']],usage:'每道种族赠送的一环及以上法术各可免费施展一次，长休恢复，也可使用相应法术位。'},
   '精灵(木精灵)': {label:'木精灵·精灵血系',cantrips:['德鲁伊伎俩'],spells:[[3,'大步奔行'],[5,'行动无踪']],usage:'每道种族赠送的一环及以上法术各可免费施展一次，长休恢复，也可使用相应法术位。'},
