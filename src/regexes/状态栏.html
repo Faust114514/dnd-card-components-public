@@ -598,7 +598,7 @@ function calculateACDetails(mode = (characterData.acMode || 'auto')) {
     };
     const equippedItems = (characterData.inventory.equipment || []).filter(item => item.isEquipped && isArmorLike(item));
     
-    const baseArmor = equippedItems.find(item => ['light', 'medium', 'heavy'].includes(item.armorType));
+    const baseArmor = characterData.race === '龟人' ? null : equippedItems.find(item => ['light', 'medium', 'heavy'].includes(item.armorType));
     const unarmoredEffect = equippedItems.find(item => isMageArmorEffectItem(item));
     const shield = equippedItems.find(item => item.armorType === 'shield');
     
@@ -675,7 +675,15 @@ function calculateACDetails(mode = (characterData.acMode || 'auto')) {
                 allowShield: true
             }
         ];
+        if (characterData.race === '蜥蜴人' || hasFeature('龙之鳞爪')) options.push({value:13+dexMod+shieldBonus,description:buildSpecialArmorDescription('天生护甲',['13',dexPart,shieldPart(true)]),allowShield:true});
         if (characterData.race === '鲨华鱼人') options.push({value:12+dexMod+shieldBonus,description:buildSpecialArmorDescription('天生护甲',['12',dexPart,shieldPart(true)]),allowShield:true});
+        if (/龟人|Tortle/i.test(characterData.race || '') || hasFeature('天生护甲：龟壳')) {
+            options.push({
+                value: 17 + shieldBonus,
+                description: buildSpecialArmorDescription('龟人自然护甲', ['17', shieldPart(true)]),
+                allowShield: true
+            });
+        }
         if (unarmoredEffect) {
             const effectBase = getArmorBaseValue(unarmoredEffect, 13);
             const effectLabel = (unarmoredEffect.name || '法师护甲').trim();
@@ -726,6 +734,7 @@ function calculateACDetails(mode = (characterData.acMode || 'auto')) {
         if (evaluated) return evaluated;
     }
 
+    if (baseArmor && characterData.race === '蜥蜴人' && 13+dexMod > armorAc+defenseBonus) return {value:13+dexMod+shieldBonus,description:buildSpecialArmorDescription('天生护甲',['13',dexPart,shieldPart(true)]),usingArmor:false};
     if (baseArmor) {
         return {
             value: armorAc + shieldBonus + defenseBonus,
@@ -756,13 +765,6 @@ function calculateACDetails(mode = (characterData.acMode || 'auto')) {
             value: 10 + dexMod + chaModAuto,
             description: buildSpecialArmorDescription('舞蹈学院无甲', ['10', dexPart, chaPartAuto]),
             allowShield: false
-        });
-    }
-    if (/龟人|Tortle/i.test(characterData.race || '') || hasFeature('天生护甲：龟壳')) {
-        autoOptions.push({
-            value: 17 + shieldBonus,
-            description: buildSpecialArmorDescription('龟人自然护甲', ['17', shieldPart(true)]),
-            allowShield: true
         });
     }
     const bestAuto = autoOptions.reduce((acc, cur) => cur.value > acc.value ? cur : acc, autoOptions[0]);
@@ -1508,6 +1510,20 @@ function normalizeCantripPreparation(character) {
 
 // Rules are from the translated local PHB 2024, EFA, Exploring Eberron and Ravenloft.
 const RACIAL_MAGIC = {
+  "鸟羽人":{"label":"鸟羽人·呼风者","cantrips":[],"spells":[[3,"造风术"]],"usage":"从3级开始，你可以施展 造风术Gust of Wind，且无需材料成分。一旦你使用了该特质施展法术，直到完成一次长休前你不能再次使用。你也可以使用你拥有的2环或更高的法术位施展该法术。\n当你使用该特质施展造风术时，智力，感知或魅力是你的施法属性（当你选择该种族时进行决定）。"},
+  "仙灵":{"label":"仙灵·仙灵魔法","cantrips":["德鲁伊伎俩"],"spells":[[3,"妖火"],[5,"变巨术/缩小术"]],"usage":"你知晓德鲁伊伎俩Druidcraft。\n从3级开始，你能用该特质施展妖火Faerie。从5级开始，你能使用该特质施展变巨术/缩小术 Enlarge/Reduce。一旦你使用了该特质施展了妖火或变巨术/缩小术，直到完成一次长休前，你不能再次使用该特质施展那个法术。你也能用你拥有的相应法术环阶的法术位来施展这些法术。\n当你使用该特质施展这些法术时，智力，感知或魅力是你的施法属性（当你选择该种族时进行决定）。"},
+  "气元素裔":{"label":"气元素裔·融入清风","cantrips":["电爪"],"spells":[[3,"羽落术"],[5,"浮空术"]],"usage":"你知晓戏法电爪Shocking Grasp。从3级开始，你可以使用该特质施展羽落术Feather Fall，且无需材料成分。从5级开始，你同样可以使用该特质施展浮空术Levitate，且无需材料成分。一旦你使用了该特质施展了这些法术中的任何一个，直到完成一次长休前，你不能再次使用该特质施展那个法术。你也能用你拥有的相应法术环阶的法术位来施展这些法术。\n当你使用该特质施展这些法术时，智力，感知或魅力是你的施法属性（当你选择该种族时进行决定）。"},
+  "土元素裔":{"label":"土元素裔·混入大地","cantrips":["剑刃防护"],"spells":[[5,"行动无踪"]],"usage":"你知晓戏法剑刃防护Blade Ward。你可以正常地施展该戏法，也可以使用附赠动作施展该戏法等同于你熟练加值次；当你完成一次长休时，你重新获得所有已消耗的附赠施展次数。\n从5级开始，你可以使用该特质施展行动无踪Pass without Trace，且无需材料成分。使用了该特质施展了该法术后，直到你完成长休前都不能再次使用该特质施展该法术。你也能用你拥有的二环或更高环阶的法术位来施展这些法术。\n当你使用该特质施展这些法术时，智力，感知或魅力是你的施法属性（当你选择该种族时进行决定）。"},
+  "火元素裔":{"label":"火元素裔·烈焰之触","cantrips":["燃火术"],"spells":[[3,"燃烧之手"],[5,"火焰刀"]],"usage":"你知晓戏法燃火术Produce Flame。从3级开始，你可以使用该特质施展燃烧之手Burning Hands。从5级开始，你可以使用该特质施展火焰刀Flame Blade，且无需材料成分。使用了此特质施展了燃烧之手或火焰刀后，直到完成一次长休前，你不能再次使用此特质施展那个法术。你也能用你拥有的相应法术环阶的法术位来施展这些法术。\n当你使用该特质施展这些法术时，智力，感知或魅力是你的施法属性（当你选择该种族时进行决定）。"},
+  "水元素裔":{"label":"水元素裔·呼唤波浪","cantrips":["酸液飞溅"],"spells":[[3,"造水术/枯水术"],[5,"水墙术"]],"usage":"你知晓戏法酸液飞溅Acid Splash。从3级开始，你可以使用该特质施展造水术/枯水术Create or Destroy Water。从5级开始，你可以使用该特质施展水墙术Wall of Water，且无需材料成分。一旦你使用了此特质施展了造水/枯水术或水墙术，直到完成一次长休前，你不能再次使用此特质施展那个法术。你也能用你拥有的相应法术环阶的法术位来施展这些法术。\n当你使用该特质施展这些法术时，智力，感知或魅力是你的施法属性（当你选择该种族时进行决定）。"},
+  "灰矮人":{"label":"灰矮人·灰矮人魔法","cantrips":[],"spells":[[3,"变巨术/缩小术"],[5,"隐形术"]],"usage":"从3级开始，你可以使用该特质对你自己施展变巨术/缩小术 Enlarge/reduce，且无需材料成分。从5级开始，你同样可以使用该特质对你自己施展隐形术Invisibility，且无需材料成分。一旦你使用了该特质施展了这些法术中的任何一个，直到完成一次长休前，你不能再次使用该特质施展那个法术。你也能用你拥有的相应法术环阶的法术位来施展这些法术。\n当你使用此特质施展法术时，智力，感知或魅力是你的施法属性（当你选择该种族时进行决定）。"},
+  "地底侏儒":{"label":"地底侏儒·斯涅布力赠礼","cantrips":[],"spells":[[3,"易容术"],[5,"回避侦测"]],"usage":"从3级开始，你可以使用该特质施展易容术Disguise Self。从5级开始，你同样可以使用该特质施展回避侦测Nondetection，且无需材料成分。一旦你使用了该特质施展了这些法术中的任何一个，直到完成一次长休前，你不能再次使用该特质施展那个法术。你也能用你拥有的相应法术环阶的法术位来施展这些法术。\n当你使用此特质施展法术时，智力，感知或魅力是你的施法属性（当你选择该种族时进行决定）。"},
+  "费尔伯格人":{"label":"费尔伯格人·费尔伯格人魔法","cantrips":[],"spells":[[1,"侦测魔法"],[1,"易容术"]],"usage":"你能用本特质施展侦测魔法Detect Magic和易容术 Disguise Self。当你施展这个版本的易容术Disguise Self时，你可以看起来变矮或变高3尺。一旦你使用了该特质施展了这些法术中的任何一个，直到完成一次长休前，你不能再次使用该特质施展那个法术。你也能用你拥有的相应法术环阶的法术位来施展这些法术。\n当你使用此特性施展这些法术时，智力，感知或魅力是你的施法属性（当你选择该种族时进行决定）。"},
+  "蛇人":{"label":"蛇人·巨蛇法术","cantrips":["毒气喷涌"],"spells":[[1,"化兽为友"],[3,"暗示术"]],"usage":"你知晓戏法毒气喷涌Poison Spray。你能够用此特质无限次地施展化兽为友Animal Friendship，不过此法术只能以蛇为目标。自3级起，你还能用此特质施展暗示术Suggestion，不过用此特质施展它后，在你完成一次长休前你都无法再次以此施展该法术；你也能用你拥有的2环以上的法术位来施展该法术。\n当你使用该特质施展这些法术时，智力，感知或魅力是你的施法属性（当你选择该种族时进行决定）。"},
+  "吉斯洋基人":{"label":"吉斯洋基人·吉斯洋基灵能","cantrips":["法师之手"],"spells":[[3,"跳跃术"],[5,"迷踪步"]],"usage":"你知晓戏法法师之手Mage Hand，使用此特质施展此戏法时，这只手是隐形的。\n从3级开始，你可以使用该特质施展跳跃术Jump。从5级开始，你可以使用该特质施展迷踪步Misty Step，且无需材料成分。使用此特质施展了跳跃术或迷踪步后，直到完成一次长休前，你不能再次使用该特质再施展那个法术。你也能用你拥有的相应法术环阶的法术位来施展这些法术。\n当你使用该特质施展这些法术时，智力，感知或魅力是你的施法属性（当你选择该种族时进行决定）。当你使用该特质施展这些法术时，无需法术成分。"},
+  "吉斯泽莱人":{"label":"吉斯泽莱人·吉斯泽莱灵能","cantrips":["法师之手"],"spells":[[3,"护盾术"],[5,"侦测思想"]],"usage":"你知晓戏法法师之手Mage Hand，使用此特质施展此戏法时，这只手是隐形的。\n从3级开始，你可以使用该特质施展护盾术Shield。从5级开始，你可以使用该特质施展侦测思想Detect Thoughts。使用此特质施展了护盾术或侦测思想后，直到你完成一次长休前，你不能再次使用此特质再施展那个法术。你也能用你拥有的相应法术环阶的法术位来施展这些法术。\n当你使用该特质施展这些法术时，智力，感知或魅力是你的施法属性（当你选择该种族时进行决定）。当你使用该特质施展这些法术时，无需法术成分。"},
+  "梭螺鱼人":{"label":"梭螺鱼人·控风操水","cantrips":[],"spells":[[1,"云雾术"],[3,"造风术"],[5,"水上行走"]],"usage":"你可以用此特质施展云雾术Fog Cloud。从3级开始，你能用它施展造风术Gust of Wind，从5级开始，你也能用此特质施展水上行走Water Walk。一旦你使用了该特质施展了这三个法术之一，直到你完成一次长休前，你都不能再次使用此特质施展那个法术。你也能用你拥有的相应法术环阶的法术位来施展这些法术。\n当你使用该特质施展这些法术时，智力，感知或魅力是你的施法属性（当你选择该种族时进行决定）。"},
+
   '灵吸裔':{label:'灵吸裔·灵能',cantrips:['法师之手'],spells:[[3,'命令术'],[5,'浮空术']],usage:'每道有环法术各可免费施展一次，长休恢复。'},
   '蛛化卓尔':{label:'蛛化卓尔·蛛后法术',cantrips:['舞光术'],spells:[[3,'妖火'],[5,'蛛网术']],usage:'每道有环法术各可免费施展一次，长休恢复。'},
   '精灵(卓尔)': {label:'卓尔精灵·精灵血系',cantrips:['舞光术'],spells:[[3,'妖火'],[5,'黑暗术']],usage:'每道种族赠送的一环及以上法术各可免费施展一次，长休恢复，也可使用相应法术位。'},
@@ -1565,7 +1581,7 @@ function applyRacialMagic(character, level, lookup) {
   }
   for (const name of [...info.cantrips,...info.spells]) {
     if (!book[name]) {
-      const s = lookup(name);
+      const s = lookup(name) || (name==='水墙术' ? {"name":"水墙术","nameEN":"Wall of Water","level":3,"school":"塑能","castingTime":"1 动作","range":"60尺","components":"V、S、M（一滴水）","duration":"专注，至多 10 分钟","desc":"你在距离内你能看到的地表的一点上召唤出由水构成的墙体。你可以制造出的墙体长度至多为 30 尺，高度至多为 10 尺，厚度至多为 1 尺。或者你也可以制造出直径至多为 20 尺的环形墙体，高度至多为 20 尺，厚度至多为 1 尺。该墙体将在法术终结时消失。该墙体所在的区域是困难地形。\n任何进入墙体所在空间的远程武器攻击在攻击检定中具有劣势，而穿过墙体到达其目标的火焰效果所造成的火焰伤害将减半。造成寒冷伤害的法术若穿过墙体会令穿过的部分被冻结（至少 5 平方尺的空间被冻结）。每个被冻结的5平方尺的方格具有 AC5 和 15 点生命值。令一块被冻结的区域生命值降为 0 将摧毁它。当一个部分被摧毁时，墙体的水不会填补其位置。","concentration":true,"ritual":false} : null);
       if (!s) throw new Error('未找到种族赠送法术资料：'+name);
       book[name] = {等级:Number(s.level),学派:s.school || '',施法时间:s.castingTime || s.time || '',距离:s.range || '',成分:s.components || '',持续时间:s.duration || '',描述:s.desc || s.details || '',准备中:'always',仪式:!!s.ritual,专注:!!s.concentration,来源:info.label};
     }

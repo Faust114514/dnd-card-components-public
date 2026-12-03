@@ -580,7 +580,7 @@ function calculateACDetails(mode = (characterData.acMode || 'auto')) {
     };
     const equippedItems = (characterData.inventory.equipment || []).filter(item => item.isEquipped && isArmorLike(item));
     
-    const baseArmor = equippedItems.find(item => ['light', 'medium', 'heavy'].includes(item.armorType));
+    const baseArmor = characterData.race === '龟人' ? null : equippedItems.find(item => ['light', 'medium', 'heavy'].includes(item.armorType));
     const unarmoredEffect = equippedItems.find(item => isMageArmorEffectItem(item));
     const shield = equippedItems.find(item => item.armorType === 'shield');
     
@@ -657,7 +657,15 @@ function calculateACDetails(mode = (characterData.acMode || 'auto')) {
                 allowShield: true
             }
         ];
+        if (characterData.race === '蜥蜴人' || hasFeature('龙之鳞爪')) options.push({value:13+dexMod+shieldBonus,description:buildSpecialArmorDescription('天生护甲',['13',dexPart,shieldPart(true)]),allowShield:true});
         if (characterData.race === '鲨华鱼人') options.push({value:12+dexMod+shieldBonus,description:buildSpecialArmorDescription('天生护甲',['12',dexPart,shieldPart(true)]),allowShield:true});
+        if (/龟人|Tortle/i.test(characterData.race || '') || hasFeature('天生护甲：龟壳')) {
+            options.push({
+                value: 17 + shieldBonus,
+                description: buildSpecialArmorDescription('龟人自然护甲', ['17', shieldPart(true)]),
+                allowShield: true
+            });
+        }
         if (unarmoredEffect) {
             const effectBase = getArmorBaseValue(unarmoredEffect, 13);
             const effectLabel = (unarmoredEffect.name || '法师护甲').trim();
@@ -708,6 +716,7 @@ function calculateACDetails(mode = (characterData.acMode || 'auto')) {
         if (evaluated) return evaluated;
     }
 
+    if (baseArmor && characterData.race === '蜥蜴人' && 13+dexMod > armorAc+defenseBonus) return {value:13+dexMod+shieldBonus,description:buildSpecialArmorDescription('天生护甲',['13',dexPart,shieldPart(true)]),usingArmor:false};
     if (baseArmor) {
         return {
             value: armorAc + shieldBonus + defenseBonus,
@@ -738,13 +747,6 @@ function calculateACDetails(mode = (characterData.acMode || 'auto')) {
             value: 10 + dexMod + chaModAuto,
             description: buildSpecialArmorDescription('舞蹈学院无甲', ['10', dexPart, chaPartAuto]),
             allowShield: false
-        });
-    }
-    if (/龟人|Tortle/i.test(characterData.race || '') || hasFeature('天生护甲：龟壳')) {
-        autoOptions.push({
-            value: 17 + shieldBonus,
-            description: buildSpecialArmorDescription('龟人自然护甲', ['17', shieldPart(true)]),
-            allowShield: true
         });
     }
     const bestAuto = autoOptions.reduce((acc, cur) => cur.value > acc.value ? cur : acc, autoOptions[0]);
