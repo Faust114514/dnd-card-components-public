@@ -4455,6 +4455,11 @@ input:not([type="checkbox"]):not([type="radio"]), select, textarea {
                     </div>
                     <div class="grid">
                         <div class="field">
+                            <label for="custom-bg-tool">工具熟练（选或填写一项）</label>
+                            <input type="text" id="custom-bg-tool" list="custom-bg-tools" placeholder="选择已有工具，或输入工具名称" />
+                            <datalist id="custom-bg-tools"></datalist>
+                        </div>
+                        <div class="field">
                             <label for="custom-bg-feat">起源专长</label>
                             <select id="custom-bg-feat" data-dnd-name-search></select>
                         </div>
@@ -7462,6 +7467,10 @@ function renderCustomBgEditor() {
     }
     elements.customBgEditor.style.display = 'block';
     elements.customBgName.value = state.customBg.name;
+    const toolInput = $('custom-bg-tool');
+    const tool = ebCreatorState().eb_background_tool?.[0] || '';
+    if (toolInput.value.trim() !== tool) toolInput.value = tool;
+    if (!creatorBasicsReady()) $('custom-bg-tools').innerHTML = EB_ALL_TOOLS.map(v=>'<option value="'+ebEscape(v)+'"></option>').join('');
     elements.customBgDesc.value = state.customBg.desc;
     elements.customBgFeat.value = state.customBg.feat;
     
@@ -10684,6 +10693,9 @@ function setupEventListeners() {
     });
     
     elements.background.addEventListener('change', e => {
+        if (e.target.value !== state.background && [e.target.value, state.background].includes('自定义')) {
+            delete ebCreatorState().eb_background_tool;
+        }
         state.background = e.target.value;
         state.skills = [];
 
@@ -10714,6 +10726,11 @@ function setupEventListeners() {
         requestRender();
     });
 
+    $('custom-bg-tool').addEventListener('input', e => {
+        const name = e.target.value.trim();
+        ebCreatorState().eb_background_tool = name ? [name] : [];
+        requestRender();
+    });
     elements.customBgName.addEventListener('input', e => { state.customBg.name = e.target.value; requestRender(); });
     elements.customBgDesc.addEventListener('input', e => { state.customBg.desc = e.target.value; requestRender(); });
     elements.customBgFeat.addEventListener('change', e => { state.customBg.feat = e.target.value; requestRender(); });
@@ -14567,7 +14584,8 @@ function renderEberronCreator(){
   const choices=ebCreatorState(),defs=ebCreatorDefs(),owned=ebCreatorFeats();
   const hasEberron = state.class === '奇械师' || EB.species.some(r => r.name === state.species)
     || EB.backgrounds.some(b => b.name === state.background) || owned.some(name => ebFeat(name));
-  root.style.display = hasEberron || defs.length ? '' : 'none';
+  const hasExtensionChoice = defs.some(d=>state.background !== '自定义' || d.key !== 'eb_background_tool');
+  root.style.display = hasEberron || hasExtensionChoice ? '' : 'none';
   const errors=owned.map(n=>ebFeat(n)).filter(Boolean).map(f=>ebPrerequisite(f,state.species,owned,1)).filter(Boolean);
   let html=hasEberron?'<p>勾选的资料书提供以下种族、背景或专长选择。龙纹与黑暗赠礼须用于对应战役，或经 DM 允许移植；黑暗赠礼保留其代价。条件效果由 DM 按原文裁定。</p>':'<p>种族法术的施法属性在一级时决定，升级后继续沿用。种族赠送法术不占职业准备名额。</p>';
   if(state.species==='复生者')choices.eb_race_type||=['类人'];
@@ -14583,6 +14601,12 @@ function renderEberronCreator(){
       const earlier=defs.slice(0,defs.indexOf(d)).filter(x=>x.kind==='tool').flatMap(x=>choices[x.key]||[]);
       const known=new Set([...earlier,...state.skilledFeatSkills,...CLASSES[state.class].proficiencies.filter(v=>EB_ALL_TOOLS.includes(v))]);
       vals=vals.filter(v=>!known.has(v));
+    }
+    if(d.key==='eb_background_tool' && state.background==='自定义'){
+      const tool=choices[d.key]?.[0];
+      $('custom-bg-tools').innerHTML=vals.map(v=>'<option value="'+ebEscape(v)+'"></option>').join('');
+      $('custom-bg-tool').setCustomValidity(d.values.includes(tool) && !vals.includes(tool) ? '该工具已由其他来源选择，请换一项' : '');
+      continue;
     }
     if(d.kind==='integrated')vals=vals.filter(v=>(choices['eb_feat_特使专员_tool']||[]).includes(v)||(choices.eb_race_tool||[]).includes(v)||(choices.eb_background_tool||[]).includes(v)||CLASSES[state.class].proficiencies.includes(v));
     if(d.kind==='note'){
@@ -14621,6 +14645,7 @@ function creatorEberronErrors(){
       if(!d.optional&&!vals.length)errors.push('请填写'+d.label);
     }else if(vals.length!==d.count||new Set(vals).size!==d.count)errors.push('请完成'+d.label+'（不重复选择 '+d.count+' 项）');
   }
+  if(state.background==='自定义' && $('custom-bg-tool').validity.customError) errors.push($('custom-bg-tool').validationMessage);
   if(state.background==='马伦蒂'&&choices.eb_background_equipment?.[0]?.startsWith('A')&&!choices.eb_background_impersonated?.[0]?.trim())errors.push('请填写马伦蒂装备 A 的装备清单');
   return errors;
 }

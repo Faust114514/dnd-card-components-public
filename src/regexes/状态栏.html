@@ -9730,8 +9730,8 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
                           ? `<textarea class="edit-input !h-20" id="edit-weapon-armor-profs" placeholder="使用英文逗号分隔...">${(characterData.proficiencies.weaponAndArmor || []).join(', ')}</textarea>`
                           : `<div class="flex flex-wrap gap-2">${(characterData.proficiencies.weaponAndArmor || []).map(p => `<span class="bg-gray-800 px-3 py-1 rounded-md text-sm">${p}</span>`).join('') || '<p class="text-gray-400 text-sm">无</p>'}</div>`;
                 const toolProfsHtml = isEditing
-                          ? `<textarea class="edit-input !h-20" id="edit-tool-profs" placeholder="使用英文或中文逗号分隔...">${normalizeStringArray(characterData.proficiencies.tools || []).join(', ')}</textarea>`
-                          : `<div class="flex flex-wrap gap-2">${normalizeStringArray(characterData.proficiencies.tools || []).map(p => `<span class="bg-gray-800 px-3 py-1 rounded-md text-sm">${p}</span>`).join('') || '<p class="text-gray-400 text-sm">无</p>'}</div>`;
+                          ? `<textarea class="edit-input !h-20" id="edit-tool-profs" placeholder="使用英文或中文逗号分隔...">${escapeAttr(normalizeStringArray(characterData.proficiencies.tools || []).join(', '))}</textarea>`
+                          : `<div class="flex flex-wrap gap-2">${normalizeStringArray(characterData.proficiencies.tools || []).map(p => `<span class="bg-gray-800 px-3 py-1 rounded-md text-sm">${escapeAttr(p)}</span>`).join('') || '<p class="text-gray-400 text-sm">无</p>'}</div>`;
                 const languagesHtml = isEditing
                           ? `<textarea class="edit-input !h-20" id="edit-languages" placeholder="使用英文或中文逗号分隔...">${normalizeStringArray(characterData.languages || '').join(', ')}</textarea>`
                           : `<div class="flex flex-wrap gap-2">${normalizeStringArray(characterData.languages || '').map(lang => `<span class="bg-gray-800 px-3 py-1 rounded-md text-sm">${lang}</span>`).join('') || '<p class="text-gray-400 text-sm">无</p>'}</div>`;

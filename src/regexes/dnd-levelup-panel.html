@@ -13654,7 +13654,7 @@ const BACKGROUND_TOOLS={
   '狂欢客':['骰子','纸牌','龙棋','三龙牌'],'吸血鬼皈依者':['厨师工具'],'吸血鬼幸存者':['木雕工具']
 };
 function backgroundToolOptions(name){
-  if(BACKGROUND_TOOLS[name])return BACKGROUND_TOOLS[name];
+  if(Object.hasOwn(BACKGROUND_TOOLS,name))return BACKGROUND_TOOLS[name];
   const background=EB.backgrounds.find(b=>b.name===name);
   // Custom backgrounds retain only the player's name in exported characters.
   if(!background)return name?EB_ALL_TOOLS:[];
@@ -15566,7 +15566,7 @@ function growthRule(plan,pending,key,label,kind,values,count=1,extra={}){
   const available=options.filter(o=>!o.disabled).length;
   if(!available){plan.gained.push(label+'：没有可新增的合法选项');return;}
   const needed=Math.min(count,available);
-  plan.req.push({id,kind:'multi',label:`${label}（选${needed}项${extra.mutable?'；'+(extra.timing||'可更换'):''}）`,count:needed,rebuild:true,options,growth:{key,kind,...extra}});
+  plan.req.push({id,kind:extra.allowCustomTool?'text_list':'multi',label:`${label}（选${needed}项${extra.mutable?'；'+(extra.timing||'可更换'):''}）`,count:needed,rebuild:true,options,growth:{key,kind,...extra}});
 }
 function growthFixed(plan,key,label,kind,values){
   growthMeta.set(key,{label,kind});
@@ -15724,7 +15724,7 @@ function growthPlan(plan,pending){
   plan.req=plan.req.filter(r=>r.id!=='book_feature_choices');
   const tools=backgroundToolOptions(state.charObj?.背景);
   if(tools.length===1)growthFixed(plan,'eb_background_tool','背景：工具熟练','tool',tools);
-  else if(tools.length)growthRule(plan,pending,'eb_background_tool','背景：补记工具熟练','tool',tools,1,{recordOwned:true});
+  else if(tools.length)growthRule(plan,pending,'eb_background_tool','背景：补记工具熟练','tool',tools,1,{recordOwned:true,allowCustomTool:tools===EB_ALL_TOOLS && !ARCANA.backgrounds.some(b=>b.name===state.charObj.背景)});
   if(growthMode==='config')for(const [id,level]of Object.entries(state.classLevels||{})){if(level>0)growthClassChoices(plan,pending,id,Number(level),Number(level));}
   else growthClassChoices(plan,pending,plan.classNorm,plan.classTo,plan.classFrom);
   for(const slot of ['asi_or_feat','epic_feat'])if(pending[slot]?.feat&&pending[slot]?.mode!=='asi')growthFeatChoices(plan,pending,pending[slot].feat,slot);
@@ -16690,6 +16690,10 @@ function featDuplicateCheck(name) {
         }).join("");
         return `<div class="req-card" data-kind="multi" data-id="${req.id}" data-count="${req.count}"><label>${esc(req.label)}</label><div class="checklist">${items||"<div class='muted'>无可选项</div>"}</div><div class="hint" id="${req.id}_counter">已选 0 / ${req.count}</div></div>`;
       }
+      if(req.growth?.allowCustomTool){
+        const options=req.options.filter(o=>!o.disabled).map(o=>`<option value="${esc(o.value)}"></option>`).join("");
+        return `<div class="req-card"><label for="${req.id}">${esc(req.label)}</label><input type="text" id="${req.id}" list="${req.id}_tools" value="${esc(state.pending[req.id]?.[0] || '')}" placeholder="选择已有工具，或输入工具名称"><datalist id="${req.id}_tools">${options}</datalist></div>`;
+      }
       if(req.kind==="text_list"){
         const val=Array.isArray(state.pending[req.id])?state.pending[req.id].join("\n"):"";
         return `<div class="req-card"><label>${esc(req.label)}</label><textarea id="${req.id}" placeholder="${esc(req.placeholder||"每行一个条目")}">${esc(val)}</textarea><div class="hint">需填写 ${req.count} 个。</div></div>`;
@@ -16757,6 +16761,13 @@ function featDuplicateCheck(name) {
       document.querySelectorAll("select[data-rebuild='1']").forEach(el=>el.addEventListener("change",()=>{ state.pending=collect(false).selections; state.pending[el.id]=el.value; state.plan=buildPlan(state.pending); renderUI(); }));
       if(!state.plan) return;
       for(const req of state.plan.req){
+        if(req.growth?.allowCustomTool){
+          const field=document.getElementById(req.id);
+          field.addEventListener("input",()=>{
+            const name=field.value.trim();
+            state.pending[req.id]=name ? [name] : [];
+          });
+        }
         if(req.kind==="multi"){
           const boxes=[...document.querySelectorAll(`input[name='${req.id}']`)];
           const counter=document.getElementById(`${req.id}_counter`);
@@ -17021,7 +17032,9 @@ function featDuplicateCheck(name) {
           }
         }
         if(req.kind==="text_list"){
-          const vals=parseListInput(document.getElementById(req.id)?.value||""); out[req.id]=vals;
+          const text=(document.getElementById(req.id)?.value||"").trim();
+          const vals=req.growth?.allowCustomTool ? (text ? [text] : []) : parseListInput(text);
+          out[req.id]=vals;
           if(strict&&!req.optional&&vals.length!==req.count) errors.push(`${req.label} 需要 ${req.count} 项（当前 ${vals.length}）`);
         }
         if(req.kind==="spell_picker"){
