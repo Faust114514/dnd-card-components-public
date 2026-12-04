@@ -17,7 +17,7 @@ window.alert=m=>{throw Error(m)};
 `;
 const bootstrap=String.raw`
 document.addEventListener('DOMContentLoaded',()=>{
- bookInit();renderBookLibrary();renderArcanaLibrary();
+ bookInit();
  document.getElementById('btn-submit').addEventListener('click',applyUpgrade);
  window.fixtureReady=true;
 },{once:true});`;

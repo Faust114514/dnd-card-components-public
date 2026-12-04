@@ -14582,8 +14582,8 @@ function renderEberronCreator(){
   const hasEberron = state.class === '奇械师' || EB.species.some(r => r.name === state.species)
     || EB.backgrounds.some(b => b.name === state.background) || owned.some(name => ebFeat(name));
   const hasExtensionChoice = defs.some(d=>state.background !== '自定义' || d.key !== 'eb_background_tool');
-  root.style.display = hasEberron || hasExtensionChoice ? '' : 'none';
   const errors=owned.map(n=>ebFeat(n)).filter(Boolean).map(f=>ebPrerequisite(f,state.species,owned,1)).filter(Boolean);
+  root.style.display = hasExtensionChoice || errors.length ? '' : 'none';
   let html=hasEberron?'<p>勾选的资料书提供以下种族、背景或专长选择。龙纹与黑暗赠礼须用于对应战役，或经 DM 允许移植；黑暗赠礼保留其代价。条件效果由 DM 按原文裁定。</p>':'<p>种族法术的施法属性在一级时决定，升级后继续沿用。种族赠送法术不占职业准备名额。</p>';
   if(state.species==='复生者')choices.eb_race_type||=['类人'];
   for(const d of defs){
@@ -14616,7 +14616,6 @@ function renderEberronCreator(){
     for(let n=0;n<d.count;n++)html+='<select'+(featChoice?' id="'+d.key+'-'+n+'" data-dnd-name-search="'+ebEscape(d.label)+'"':'')+' style="min-width:150px;max-width:100%" data-eb="'+ebEscape(d.key)+'" data-index="'+n+'"><option value="">请选择</option>'+vals.map(v=>'<option value="'+ebEscape(v)+'"'+(choices[d.key][n]===v?' selected':'')+'>'+ebEscape(featChoice?creatorFeatLabel(v):v)+'</option>').join('')+'</select>';
     html+='</div></div>';
   }
-  for(const f of owned.map(ebFeat).filter(f=>f && f.sourceBook!=='ravenloft'))html+='<details><summary>'+ebEscape(f.name)+' · '+ebBook(f.sourceBook)+'</summary><p>'+ebEscape(f.description)+'</p></details>';
   if(errors.length)html+='<p style="color:#ff9c88">'+errors.map(ebEscape).join('<br>')+'</p>';
   root.querySelector('.section-content').innerHTML=html;
   root.querySelectorAll('[data-eb]').forEach(el=>el.addEventListener('change',()=>{choices[el.dataset.eb][Number(el.dataset.index||0)]=el.value;requestRender();}));
