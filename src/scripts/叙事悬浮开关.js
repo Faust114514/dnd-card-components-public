@@ -1,4 +1,4 @@
-// Card-local Tavern Helper script. Uses the selected card's primary worldbook.
+// Card-local Tavern Helper script. Custom house rules belong to the current chat's bound worldbook.
 (() => {
   const host = window.top, doc = host.document, NS = '__dndNarrativeControls';
   host[NS]?.dispose();
@@ -9,13 +9,16 @@
     return fn;
   };
   const owner = ctx().characterId, group = ctx().groupId;
-  const identity = () => JSON.stringify([ctx().characterId, ctx().groupId, ctx().getCurrentChatId?.() || ctx().chatId]);
+  const chatId = () => ctx().getCurrentChatId?.() || ctx().chatId;
+  const identity = () => JSON.stringify([ctx().characterId, ctx().groupId, chatId()]);
+  const chatBookName = () => chatId() ? api('getChatWorldbookName')('current') : null;
   const presetName = () => ctx().mainApi === 'openai' ? api('getLoadedPresetName')() : '';
   const matching = name => name.startsWith('【DND】浮士德预设v');
   const STORE = 'dnd_setup_flow', POS = 'dnd-narrative-orb-position';
   const HOUSE_NAME = '[房规] 玩家自定义';
   const houseEntry = entries => entries.find(entry => entry.name === HOUSE_NAME);
   const houseText = entry => entry ? entry.content.replace(/^<玩家自定义房规>\n([\s\S]*)\n<\/玩家自定义房规>$/, '$1') : '';
+  const oldHouseRule = entries => entries.find(e => e.name === HOUSE_NAME && /^<玩家自定义房规>\n[\s\S]*\n<\/玩家自定义房规>$/.test(e.content));
   const features = [
     {key: 'module', name: '玩模组', uid: 12, tag: '模组主持规则', prompt: 'dnd-cot-module-v01'},
     {key: 'combat', name: '战斗检查', uid: 781428, tag: '战斗准则', prompt: 'dnd-cot-combat-v01'},
@@ -72,11 +75,11 @@
     <svg viewBox="0 0 32 32" fill="none" stroke="#e2c58b" stroke-width="1.4" aria-hidden="true"><path d="M16 2 29 10v13L16 30 3 23V10Z M16 2 9 20h14L16 2M3 10l6 10-6 3m26-13-6 10 6 3M9 20l7 10 7-10M3 10h26"/></svg>
   </button>
   <section class="dnc-panel" id="dnc-panel" role="dialog" aria-labelledby="dnc-title" hidden>
-    <div class="dnc-head"><div><div class="dnc-version">DND · VF.0.6.25</div><h2 id="dnc-title">冒险设置</h2></div><button class="dnc-close" type="button" aria-label="关闭面板">×</button></div>
+    <div class="dnc-head"><div><div class="dnc-version">DND · VF.0.6.26</div><h2 id="dnc-title">冒险设置</h2></div><button class="dnc-close" type="button" aria-label="关闭面板">×</button></div>
     <div class="dnc-badge"></div>
     <div class="dnc-tabs" role="tablist" aria-label="设置分类"><button type="button" role="tab" id="dnc-tab-functional" aria-controls="dnc-functional" aria-selected="true" tabindex="0">功能</button><button type="button" role="tab" id="dnc-tab-personal" aria-controls="dnc-personal" aria-selected="false" tabindex="-1">个性化</button><button type="button" role="tab" id="dnc-tab-house" aria-controls="dnc-house" aria-selected="false" tabindex="-1">房规</button></div>
-    ${['functional','personal','house'].map(group => `<div id="dnc-${group}" role="tabpanel" aria-labelledby="dnc-tab-${group}" tabindex="0" ${group !== 'functional' ? 'hidden' : ''}>${features.filter(f => (f.group || 'functional') === group).map(f => `<div class="dnc-row" data-feature="${f.key}"><div class="dnc-line"><span class="dnc-label">${f.name}</span><div class="dnc-options" role="group" aria-label="${f.name}">${(f.key === 'advancement' ? [['XP','XP'],['里程碑','里程碑']] : f.key === 'opening' ? [['auto','自动'],['on','开'],['off','关']] : [['on','开'],['off','关']]).map(([v,t]) => `<button type="button" data-value="${v}" aria-pressed="false" disabled>${t}</button>`).join('')}</div></div>${f.detail ? `<div class="dnc-detail">${f.detail}</div>` : ''}<div class="dnc-detail dnc-state">读取中…</div></div>`).join('')}${group === 'house' ? `<div class="dnc-row"><label class="dnc-label" for="dnc-house-input">自定义房规</label><div class="dnc-detail">保存后供 AI 使用；清空并保存可停用。</div><textarea id="dnc-house-input" class="dnc-house-input" rows="6" placeholder="输入你们约定的房规…" disabled></textarea><div class="dnc-detail dnc-house-state" role="status"></div><div class="dnc-house-actions"><button type="button" class="dnc-house-revert" disabled>撤销修改</button><button type="button" class="dnc-house-save" disabled>保存房规</button></div></div>` : ''}</div>`).join('')}
-    <p class="dnc-note">预设开关需在酒馆保存预设才能长期保留。房规保存到当前主世界书，共用这本书的聊天也会生效。</p>
+    ${['functional','personal','house'].map(group => `<div id="dnc-${group}" role="tabpanel" aria-labelledby="dnc-tab-${group}" tabindex="0" ${group !== 'functional' ? 'hidden' : ''}>${features.filter(f => (f.group || 'functional') === group).map(f => `<div class="dnc-row" data-feature="${f.key}"><div class="dnc-line"><span class="dnc-label">${f.name}</span><div class="dnc-options" role="group" aria-label="${f.name}">${(f.key === 'advancement' ? [['XP','XP'],['里程碑','里程碑']] : f.key === 'opening' ? [['auto','自动'],['on','开'],['off','关']] : [['on','开'],['off','关']]).map(([v,t]) => `<button type="button" data-value="${v}" aria-pressed="false" disabled>${t}</button>`).join('')}</div></div>${f.detail ? `<div class="dnc-detail">${f.detail}</div>` : ''}<div class="dnc-detail dnc-state">读取中…</div></div>`).join('')}${group === 'house' ? `<div class="dnc-row"><label class="dnc-label" for="dnc-house-input">自定义房规</label><div class="dnc-detail">保存到当前聊天的世界书后供 AI 使用；清空并保存可停用。</div><textarea id="dnc-house-input" class="dnc-house-input" rows="6" placeholder="输入你们约定的房规…" disabled></textarea><div class="dnc-detail dnc-house-state" role="status"></div><div class="dnc-house-actions"><button type="button" class="dnc-house-import" hidden>载入旧房规</button><button type="button" class="dnc-house-revert" disabled>撤销修改</button><button type="button" class="dnc-house-save" disabled>保存房规</button></div></div>` : ''}</div>`).join('')}
+    <p class="dnc-note">预设开关需在酒馆保存预设才能长期保留。自定义房规随当前聊天绑定的世界书读取。</p>
     <div class="dnc-status" role="status" aria-live="polite"></div>
     <button class="dnc-refresh" type="button">刷新状态</button>
     <button class="dnc-update" type="button">组件更新</button>
@@ -94,12 +97,14 @@
   }
   async function read() {
     const start = {key: identity(), name: presetName(), mainApi: ctx().mainApi, book: currentBook()};
-    if (!start.book) throw Error('当前角色没有绑定主世界书');
-    const entries = await api('getWorldbook')(start.book); check(start, true);
+    const entries = start.book ? await api('getWorldbook')(start.book) : []; check(start, true);
+    const chatBook = chatBookName();
+    const rule = chatBook && chatBook !== start.book ? houseEntry(await api('getWorldbook')(chatBook)) : null;
     const vars = await api('getVariables')({type: 'chat'}); check(start, true);
     // Never read another preset's contents, including non-chat-completion backends.
     const preset = matching(start.name) ? api('getPreset')('in_use') : null;
-    return {...start, entries, vars, preset};
+    if (chatBookName() !== chatBook) throw Error('聊天世界书已切换，请刷新');
+    return {...start, entries, vars, preset, chatBook, rule};
   }
   function render() {
     if (disposed) return;
@@ -147,11 +152,15 @@
         button.setAttribute('aria-pressed', String(button.dataset.value === selected));
       }
     }
-    const rule = state && houseEntry(state.entries), dirty = !!houseDraft && houseInput.value !== houseDraft.text;
-    houseInput.disabled = locked;
-    root.querySelector('.dnc-house-save').disabled = locked || (!houseInput.value.trim() && !rule);
+    const rule = state?.rule, dirty = !!houseDraft && houseInput.value !== houseDraft.text;
+    const shared = !!state?.chatBook && state.chatBook === state.book;
+    houseInput.disabled = locked || shared || !chatId();
+    const importOld = root.querySelector('.dnc-house-import');
+    importOld.hidden = !state || !oldHouseRule(state.entries) || !!rule?.content || !!houseInput.value;
+    importOld.disabled = houseInput.disabled;
+    root.querySelector('.dnc-house-save').disabled = houseInput.disabled || (!houseInput.value.trim() && !rule);
     root.querySelector('.dnc-house-revert').disabled = locked || !dirty;
-    root.querySelector('.dnc-house-state').textContent = dirty ? '有未保存的修改' : !state ? '读取中…' : !rule ? '尚未保存房规' : rule.enabled && rule.content.trim() ? '已保存 · 启用中' : '已保存 · 已停用';
+    root.querySelector('.dnc-house-state').textContent = shared ? '当前聊天绑定了角色主书。请先为此聊天单独绑定一本世界书。' : !chatId() ? '请先打开聊天' : dirty ? '有未保存的修改' : !state ? '读取中…' : !rule ? '尚未保存房规' : rule.enabled && rule.content.trim() ? '已保存 · 启用中' : '已保存 · 已停用';
     root.querySelector('.dnc-refresh').disabled = writing;
     placePanel();
   }
@@ -162,10 +171,21 @@
     try {
       const next = await read();
       if (disposed || token !== serial) return;
-      if (!houseDraft || houseDraft.key !== next.key || houseDraft.book !== next.book || houseInput.value === houseDraft.text) {
-        const entry = houseEntry(next.entries);
+      // Older cards injected this tagged entry into every chat using the character book.
+      const legacy = oldHouseRule(next.entries);
+      if (legacy?.enabled && !writing && !isGenerating()) {
+        await api('updateWorldbookWith')(next.book, entries => {
+          check(next);
+          const live = oldHouseRule(entries);
+          if (live?.uid === legacy.uid) live.enabled = false;
+          return entries;
+        }, {render: 'debounced'});
+        if (disposed || token !== serial) return;
+      }
+      if (!houseDraft || houseDraft.key !== next.key || houseDraft.book !== next.chatBook || houseInput.value === houseDraft.text) {
+        const entry = next.rule;
         houseInput.value = houseText(entry);
-        houseDraft = {key: next.key, book: next.book, text: houseInput.value, content: entry?.content};
+        houseDraft = {key: next.key, book: next.chatBook, text: houseInput.value, content: entry?.content};
       }
       state = next; render();
     } catch (error) {
@@ -180,27 +200,49 @@
     writing = true; status.textContent = '正在保存房规…'; render();
     try {
       check(start);
-      const before = await read(); check(start);
-      const entry = houseEntry(before.entries);
+      let book = draft.book;
+      const checkBinding = () => {
+        check(start);
+        if (!chatId() || chatBookName() !== book || (book && book === start.book)) throw Error('聊天世界书已切换，请重新载入房规');
+      };
+      checkBinding();
+      if (!book) {
+        if (!enabled) return;
+        // Bind only after creation finishes and the originating chat is still selected.
+        const base = 'DND 房规 - ' + String(chatId()).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 80);
+        const name = api('getWorldbookNames')().includes(base) ? base + ' - ' + Date.now() : base;
+        if (!await api('createWorldbook')(name)) throw Error('未能创建聊天世界书');
+        checkBinding();
+        draft.book = name;
+        try {
+          await api('rebindChatWorldbook')('current', name);
+        } finally {
+          if (identity() === start.key && !chatBookName()) draft.book = null;
+        }
+        book = name;
+        checkBinding();
+      }
+      const entry = houseEntry(await api('getWorldbook')(book));
+      checkBinding();
       if (entry?.content !== draft.content) throw Error('房规已在别处修改。请先复制当前输入，再点“撤销修改”载入最新内容');
       if (entry) {
-        await api('updateWorldbookWith')(start.book, entries => {
-          check(start);
+        await api('updateWorldbookWith')(book, entries => {
+          checkBinding();
           const live = entries.find(item => item.uid === entry.uid);
           if (!live || live.content !== draft.content) throw Error('房规已变化，请重新载入后保存');
           live.content = content; live.enabled = enabled;
           return entries;
         }, {render: 'debounced'});
       } else if (enabled) {
-        await api('createWorldbookEntries')(start.book, [{name: HOUSE_NAME, content, enabled: true,
+        await api('createWorldbookEntries')(book, [{name: HOUSE_NAME, content, enabled: true,
           strategy: {type: 'constant', keys: [], keys_secondary: {logic: 'and_any', keys: []}, scan_depth: 'same_as_global'},
           position: {type: 'at_depth', role: 'system', depth: 0, order: 90}, probability: 100,
           recursion: {prevent_incoming: true, prevent_outgoing: true, delay_until: null},
           effect: {sticky: null, cooldown: null, delay: null}}], {render: 'debounced'});
       }
       check(start);
-      const after = await read(); check(start);
-      const saved = houseEntry(after.entries);
+      const after = await read(); checkBinding();
+      const saved = after.rule;
       if (saved?.content !== content || saved.enabled !== enabled) throw Error('保存后读回不一致，请刷新核对');
       houseDraft = null; state = after;
       status.textContent = enabled ? '自定义房规已保存并启用' : '自定义房规已清空并停用';
@@ -371,6 +413,10 @@
   listen(root.querySelector('.dnc-refresh'), 'click', () => {status.textContent = ''; void refresh();});
   listen(houseInput, 'input', () => {status.textContent = ''; render();});
   listen(root.querySelector('.dnc-house-save'), 'click', () => void saveHouseRules());
+  listen(root.querySelector('.dnc-house-import'), 'click', () => {
+    houseInput.value = houseText(oldHouseRule(state.entries));
+    status.textContent = '已载入旧房规，保存后对当前聊天生效'; render();
+  });
   listen(root.querySelector('.dnc-house-revert'), 'click', () => {houseDraft = null; status.textContent = ''; void refresh();});
   listen(root.querySelector('.dnc-update'), 'click', () => {
     if (host.__dndPrivateUpdates) host.__dndPrivateUpdates.open();
@@ -392,7 +438,11 @@
   }
   observe('GENERATION_STARTED', (_type, _options, dry) => {if (!dry) {generating = true; render();}});
   for (const name of ['GENERATION_ENDED', 'GENERATION_STOPPED']) observe(name, () => {generating = false; void refresh();});
-  for (const name of ['CHAT_CHANGED', 'OAI_PRESET_CHANGED_AFTER', 'PRESET_CHANGED', 'WORLDINFO_UPDATED', 'WORLDINFO_SETTINGS_UPDATED', 'CONNECTION_PROFILE_LOADED']) observe(name, () => {state = null; render(); void refresh();});
+  observe('CHAT_CHANGED', () => {
+    if (houseDraft?.key !== identity()) {houseDraft = null; houseInput.value = ''; status.textContent = '';}
+    state = null; render(); void refresh();
+  });
+  for (const name of ['OAI_PRESET_CHANGED_AFTER', 'PRESET_CHANGED', 'WORLDINFO_UPDATED', 'WORLDINFO_SETTINGS_UPDATED', 'CONNECTION_PROFILE_LOADED']) observe(name, () => {state = null; render(); void refresh();});
   function dispose() {
     if (disposed) return;
     disposed = true; serial++; removers.forEach(fn => fn()); root.remove();
