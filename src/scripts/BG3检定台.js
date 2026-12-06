@@ -1062,7 +1062,12 @@
   function sendOrFillChat(text, autoSend) {
     const ta = doc.getElementById('send_textarea') || doc.querySelector('textarea#send_textarea');
     if (ta) {
-      ta.value = text;
+      if (autoSend || !ta.value) {
+        ta.value = text;
+      } else {
+        const separator = ta.value.endsWith('\n') ? '' : '\n';
+        ta.value += separator + text;
+      }
       ta.dispatchEvent(new Event('input', { bubbles: true }));
       ta.focus();
       if (autoSend) {
