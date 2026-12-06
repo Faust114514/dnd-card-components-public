@@ -1083,7 +1083,9 @@
     const actor = party.find((p) => p.name === actorName || p.id === actorName || p.name.includes(actorName) || actorName.includes(p.name)) || party[0] || null;
     const skillInfo = resolveSkillInfo(spec.skill || '属性检定');
     const dc = Math.max(5, Math.min(35, Number(spec.dc) || 12));
-    const baseAdv = /优势|adv/i.test(String(spec.adv || '')) ? 'adv' : (/劣势|dis/i.test(String(spec.adv || '')) ? 'dis' : 'normal');
+    const optionMode = String(spec.adv || '').trim();
+    const mode = optionMode.match(/优势|劣势|\b(?:disadvantage|advantage|dis|adv)\b/i)?.[0] || '';
+    const baseAdv = /^(劣势|dis)/i.test(mode) ? 'dis' : (/^(优势|adv)/i.test(mode) ? 'adv' : 'normal');
     const desc = String(spec.desc || '').trim();
     const { preBuffs, postBuffs, hasHalflingLuck, hasReliableTalent } = scanPartyBuffs(actor, party, skillInfo);
     const portraitUrl = host.__dndPortraitVault?.get?.(actor?.id || actorName, actor?.name || actorName) || actor?.legacyPortrait || '';
@@ -1233,13 +1235,27 @@
         : ('d20=' + rolled.chosen);
       const relNote = rolled.reliableTriggered ? '(可靠才能保底10)' : '';
       const bonusStr = rolled.bonusRolls.map((br) => ' + ' + br.label + '(+' + br.val + ')').join('');
+      const advantageSources = preBuffs.filter(b => b.adv && selectedPre.has(b.id)).map(b =>
+        b.id === 'equip_tag_adv' ? b.note : b.label + '（' + b.source + '）');
+      const sourceNotes = [];
+      const rerolls = [...rolled.usedPost.values()].filter(b => b.type === 'reroll');
+      const initial = rerolls.length ? '初掷' : '';
+      const optionSource = /^(普通|优势|劣势|adv(?:antage)?|dis(?:advantage)?)$/i.test(optionMode)
+        ? '检定选项' : '检定选项（' + optionMode + '）';
+      if (baseAdv === 'adv') advantageSources.unshift(optionSource);
+      if (advantageSources.length) sourceNotes.push(initial + '优势来源：' + advantageSources.join('、'));
+      if (baseAdv === 'dis') {
+        sourceNotes.push(initial + '劣势来源：' + optionSource);
+        if (advantageSources.length) sourceNotes.push('优势与劣势抵消，' + initial + '按普通检定');
+      }
+      if (rerolls.length) sourceNotes.push('重投来源：' + rerolls.map(b => b.label).join('、'));
       const costList = rolled.costs.filter(Boolean);
       const costStr = costList.length ? ('｜资源消耗：' + costList.join('、')) : '';
       const strictFailNote = v.ok ? '' : '｜硬性裁决：失败就是失败，严禁以“带代价妥协/部分成功”名义把失败强行说成成功';
       const actionHeader = desc ? (actorName + '尝试【' + desc + '】\n') : '';
       return actionHeader + '[BG3真随机检定已锁定] ' + actorName + ' · ' + skillInfo.name + ' (DC ' + dc + ')：' +
         rollPart + relNote + ' + 基础(' + (rolled.baseMod >= 0 ? '+' : '') + rolled.baseMod + ')' + bonusStr +
-        ' = 总计 ' + rolled.total + ' → ' + v.label + costStr + strictFailNote;
+        ' = 总计 ' + rolled.total + ' → ' + v.label + sourceNotes.map(note => '｜' + note).join('') + costStr + strictFailNote;
     }
 
     function renderRolledResult() {
@@ -1272,7 +1288,7 @@
           btn.onclick = () => {
             const rb = availableRescues.find((x) => x.id === btn.dataset.rescueId);
             if (!rb) return;
-            rolled.usedPost.add(rb.id);
+            rolled.usedPost.set(rb.id, rb);
             if (rb.type === 'reroll') {
               const nr = csprngInt(20);
               rolled.r1 = nr;
@@ -1345,7 +1361,7 @@
         if (b.costText) costs.push(b.costText);
       }
       const total = chosen + base.mod + bonusRolls.reduce((s, x) => s + x.val, 0);
-      rolled = { r1, r2, rawChosen, chosen, reliableTriggered, effectiveAdv: effAdv, baseMod: base.mod, bonusRolls, total, costs, usedPost: new Set() };
+      rolled = { r1, r2, rawChosen, chosen, reliableTriggered, effectiveAdv: effAdv, baseMod: base.mod, bonusRolls, total, costs, usedPost: new Map() };
 
       const rollNums = r2 == null ? [r1] : [r1, r2];
       activeD20.rollTo(rollNums, chosenIdx, () => {
