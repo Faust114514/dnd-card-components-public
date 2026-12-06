@@ -7046,10 +7046,19 @@ li.lu-feat-open .lu-feat-desc {
       if(classId==="bard")for(const r of req.filter(r=>r.id==="bard_cantrip_replace_to")){r.spellClass="吟游诗人";r.spellSources=["吟游诗人"];}
 
       if(classId==="sorcerer"){
-        const currentMetamagic=pickListU(classData,["超魔法","metamagic"],[]);
+        const currentMetamagic=pickListU(classData,["超魔法","metamagic","超魔"],[]);
+        const options=METAMAGIC_OPTIONS.filter(name=>!currentMetamagic.some(known=>choiceKey(known)===choiceKey(name))).map(name=>({value:name,label:name}));
         const metaGain=toInt(getRuleTableValue(def.metamagicGains||{},to,0),0);
         if(metaGain>0){
-          req.push({id:"sorcerer_metamagic_pick",kind:"multi",label:`选择超魔法（需 ${metaGain} 项）`,count:metaGain,options:METAMAGIC_OPTIONS.filter((x)=>!currentMetamagic.includes(x)).map((x)=>({value:x,label:x}))});
+          req.push({id:"sorcerer_metamagic_pick",kind:"multi",label:`选择超魔法（需 ${metaGain} 项）`,count:metaGain,rebuild:true,options});
+        }
+        if(currentMetamagic.length){
+          req.push({id:"sorcerer_metamagic_replace_from",kind:"single",label:"超魔法：升级替换 1 项（可选）",rebuild:true,
+            options:[{value:NO_CHANGE_VALUE,label:"不替换超魔法"},...currentMetamagic.map(name=>({value:name,label:name}))]});
+          if(currentMetamagic.includes(pending.sorcerer_metamagic_replace_from)){
+            req.push({id:"sorcerer_metamagic_replace_to",kind:"single",label:"换成哪项超魔法",rebuild:true,
+              options:[{value:"",label:"请选择新的超魔法"},...options]});
+          }
         }
       }
       if(classId==="warlock"){
@@ -16532,7 +16541,7 @@ function choiceDomain(req) {
   if(id==='wizard_scholar_skill'||/_expertise_pick$/.test(id))return 'expertise';
   if(id==='bm_skill')return 'skill';
   if(id==='bm_tool')return 'tool';
-  if(id==='sorcerer_metamagic_pick')return 'metamagic';
+  if(id==='sorcerer_metamagic_pick'||id==='sorcerer_metamagic_replace_to')return 'metamagic';
   if(id==='warlock_invocation_pick'||id==='warlock_invocation_replace_to')return 'invocation';
   // Preparation, mastery, signature spells and replacement-from selectors intentionally select owned spells.
   if(req?.kind==='spell_picker'&&!/prepared_pick|replace_from/.test(id)) {
@@ -16548,7 +16557,7 @@ function choiceDomain(req) {
 function ownedChoices(domain) {
   const out=new Set();
   const add=v=>{ for(const x of (Array.isArray(v)?v:typeof v==='string'?v.split(/[,，、;；\n]/):[]))if(choiceKey(x))out.add(choiceKey(x)); };
-  const keys={feat:['专长','feats','传奇恩惠','epicBoons'],mastery:['武器精通','weaponMasteries'],style:['战斗风格','fightingStyles'],maneuver:['战技','maneuvers'],expertise:['专精技能','expertise'],metamagic:['超魔法','metamagic'],invocation:['魔能祈唤','invocations']}[domain]||[];
+  const keys={feat:['专长','feats','传奇恩惠','epicBoons'],mastery:['武器精通','weaponMasteries'],style:['战斗风格','fightingStyles'],maneuver:['战技','maneuvers'],expertise:['专精技能','expertise'],metamagic:['超魔法','metamagic','超魔'],invocation:['魔能祈唤','invocations']}[domain]||[];
   const featChoiceKey={style:'feat_战斗学徒_choice',invocation:'feat_魔能导师_choice',metamagic:'feat_超魔法导师_choice'}[domain];
   if(featChoiceKey)add(state.charObj?.成长选择?.[featChoiceKey]);
   function visit(v) {
@@ -17803,7 +17812,10 @@ function levelGrowthPreview(selections={}){
         if(planClass==="druid"&&selections.druid_elemental_fury) setByKnownKey(classData,["elementalFuryChoice"],selections.druid_elemental_fury,"elementalFuryChoice");
         if(Array.isArray(selections.paladin_blessed_cantrips)&&selections.paladin_blessed_cantrips.length) pushUnique(classData,["戏法","cantrips"],selections.paladin_blessed_cantrips,"戏法");
         if(Array.isArray(selections.ranger_druidic_cantrips)&&selections.ranger_druidic_cantrips.length) pushUnique(classData,["戏法","cantrips"],selections.ranger_druidic_cantrips,"戏法");
-        if(Array.isArray(selections.sorcerer_metamagic_pick)&&selections.sorcerer_metamagic_pick.length) pushUnique(classData,["超魔法","metamagic"],selections.sorcerer_metamagic_pick,"超魔法");
+        if(Array.isArray(selections.sorcerer_metamagic_pick)&&selections.sorcerer_metamagic_pick.length) pushUnique(classData,["超魔法","metamagic","超魔"],selections.sorcerer_metamagic_pick,"超魔法");
+        if(planClass==="sorcerer" && selections.sorcerer_metamagic_replace_to){
+          replaceOneListValue(classData,["超魔法","metamagic","超魔"],selections.sorcerer_metamagic_replace_from,selections.sorcerer_metamagic_replace_to,"超魔法");
+        }
         if(Array.isArray(selections.warlock_invocation_pick)&&selections.warlock_invocation_pick.length) pushUnique(classData,["魔能祈唤","invocations"],selections.warlock_invocation_pick,"魔能祈唤");
         if(planClass==="warlock" && selections.warlock_invocation_replace_from && selections.warlock_invocation_replace_from!==NO_CHANGE_VALUE && selections.warlock_invocation_replace_to && selections.warlock_invocation_replace_to!==NO_CHANGE_VALUE){
           replaceOneListValue(classData,["魔能祈唤","invocations"],selections.warlock_invocation_replace_from,selections.warlock_invocation_replace_to,"魔能祈唤",normalizeInvocationValue);
@@ -17954,6 +17966,7 @@ function legacyFeatPlan(name,plan,pending){
     const style=name==='战斗学徒',keys=style?['战斗风格','fightingStyles']:['超魔法','超魔','metamagic'];
     const known=Object.values(state.classDataMap||{}).flatMap(d=>pickListU(d,keys,[]));
     for(const id of (style?['init_style','champion_style','fighter_style_pick','paladin_style_pick','ranger_style_pick']:['sorcerer_metamagic_pick']))known.push(...growthList(pending[id]));
+    if(!style&&pending.sorcerer_metamagic_replace_from&&pending.sorcerer_metamagic_replace_from!==NO_CHANGE_VALUE)known.push(...growthList(pending.sorcerer_metamagic_replace_to));
     pick('choice',style?'战斗风格':'超魔法','config',(style?FIGHTING_STYLE_FEATS:METAMAGIC_OPTIONS).filter(v=>!known.some(k=>choiceKey(k)===choiceKey(v))),style?1:2,{mutable:asi,timing:'获得属性值提升特性时可更换一项'});
   }
   if(name==='魔能导师'){
