@@ -344,9 +344,21 @@ async function shot(name){const r=await send('Page.captureScreenshot',{format:'p
   await wait('document.querySelector("[data-dmr-legend-status]").textContent.includes("fixture save failure")');
   await check('!__dndModuleRunner.getState().battleOverride?.customField&&JSON.stringify(vars.dnd_module_state.battleOverride)===oldOverride','failed custom battlefield save keeps the original view and state');
   await click(customSelector);await wait('!!vars.dnd_module_state.battleOverride?.customField');
+  await run("{window.customMessages=JSON.stringify(context.chat);context.saveChat=async()=>{};const b=__dndModuleRunner.getBattleState();__dndModuleRunner.commitManualBattleState('局部地图轮次', {...b,round:4})}");
+  await check('__dndModuleRunner.getState().battleOverride.customField && __dndModuleRunner.getBattleState().round===4 && JSON.stringify(context.chat)===customMessages','manual roster edits keep the local battlefield and official chat coordinates separate');
   await run(`const runner=__dndModuleRunner;const state=runner.getState();const map=runner.getAdventure().maps.find(m=>m.id===state.currentMapId);const target=map.rooms.find(r=>r.id!==state.currentRoomId&&!r.isStoryNode);runner.movePartyToRoom(target.id,map.id)`);
   await wait('!vars.dnd_module_state.battleOverride?.customField');
   await check('!__dndModuleRunner.getBattleMapContext()?.title?.includes("第二次战场")&&__dndModuleRunner.getBattleState().units.some(u=>u.id===changedName&&u.hp.cur===oldHp-1)','moving to another room clears custom terrain and preserves the current roster');
+  await run("window.rosterSource='<content>桥边交战。</content><battle-delta>\\n@start\\n@map | title:石桥 | size:160,120\\n甲 | hp:8/10 | pos:10,10 | att:0 | next\\n乙 | hp:9/10 | pos:70,50 | att:2\\n</battle-delta>';context.chat=[{mes:rosterSource,swipe_id:0,swipes:[rosterSource,'另一条回复']}];vars.dnd_module_state.battleOverride=null;emit('chat')");
+  await wait('__dndModuleRunner.getBattleState().units.some(u=>u.id==="甲")');
+  await run("{const b=__dndModuleRunner.getBattleState();__dndModuleRunner.commitManualBattleState('移除乙', {...b,round:3,units:b.units.filter(u=>u.id==='甲').map(u=>({...u,hp:{cur:4,max:10}}))})}");
+  await check('context.chat[0].mes.startsWith(rosterSource)&&context.chat[0].mes.includes("dnd-roster")&&context.chat[0].swipes[0]===context.chat[0].mes&&context.chat[0].swipes[1]==="另一条回复"','manual roster sync preserves DM story, terrain and inactive swipes');
+  await click('[data-action="battle-reload"]');
+  await wait('!vars.dnd_module_state.battleOverride');
+  await check('__dndModuleRunner.getBattleState().units.length===1&&__dndModuleRunner.getBattleState().units[0].hp.cur===4&&__dndModuleRunner.getBattleState().round===3&&__dndModuleRunner.getBattleState().svgRawBlock.includes("石桥")','rereading the roster preserves removals, round, HP and tactical terrain');
+  await click('[data-action="undo-progress"]');
+  await wait('context.chat[0].mes===rosterSource');
+  await check('context.chat[0].swipes[0]===rosterSource&&__dndModuleRunner.getBattleState().units.some(u=>u.id==="乙"&&u.hp.cur===9)','undo restores the roster and the selected reply');
   await check('errors.length===0','no browser script errors');
   console.log(JSON.stringify({passed:true,count:checks.length,checks},null,2));
  }finally{try{if(ws?.readyState===1)await send('Browser.close',{},null)}catch{}ws?.close();child?.kill();server.closeAllConnections();server.close();}

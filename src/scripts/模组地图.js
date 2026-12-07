@@ -3403,7 +3403,7 @@ ${battleMapHint}
       </filter>
     </defs>`);
 
-    /* __dndSandboxAndCatalogV11 */
+    /* __dndSandboxAndCatalogV12 */
     svgParts.push(`<rect width="${widthPx}" height="${heightPx}" fill="url(#bgGrad)"/>`);
     if (spec.bgImageUrl) {
       svgParts.push(`<image href="${esc(spec.bgImageUrl)}" x="0" y="0" width="${widthPx}" height="${heightPx}" preserveAspectRatio="xMidYMid slice" opacity="0.88"/>`);
@@ -3932,6 +3932,7 @@ ${battleMapHint}
         const roomsByUnit = new Map();
 
         for (const line of lines) {
+          if (line === '@roster') { unitMap.clear(); active=true; ended=false; blockEnded=false; deltaCount++; continue; }
           if (/^@start(?:\s|$)/i.test(line)) { unitMap.clear(); active=true; ended=false; blockEnded=false; round=1; deltaCount++; continue; }
           if (/^@(?:clear-all|reset)(?:\s|$)/i.test(line)) {
             active = false;
@@ -5441,15 +5442,62 @@ function mountDndModuleRunner() {
     } catch {}
   }
 
-  function getMVUCharacterSpeed(name) {
+  function readLatestStatDataSync() {
     try {
       const c = ctx();
+      const pick = (v) => {
+        const s = v?.stat_data || v;
+        if (s && typeof s === 'object' && (s.角色列表 || s.characters || s.队伍 || s.party)) return s;
+        return null;
+      };
+      if (Array.isArray(c?.chat)) {
+        for (let i = c.chat.length - 1; i >= 0; i--) {
+          const m = c.chat[i];
+          const sw = Number.isInteger(m?.swipe_id) ? m.swipe_id : 0;
+          const mv = Array.isArray(m?.variables) ? (m.variables[sw] || m.variables[0]) : m?.variables;
+          const hit = pick(mv);
+          if (hit) return hit;
+        }
+      }
+      const mvuMsg = host.Mvu?.getMvuData?.({ type: 'message' });
+      if (pick(mvuMsg)) return pick(mvuMsg);
+      const mvuChat = host.Mvu?.getMvuData?.({ type: 'chat' });
+      if (pick(mvuChat)) return pick(mvuChat);
       const vars = c?.variables || c?.chatMetadata?.variables || {};
-      const mvu = host.Mvu?.getMvuData?.({ type: 'chat' }) || vars?.stat_data || vars?.mvu || null;
+      return pick(vars) || null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function readLatestStatDataAsync() {
+    try {
+      const getVars = api('getVariables', true);
+      if (typeof getVars === 'function') {
+        try {
+          const mv = await getVars({ type: 'message' });
+          if (mv?.stat_data?.角色列表 && Object.keys(mv.stat_data.角色列表).some(k => k !== '$meta')) return mv.stat_data;
+        } catch {}
+      }
+      const syncHit = readLatestStatDataSync();
+      if (syncHit) return syncHit;
+      if (typeof getVars === 'function') {
+        try {
+          const cv = await getVars({ type: 'chat' });
+          if (cv?.stat_data) return cv.stat_data;
+        } catch {}
+      }
+    } catch {}
+    return readLatestStatDataSync();
+  }
+
+  function getMVUCharacterSpeed(name) {
+    try {
+      const mvu = readLatestStatDataSync();
       if (mvu && typeof mvu === 'object') {
-        const chars = mvu.characters || mvu.队伍 || mvu.party || mvu;
+        const chars = mvu.角色列表 || mvu.characters || mvu.队伍 || mvu.party || mvu;
         if (chars && typeof chars === 'object') {
-          const entry = chars[name] || Object.values(chars).find(v => v && (v.name === name || v.姓名 === name));
+          const entry = chars[name] || Object.values(chars).find(v => v && typeof v === 'object' && (v.name === name || v.姓名 === name));
           const spd = Number(entry?.speed ?? entry?.移动速度 ?? entry?.速度);
           if (Number.isFinite(spd) && spd > 0) return spd;
         }
@@ -5695,6 +5743,48 @@ function mountDndModuleRunner() {
       .dmr-canvas{display:block;width:100%;height:100%;cursor:grab}
 
       .dmr-canvas{touch-action:none}
+
+
+      /* ===== Full Permissions, Unit Roster Manager, Inspector & Settings V1 ===== */
+      .dmr-more-popover{width:336px!important;max-height:min(78dvh,640px)!important;overflow-y:auto!important;scrollbar-width:thin}
+      .dmr-more-row{display:flex;gap:6px;align-items:center}
+      .dmr-init-strip{flex:0 0 282px!important;max-width:100%}
+      .dmr-roster-subbar{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px 8px;border-bottom:1px solid rgba(234,185,99,.14);background:rgba(0,0,0,.22)}
+      .dmr-roster-subbar .dmr-btn{padding:4px 4px!important;min-height:26px!important;font-size:11px!important;justify-content:center!important}
+      .dmr-roster-drawer{padding:8px 9px;border-bottom:1px solid rgba(234,185,99,.18);background:rgba(20,24,34,.96);display:flex;flex-direction:column;gap:6px;font-size:11.5px}
+      .dmr-roster-drawer[hidden]{display:none!important}
+      .dmr-roster-drawer input,.dmr-roster-drawer select{background:#0b0e14;color:#efe6d5;border:1px solid rgba(255,255,255,.15);border-radius:6px;padding:4px 7px;font-size:11.5px;min-height:27px;width:100%;box-sizing:border-box}
+      .dmr-init-card{position:relative;padding:6px 7px!important;gap:7px!important}
+      .dmr-init-card[data-faction="friendly"]{border-left:3px solid #34d399!important}
+      .dmr-init-card[data-faction="neutral"]{border-left:3px solid #fbbf24!important}
+      .dmr-init-card[data-faction="hostile"]{border-left:3px solid #f87171!important}
+      .dmr-init-card[data-active="true"]{border-color:rgba(250,204,21,.55)!important;border-left:3px solid #facc15!important;background:rgba(250,204,21,.13)!important}
+      .dmr-card-mini-acts{display:inline-flex;align-items:center;gap:2px;flex-shrink:0}
+      .dmr-mini-btn{width:21px;height:21px;padding:0;border-radius:5px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#dce1eb;font-size:11px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+      .dmr-mini-btn:hover{background:rgba(234,185,99,.24);border-color:#eab963;color:#fff}
+      .dmr-mini-btn.danger:hover{background:rgba(220,38,38,.32);border-color:#f87171;color:#fecaca}
+      .dmr-hp-mini-track{width:100%;height:3px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:3px}
+      .dmr-hp-mini-fill{height:100%;border-radius:2px;transition:width .15s}
+      #dmr-unit-inspector{position:fixed;z-index:10085;width:min(328px,calc(100vw - 16px));max-height:min(82dvh,560px);overflow-y:auto;background:rgba(15,19,27,.97);backdrop-filter:blur(16px);border:1px solid rgba(234,185,99,.46);border-radius:13px;box-shadow:0 22px 64px rgba(0,0,0,.88);padding:11px 12px;color:#efe6d5;font:12px/1.45 'Noto Sans SC','Microsoft YaHei',sans-serif;display:flex;flex-direction:column;gap:8px;pointer-events:auto}
+      #dmr-unit-inspector[hidden]{display:none!important}
+      .dmr-insp-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+      .dmr-insp-inp{background:#0a0d13;color:#f3ede2;border:1px solid rgba(255,255,255,.16);border-radius:6px;padding:4px 7px;font-size:12px;box-sizing:border-box}
+      .dmr-cond-grid{display:flex;flex-wrap:wrap;gap:4px}
+      .dmr-cond-pill{padding:2px 7px;border-radius:999px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.04);color:#c5ccd8;font-size:11px;cursor:pointer}
+      .dmr-cond-pill.active{border-color:#eab963;background:rgba(234,185,99,.24);color:#fff6de;font-weight:700}
+      #dmr-canvas-ctxmenu{position:fixed;z-index:10086;min-width:208px;max-width:268px;background:rgba(15,19,27,.97);backdrop-filter:blur(16px);border:1px solid rgba(234,185,99,.42);border-radius:11px;box-shadow:0 18px 48px rgba(0,0,0,.85);padding:6px;color:#efe6d5;font:12px/1.4 'Noto Sans SC','Microsoft YaHei',sans-serif;display:flex;flex-direction:column;gap:3px;pointer-events:auto}
+      #dmr-canvas-ctxmenu[hidden]{display:none!important}
+      .dmr-ctx-hd{padding:4px 8px;font-size:11px;color:#eab963;font-weight:700;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:2px}
+      .dmr-ctx-item{width:100%;text-align:left;padding:6px 8px;border-radius:7px;border:0;background:transparent;color:#e6e8ee;font:inherit;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px}
+      .dmr-ctx-item:hover{background:rgba(234,185,99,.18);color:#fff8e6}
+      .dmr-ctx-sub{display:flex;flex-wrap:wrap;gap:4px;padding:3px 6px 5px}
+      .dmr-spawn-banner{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:18;padding:6px 14px;border-radius:999px;background:rgba(180,83,9,.94);border:1px solid #fcd34d;color:#fffbeb;font-size:12px;font-weight:700;box-shadow:0 10px 28px rgba(0,0,0,.65);display:flex;align-items:center;gap:8px;pointer-events:auto}
+      .dmr-spawn-banner[hidden]{display:none!important}
+      @media (max-width: 768px){
+        .dmr-init-strip{max-height:195px!important}
+        .dmr-init-list{flex-direction:column!important;overflow-y:auto!important;overflow-x:hidden!important}
+        .dmr-init-card{min-width:0!important;max-width:none!important}
+      }
       @media (max-width: 768px){
         .dmr-window{left:4px!important;top:4px!important;width:calc(100vw - 8px)!important;height:calc(100dvh - 8px)!important;min-width:0!important;min-height:0!important;max-width:calc(100vw - 8px)!important;max-height:calc(100dvh - 8px)!important;border-radius:10px!important;resize:none!important}
         #dnd-module-runner-modal[data-minimized="true"] .dmr-window{height:auto!important;width:calc(100vw - 8px)!important}
@@ -5824,16 +5914,17 @@ function mountDndModuleRunner() {
 
   function getPartyLeaderInfo() {
     try {
-      const vars = api('getVariables', true)?.({ type: 'chat' });
-      const activeId = vars?.stat_data?.当前角色ID || '';
-      const chars = vars?.stat_data?.角色列表;
+      const sd = readLatestStatDataSync();
+      const activeId = sd?.当前角色ID || '';
+      const chars = sd?.角色列表;
       if (chars && typeof chars === 'object') {
-        const entry = (activeId && chars[activeId]) ? [activeId, chars[activeId]] : Object.entries(chars)[0];
+        const validEntries = Object.entries(chars).filter(([k, v]) => k !== '$meta' && v && typeof v === 'object');
+        const entry = (activeId && chars[activeId]) ? [activeId, chars[activeId]] : validEntries[0];
         if (entry) {
           const charId = entry[0];
           const charName = entry[1]?.姓名 || charId;
-          const vaultAvatar = topWin.__dndPortraitVault?.getToken?.(charId, charName)
-            || topWin.__dndPortraitVault?.get?.(charId, charName)
+          const vaultAvatar = host.__dndPortraitVault?.getToken?.(charId, charName)
+            || host.__dndPortraitVault?.get?.(charId, charName)
             || '';
           return {
             name: charName,
@@ -5842,8 +5933,13 @@ function mountDndModuleRunner() {
           };
         }
       }
-      const fallbackAvatar = topWin.__dndPortraitVault?.get?.('default', '') || '';
-      if (fallbackAvatar) return { name: '玩家视点', avatar: fallbackAvatar, visionFt: 60 };
+      if (cachedPartyChars.length) {
+        const lead = cachedPartyChars.find(p => p.isActive) || cachedPartyChars[0];
+        const vaultAvatar = host.__dndPortraitVault?.getToken?.(lead.charId, lead.id)
+          || host.__dndPortraitVault?.get?.(lead.charId, lead.id)
+          || '';
+        return { name: lead.id, avatar: vaultAvatar, visionFt: 60 };
+      }
     } catch {}
     return { name: '玩家视点', avatar: '', visionFt: 60 };
   }
@@ -5851,13 +5947,13 @@ function mountDndModuleRunner() {
   let cachedPartyChars = [];
   async function refreshPartyCharacters() {
     try {
-      const vars = await api('getVariables', true)?.({ type: 'chat' });
-      const chars = vars?.stat_data?.角色列表;
-      const activeId = vars?.stat_data?.当前角色ID || '';
+      const sd = await readLatestStatDataAsync();
+      const chars = sd?.角色列表;
+      const activeId = sd?.当前角色ID || '';
       if (chars && typeof chars === 'object') {
         const list = [];
         for (const [charId, ch] of Object.entries(chars)) {
-          if (!ch || typeof ch !== 'object') continue;
+          if (charId === '$meta' || !ch || typeof ch !== 'object') continue;
           const name = String(ch.姓名 || charId).trim();
           const cur = Number(ch.生命值?.当前 ?? ch.生命?.当前 ?? ch.hp?.cur ?? 12);
           const max = Math.max(1, Number(ch.生命值?.上限 ?? ch.生命?.上限 ?? ch.hp?.max ?? cur ?? 12));
@@ -5865,7 +5961,7 @@ function mountDndModuleRunner() {
           list.push({
             id: name,
             charId,
-            className: typeof ch.职业 === 'string' ? ch.职业 : ch.职业?.名称 || ch.className || '',
+            className: typeof ch.职业 === 'string' ? ch.职业 : (ch.职业 && typeof ch.职业 === 'object' ? Object.keys(ch.职业).filter(k => k !== '$meta').join('/') : (ch.className || '')),
             isActive: charId === activeId,
             hp: { cur: Number.isFinite(cur) ? cur : 12, max: Number.isFinite(max) ? max : 12 },
             speed,
@@ -6809,30 +6905,75 @@ function mountDndModuleRunner() {
           c.fillText(grouped ? String(units.length) : tokenInitials(uName), ux, uy, uRadius * 1.8);
         }
 
-        if (isHovered || isDragging || u.next || overview) {
+        if (dmrPrefs.showTokenBars || isHovered || isDragging || u.next || overview) {
+          const fCol = factionColor(u.faction);
           c.beginPath();
           c.arc(ux, uy, uRadius, 0, Math.PI * 2);
-          c.strokeStyle = u.next ? '#f3c867' : (isHovered || isDragging) ? '#ef4444' : '#b4ad9d';
-          c.lineWidth = isHovered || isDragging || u.next ? 2 : 1;
+          c.strokeStyle = (isHovered || isDragging) ? '#ffffff' : fCol;
+          c.lineWidth = (isHovered || isDragging) ? 2.6 : 2.1;
+          c.stroke();
+          if (u.next) {
+            c.beginPath();
+            c.arc(ux, uy, uRadius + 3, 0, Math.PI * 2);
+            c.strokeStyle = '#facc15';
+            c.lineWidth = 2.2;
+            c.stroke();
+          }
+        }
+        if (isDead && !grouped) {
+          c.beginPath();
+          const cr = uRadius * 0.55;
+          c.moveTo(ux - cr, uy - cr); c.lineTo(ux + cr, uy + cr);
+          c.moveTo(ux + cr, uy - cr); c.lineTo(ux - cr, uy + cr);
+          c.strokeStyle = '#ef4444';
+          c.lineWidth = 2.2;
           c.stroke();
         }
+        let labelOffsetY = uy + uRadius + 4;
+        if (dmrPrefs.showTokenBars && !grouped && maxHp > 0 && uRadius >= 8) {
+          const bw = Math.max(20, Math.round(uRadius * 1.9));
+          const bh = 4;
+          const bx = Math.round(ux - bw / 2);
+          const by = Math.round(uy + uRadius + 3);
+          const pct = Math.max(0, Math.min(1, (curHp ?? 0) / maxHp));
+          c.fillStyle = 'rgba(8,10,16,.88)';
+          c.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+          c.fillStyle = pct > 0.5 ? '#4ade80' : (pct > 0.25 ? '#fbbf24' : '#ef4444');
+          c.fillRect(bx, by, Math.round(bw * pct), bh);
+          labelOffsetY = by + bh + 3;
+        }
+        if (dmrPrefs.showTokenBars && !grouped && Array.isArray(u.status) && u.status.length > 0 && uRadius >= 9) {
+          const sxBadge = ux + uRadius * 0.72;
+          const syBadge = uy - uRadius * 0.72;
+          c.beginPath();
+          c.arc(sxBadge, syBadge, 6.5, 0, Math.PI * 2);
+          c.fillStyle = '#7c3aed';
+          c.fill();
+          c.strokeStyle = '#fde68a';
+          c.lineWidth = 1.1;
+          c.stroke();
+          c.fillStyle = '#fff';
+          c.font = '700 9px "Inter",sans-serif';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(String(u.status.length), sxBadge, syBadge);
+        }
 
-        // Name & HP tag ONLY on hover or dragging
-        if (isHovered || isDragging) {
-          const tag = grouped ? `${units.length} 个单位` : maxHp ? `${uName} ${curHp}/${maxHp}` : uName;
+        if (dmrPrefs.alwaysShowNames || isHovered || isDragging) {
+          const tag = grouped ? `${units.length} 个单位` : ((isHovered || isDragging) && maxHp ? `${uName} ${curHp}/${maxHp}` : uName);
           c.font = '600 10.5px "Inter","Microsoft YaHei",sans-serif';
           const tw = c.measureText(tag).width + 10;
           c.fillStyle = 'rgba(13,15,20,.92)';
-          c.strokeStyle = '#ef4444';
-          c.lineWidth = 1.2;
+          c.strokeStyle = (isHovered || isDragging) ? '#eab963' : 'rgba(255,255,255,.22)';
+          c.lineWidth = 1.1;
           c.beginPath();
-          c.roundRect(Math.round(ux - tw / 2), Math.round(uy + uRadius + 4), Math.round(tw), 16, 6);
+          c.roundRect(Math.round(ux - tw / 2), Math.round(labelOffsetY), Math.round(tw), 16, 6);
           c.fill();
           c.stroke();
           c.fillStyle = '#f8fafc';
           c.textAlign = 'center';
           c.textBaseline = 'middle';
-          c.fillText(tag, Math.round(ux), Math.round(uy + uRadius + 12));
+          c.fillText(tag, Math.round(ux), Math.round(labelOffsetY + 8));
         }
         c.restore();
       }
@@ -6944,19 +7085,16 @@ function mountDndModuleRunner() {
         const hit = vault.getPortrait(name);
         if (hit) return hit;
       }
-
-      const c = ctx();
-      const ch = c?.characters?.[c.characterId];
-      if (ch?.avatar && (name === c?.name1 || name === '主角' || name === '玩家')) {
-        return `/characters/${encodeURIComponent(ch.avatar)}`;
-      }
+      // Never fall back to character card cover PNG (/characters/...) when user hasn't uploaded a portrait
     } catch {}
     return '';
   }
 
   function getUnitAvatarUrls(name, unit = battleState.units.find(entry => entry.id === name)) {
     const portrait = getPortraitAvatarForUnit(name);
-    const isPartyMember = cachedPartyChars.some(p => p.id === name || p.charId === name);
+    const c = ctx();
+    const isPartyMember = cachedPartyChars.some(p => p.id === name || p.charId === name)
+      || (unit?.faction === 'friendly' && !unit?.creatureRef && (name === c?.name1 || name === '主角' || name === '玩家'));
     if (isPartyMember) return portrait ? [portrait] : [];
     const map = getCurrentMap();
     const room = map?.rooms?.find(r => r.id === (unit?.roomId || currentState.currentRoomId));
@@ -7007,49 +7145,885 @@ function mountDndModuleRunner() {
     return findBattleMarkerAtPoint(sx, sy)?.units?.[0] || null;
   }
 
+
+  /* __dmrFullControlV1 */
+  const DMR_PREFS_KEY = 'dnd2024_mr_prefs_v1';
+  const DND_CONDITIONS = [
+    ['prone', '倒地'],
+    ['poisoned', '中毒'],
+    ['frightened', '受惊'],
+    ['grappled', '擒抱'],
+    ['restrained', '束缚'],
+    ['blinded', '目盲'],
+    ['charmed', '魅惑'],
+    ['deafened', '耳聋'],
+    ['incapacitated', '失能'],
+    ['invisible', '隐形'],
+    ['paralyzed', '麻痹'],
+    ['petrified', '石化'],
+    ['stunned', '震慑'],
+    ['unconscious', '昏迷'],
+  ];
+  const COND_LABEL_MAP = Object.fromEntries(DND_CONDITIONS);
+
+  const dmrPrefs = {
+    freeControl: true,       // 默认开放全部操控权限（敌我自由拖、无视回合、跨迷雾房间不拦截）
+    silentMove: true,        // 默认拖拽松手即静默落位纠偏（不强制弹移动输入框）
+    showTokenBars: true,     // 默认绘制阵营光环、微型血条与状态角标
+    alwaysShowNames: false,  // 是否常驻显示所有棋子名字
+    syncChatDelta: true,     // 手动增删改移后同步覆盖最近一楼 <battle-delta> 防 AI 回滚/诈尸
+    syncAllyHpToMvu: false,  // 在地图改友方 HP 时是否同步写回状态栏 stat_data
+  };
+  try {
+    const savedPrefs = JSON.parse(host.localStorage?.getItem(DMR_PREFS_KEY) || 'null');
+    if (savedPrefs && typeof savedPrefs === 'object') {
+      for (const k of Object.keys(dmrPrefs)) {
+        if (typeof savedPrefs[k] === 'boolean') dmrPrefs[k] = savedPrefs[k];
+      }
+    }
+  } catch {}
+  function saveDmrPrefs() {
+    try { host.localStorage?.setItem(DMR_PREFS_KEY, JSON.stringify(dmrPrefs)); } catch {}
+  }
+
+  let rosterPanelOpen = false;
+  let rosterPanelForceClosed = false;
+  let rosterSubDrawer = ''; // '' | 'add' | 'monsters'
+  let pendingSpawnTemplate = null; // { name, faction, att, hpCur, hpMax, init, count, creatureRef }
+  let activeInspectedUnitId = '';
+
+  function factionToAtt(f) {
+    return f === 'hostile' ? 2 : (f === 'neutral' ? 1 : 0);
+  }
+  function attToFaction(a) {
+    return Number(a) === 2 ? 'hostile' : (Number(a) === 1 ? 'neutral' : 'friendly');
+  }
+  function factionColor(f) {
+    return f === 'friendly' ? '#34d399' : (f === 'neutral' ? '#fbbf24' : '#f87171');
+  }
+  function factionLabel(f) {
+    return f === 'friendly' ? '友方' : (f === 'neutral' ? '中立' : '敌方');
+  }
+
+  function getViewportCenterFt(surface) {
+    if (!surface) return [25, 25];
+    const canvas = modalEl?.querySelector('.dmr-canvas');
+    const rect = canvas?.getBoundingClientRect();
+    const pxPerFt = surface.pxPerFt || ((surface.gridSize || 75) / 5) || 15;
+    const ox = surface.gridOffsetX || 0;
+    const oy = surface.gridOffsetY || 0;
+    let wx = surface.defaultTokenPos?.x || (surface.width / 2);
+    let wy = surface.defaultTokenPos?.y || (surface.height / 2);
+    if (rect && rect.width > 0 && rect.height > 0 && view.scale > 0) {
+      wx = ((rect.width / 2) - view.offsetX) / view.scale;
+      wy = ((rect.height / 2) - view.offsetY) / view.scale;
+    }
+    wx = Math.max(20, Math.min((surface.width || 2048) - 20, wx));
+    wy = Math.max(20, Math.min((surface.height || 1536) - 20, wy));
+    const fx = Math.max(0, Math.round(((wx - ox) / pxPerFt - 2.5) / 5) * 5);
+    const fy = Math.max(0, Math.round(((wy - oy) / pxPerFt - 2.5) / 5) * 5);
+    return [fx, fy];
+  }
+
+  function findFreeNearbyPosFt(baseFt, occupiedUnits, surface) {
+    const pxPerFt = surface?.pxPerFt || 15;
+    const ox = surface?.gridOffsetX || 0;
+    const oy = surface?.gridOffsetY || 0;
+    const maxXFt = surface ? Math.max(10, Math.floor(((surface.width - ox) / pxPerFt) / 5) * 5 - 5) : 500;
+    const maxYFt = surface ? Math.max(10, Math.floor(((surface.height - oy) / pxPerFt) / 5) * 5 - 5) : 500;
+    const taken = new Set((occupiedUnits || []).filter(u => Array.isArray(u?.pos)).map(u => Math.round(u.pos[0]) + ',' + Math.round(u.pos[1])));
+    const bx = Math.max(0, Math.min(maxXFt, Math.round((baseFt[0] || 0) / 5) * 5));
+    const by = Math.max(0, Math.min(maxYFt, Math.round((baseFt[1] || 0) / 5) * 5));
+    if (!taken.has(bx + ',' + by)) return [bx, by];
+    for (let ring = 1; ring <= 8; ring++) {
+      for (let dy = -ring; dy <= ring; dy++) {
+        for (let dx = -ring; dx <= ring; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+          const nx = Math.max(0, Math.min(maxXFt, bx + dx * 5));
+          const ny = Math.max(0, Math.min(maxYFt, by + dy * 5));
+          const key = nx + ',' + ny;
+          if (!taken.has(key)) return [nx, ny];
+        }
+      }
+    }
+    return [bx, by];
+  }
+
+  function makeUniqueUnitId(baseName, unitsList) {
+    const clean = String(baseName || '单位').trim().replace(/\s+/g, '_') || '单位';
+    const existing = new Set((unitsList || []).map(u => u?.id));
+    if (!existing.has(clean)) return clean;
+    const m = clean.match(/^(.*?)(\d+)$/);
+    const stem = m ? (m[1] || clean) : clean;
+    let n = m ? (Number(m[2]) + 1) : 2;
+    while (existing.has(stem + n)) n++;
+    return stem + n;
+  }
+
+  async function syncLatestChatBattleDelta(nextBattle) {
+    if (!dmrPrefs.syncChatDelta) return;
+    const c = ctx();
+    const chat = Array.isArray(c?.chat) ? c.chat : [];
+    if (!chat.length || typeof c.saveChat !== 'function') return;
+    const units = Array.isArray(nextBattle?.units) ? nextBattle.units.filter(u => u && u.id && Array.isArray(u.pos)) : [];
+    const headerLines = ['@roster', '@round ' + (nextBattle.round || 1)];
+    if (!nextBattle?.active && nextBattle?.ended) headerLines.push('@战斗结束');
+    const unitLines = units.map(u => {
+      const parts = [u.id];
+      if (Number.isFinite(u.init)) parts.push('init:' + Math.round(u.init));
+      if (u.hp && u.hp.cur != null && u.hp.max != null) parts.push('hp:' + Math.round(u.hp.cur) + '/' + Math.round(u.hp.max));
+      if (u.roomId && !String(u.roomId).startsWith('__')) parts.push('room:' + u.roomId);
+      if (u.creatureRef?.name) parts.push('ref:' + u.creatureRef.name + (u.creatureRef.source ? '@' + u.creatureRef.source : ''));
+      parts.push('pos:' + Math.round(u.pos[0]) + ',' + Math.round(u.pos[1]));
+      const att = factionToAtt(u.faction);
+      parts.push('att:' + att);
+      if (Array.isArray(u.status) && u.status.length) parts.push('status:' + u.status.join(','));
+      if (u.next) parts.push('next');
+      return parts.join(' | ');
+    });
+    const newBlock = '<battle-delta dnd-roster>\n' + [...headerLines, ...unitLines].join('\n') + '\n</battle-delta>';
+    const m = chat.findLast(message => message && !message.is_user && !message.is_system);
+    if (!m || typeof m.mes !== 'string' || !/<battle-delta\b/i.test(m.mes)) return;
+    const before = m.mes;
+    const oldNote = before.match(/\n*<battle-delta dnd-roster>[\s\S]*?<\/battle-delta>/i);
+    const remaining = oldNote ? before.slice(0, oldNote.index) + before.slice(oldNote.index + oldNote[0].length) : before;
+    const added = '\n' + newBlock;
+    await saveRosterMessage(c, m, remaining + added);
+    return { index: chat.indexOf(m), swipe: m.swipe_id, added, previous: oldNote?.[0] || '', offset: oldNote?.index ?? before.length };
+  }
+
+  async function saveRosterMessage(c, message, updated) {
+    const before = message.mes;
+    const swipe = message.swipe_id;
+    const mirror = Array.isArray(message.swipes) && Number.isInteger(swipe) && message.swipes[swipe] === before;
+    message.mes = updated;
+    if (mirror) message.swipes[swipe] = updated;
+    try { await c.saveChat(); }
+    catch (error) {
+      if (message.mes === updated) message.mes = before;
+      if (mirror && message.swipes[swipe] === updated) message.swipes[swipe] = before;
+      throw error;
+    }
+  }
+
+  async function undoRosterNote(note, c) {
+    const message = c?.chat?.[note.index];
+    if (!message || message.swipe_id !== note.swipe || !message.mes?.endsWith(note.added)) return;
+    const remaining = message.mes.slice(0, -note.added.length);
+    await saveRosterMessage(c, message, remaining.slice(0, note.offset) + note.previous + remaining.slice(note.offset));
+  }
+
+  async function maybeSyncAllyHpToStatData(unitName, curHp, maxHp) {
+    if (!dmrPrefs.syncAllyHpToMvu) return;
+    try {
+      const getVars = api('getVariables', true);
+      const replaceVars = api('replaceVariables', true);
+      if (typeof getVars !== 'function' || typeof replaceVars !== 'function') return;
+      const scopes = [{ type: 'message' }, { type: 'chat' }];
+      let touched = false;
+      for (const sc of scopes) {
+        try {
+          const v = await getVars(sc);
+          const roster = v?.stat_data?.角色列表;
+          if (!roster || typeof roster !== 'object') continue;
+          const entryKey = Object.keys(roster).find(k => k !== '$meta' && (k === unitName || roster[k]?.姓名 === unitName));
+          if (!entryKey) continue;
+          const next = JSON.parse(JSON.stringify(v));
+          const ch = next.stat_data.角色列表[entryKey];
+          ch.生命值 = (ch.生命值 && typeof ch.生命值 === 'object') ? ch.生命值 : {};
+          ch.生命值.当前 = Math.max(0, Math.round(curHp));
+          if (Number.isFinite(maxHp) && maxHp > 0) ch.生命值.上限 = Math.max(1, Math.round(maxHp));
+          await replaceVars(next, sc);
+          touched = true;
+        } catch {}
+      }
+      if (touched) {
+        await refreshPartyCharacters();
+        doc.querySelectorAll('iframe').forEach(ifr => {
+          try { ifr.contentWindow?.postMessage({ type: 'dnd2024-shop-reload' }, '*'); } catch {}
+        });
+      }
+    } catch (err) {
+      console.warn('[DMR] syncAllyHpToStatData failed:', err);
+    }
+  }
+
+  async function commitManualBattleState(label, nextBattle, opts = {}) {
+    const stateHistory = opts.skipHistory ? (currentState.stateHistory || []) : nextStateHistory(label);
+    const cleanedUnits = (nextBattle.units || []).map(u => {
+      const copy = {
+        ...u,
+        att: factionToAtt(u.faction),
+        hp: u.hp ? { cur: Number(u.hp.cur ?? 10), max: Math.max(1, Number(u.hp.max ?? 10)) } : { cur: 10, max: 10 },
+        pos: Array.isArray(u.pos) ? [Math.round(u.pos[0]), Math.round(u.pos[1])] : [25, 25],
+        status: Array.isArray(u.status) ? [...new Set(u.status.filter(Boolean))] : [],
+      };
+      if (nextBattle.active) {
+        if (opts.resetTurnStart || !Array.isArray(copy._turnStartPos)) copy._turnStartPos = [...copy.pos];
+      } else {
+        delete copy._turnStartPos;
+      }
+      return copy;
+    });
+    if (nextBattle.active) {
+      cleanedUnits.sort((a, b) => (Number(b.init) || 0) - (Number(a.init) || 0));
+      if (cleanedUnits.length && !cleanedUnits.some(u => u.next)) cleanedUnits[0].next = true;
+    }
+    const normalizedBattle = {
+      ...battleState,
+      ...nextBattle,
+      round: Math.max(1, Number(nextBattle.round) || 1),
+      units: cleanedUnits,
+    };
+
+    const key = identity();
+    const c = ctx();
+    const note = opts.syncDelta !== false && !currentState.battleOverride?.customField
+      ? await syncLatestChatBattleDelta(normalizedBattle) : null;
+    if (disposed || identity() !== key) return;
+    if (note && !opts.skipHistory) stateHistory[stateHistory.length - 1].rosterNote = note;
+    const chat = Array.isArray(ctx()?.chat) ? ctx().chat : [];
+    const override = { ...currentState.battleOverride, state: normalizedBattle, chatLen: chat.length };
+
+    // Also keep exploration tokenPos aligned with friendly average when friendlies exist
+    const surface = getActiveSurface(getCurrentMap());
+    const nextTokenPos = { ...(currentState.tokenPos || {}) };
+    const friendlies = cleanedUnits.filter(u => u.faction === 'friendly' && Array.isArray(u.pos));
+    if (surface && friendlies.length) {
+      const pxPerFt = surface.pxPerFt || ((surface.gridSize || 75) / 5) || 15;
+      const halfCell = 0.5 * getTacticalCellPx(surface);
+      const avgX = friendlies.reduce((s, u) => s + (surface.gridOffsetX || 0) + u.pos[0] * pxPerFt + halfCell, 0) / friendlies.length;
+      const avgY = friendlies.reduce((s, u) => s + (surface.gridOffsetY || 0) + u.pos[1] * pxPerFt + halfCell, 0) / friendlies.length;
+      nextTokenPos[surface.mapKey] = { x: Math.round(avgX), y: Math.round(avgY) };
+    }
+
+    try {
+      await saveChatState({ ...currentState, tokenPos: nextTokenPos, battleOverride: override, stateHistory }, false);
+    } catch (error) {
+      if (note && identity() === key) await undoRosterNote(note, c);
+      throw error;
+    }
+    if (disposed || identity() !== key) return;
+    battleState = normalizedBattle;
+
+    if (opts.statusText) {
+      const stEl = modalEl?.querySelector('[data-dmr-legend-status]');
+      if (stEl) stEl.textContent = opts.statusText;
+    }
+    renderInitStrip();
+    renderUnitInspector();
+    drawMapCanvas();
+  }
+
+  function getRoomMonsterTemplates() {
+    const map = getCurrentMap();
+    const room = map?.rooms?.find(r => r.id === currentState.currentRoomId) || map?.rooms?.[0] || null;
+    const bank = sync.getMonsterBankObject?.() || {};
+    const templates = [];
+    const seen = new Set();
+
+    const pushTpl = (name, hpMax, creatureRef = null) => {
+      const clean = String(name || '').trim();
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      templates.push({ name: clean, hpMax: Math.max(1, Number(hpMax) || 12), creatureRef });
+    };
+
+    for (const enc of room?.encounters || []) {
+      pushTpl(enc.name, enc.hp || 15, null);
+    }
+    for (const ref of room?.refs?.creatures || []) {
+      const m = bank[ref.key] || bank[String(ref.name || '').toLowerCase()];
+      const hpVal = Number(m?.hp?.average ?? m?.hp) || 15;
+      pushTpl(m?.name || ref.name, hpVal, ref);
+    }
+    if (!templates.length) {
+      for (const [nm, hp] of [['地精', 7], ['熊地精', 27], ['强盗', 11], ['骷髅', 13], ['灰狼', 11], ['守卫', 11], ['邪教徒', 9], ['食人魔', 59]]) {
+        pushTpl(nm, hp, null);
+      }
+    }
+    return templates;
+  }
+
+  async function spawnUnitsOnMap(template, targetPosFt = null) {
+    const surface = getActiveSurface(getCurrentMap());
+    const baseFt = targetPosFt || getViewportCenterFt(surface);
+    const count = Math.max(1, Math.min(12, Number(template.count) || 1));
+    const faction = template.faction || attToFaction(template.att ?? 2);
+    const hpMax = Math.max(1, Number(template.hpMax) || 12);
+    const hpCur = template.hpCur != null ? Math.max(0, Number(template.hpCur)) : hpMax;
+    const nextUnits = battleState.units.map(u => ({ ...u }));
+    const spawnedNames = [];
+
+    for (let i = 0; i < count; i++) {
+      const rawBase = count > 1 && !/\d+$/.test(String(template.name || '').trim())
+        ? (String(template.name || '单位').trim() + (i + 1))
+        : String(template.name || '单位').trim();
+      const id = makeUniqueUnitId(rawBase, nextUnits);
+      const pos = findFreeNearbyPosFt(baseFt, nextUnits, surface);
+      const init = template.init != null && template.init !== ''
+        ? Number(template.init)
+        : (battleState.active ? (Math.floor(Math.random() * 20) + 1) : 10);
+      nextUnits.push({
+        id,
+        faction,
+        att: factionToAtt(faction),
+        init: Number.isFinite(init) ? init : 10,
+        hp: { cur: hpCur, max: hpMax },
+        pos,
+        roomId: currentState.currentRoomId || '',
+        status: [],
+        next: false,
+        creatureRef: template.creatureRef || undefined,
+      });
+      spawnedNames.push(id);
+    }
+    rosterPanelOpen = true;
+    rosterPanelForceClosed = false;
+    await commitManualBattleState(
+      '添加单位 ' + spawnedNames.join('、'),
+      { ...battleState, ended: false, units: nextUnits },
+      { resetTurnStart: true, statusText: '✅ 已放置：' + spawnedNames.join('、') }
+    );
+  }
+
+  async function syncPartyUnitsToMap(targetPosFt = null) {
+    await refreshPartyCharacters();
+    const party = collectPartyMembersForSeed();
+    if (!party.length) {
+      const stEl = modalEl?.querySelector('[data-dmr-legend-status]');
+      if (stEl) stEl.textContent = '⚠️ 未在当前聊天检测到角色卡数据，可用「＋ 新建」手动添加友方角色';
+      return;
+    }
+    const surface = getActiveSurface(getCurrentMap());
+    const baseFt = targetPosFt || getViewportCenterFt(surface);
+    const nextUnits = battleState.units.map(u => ({ ...u }));
+    const added = [];
+    for (const p of party) {
+      const existing = nextUnits.find(u => u.id === p.id);
+      if (existing) {
+        existing.faction = 'friendly';
+        existing.att = 0;
+        if (p.hp) existing.hp = { cur: p.hp.cur, max: p.hp.max };
+        if (targetPosFt) existing.pos = findFreeNearbyPosFt(baseFt, nextUnits.filter(x => x !== existing), surface);
+      } else {
+        const pos = findFreeNearbyPosFt(baseFt, nextUnits, surface);
+        nextUnits.push({
+          id: p.id,
+          faction: 'friendly',
+          att: 0,
+          init: battleState.active ? (Math.floor(Math.random() * 20) + 1) : 12,
+          hp: { cur: p.hp?.cur ?? 12, max: p.hp?.max ?? 12 },
+          pos,
+          roomId: currentState.currentRoomId || '',
+          status: [],
+          next: false,
+        });
+        added.push(p.id);
+      }
+    }
+    rosterPanelOpen = true;
+    rosterPanelForceClosed = false;
+    await commitManualBattleState(
+      added.length ? ('同步队伍 ' + added.join('、')) : '刷新队伍状态与站位',
+      { ...battleState, ended: false, units: nextUnits },
+      { resetTurnStart: true, statusText: added.length ? ('🛡️ 已同步入场：' + added.join('、')) : '🛡️ 已刷新在场队伍角色数据' }
+    );
+  }
+
+  function closeCanvasMenus() {
+    const ctxEl = modalEl?.querySelector('#dmr-canvas-ctxmenu');
+    if (ctxEl) ctxEl.hidden = true;
+  }
+
+  function closeUnitInspector() {
+    activeInspectedUnitId = '';
+    const el = modalEl?.querySelector('#dmr-unit-inspector');
+    if (el) el.hidden = true;
+  }
+
+  function ensureUnitInspectorEl() {
+    if (!modalEl) return null;
+    let el = modalEl.querySelector('#dmr-unit-inspector');
+    if (el) return el;
+    el = doc.createElement('div');
+    el.id = 'dmr-unit-inspector';
+    el.hidden = true;
+    modalEl.appendChild(el);
+    return el;
+  }
+
+  function openUnitInspector(unitId, clientX = null, clientY = null) {
+    closeCanvasMenus();
+    const u = battleState.units.find(x => x.id === unitId);
+    if (!u) return closeUnitInspector();
+    activeInspectedUnitId = u.id;
+    const el = ensureUnitInspectorEl();
+    if (!el) return;
+    renderUnitInspector();
+    el.hidden = false;
+    const vw = host.innerWidth || 1200;
+    const vh = host.innerHeight || 800;
+    const w = 328;
+    const h = Math.min(480, el.offsetHeight || 420);
+    const cx = clientX != null ? clientX + 14 : Math.max(16, vw - 620);
+    const cy = clientY != null ? clientY - 24 : 96;
+    el.style.left = Math.max(8, Math.min(vw - w - 8, cx)) + 'px';
+    el.style.top = Math.max(8, Math.min(vh - h - 8, cy)) + 'px';
+  }
+
+  function renderUnitInspector() {
+    const el = modalEl?.querySelector('#dmr-unit-inspector');
+    if (!el || !activeInspectedUnitId) return;
+    const u = battleState.units.find(x => x.id === activeInspectedUnitId);
+    if (!u) { el.hidden = true; activeInspectedUnitId = ''; return; }
+    const curHp = Number(u.hp?.cur ?? 10);
+    const maxHp = Math.max(1, Number(u.hp?.max ?? 10));
+    const statusSet = new Set(u.status || []);
+    const posX = Array.isArray(u.pos) ? Math.round(u.pos[0]) : 0;
+    const posY = Array.isArray(u.pos) ? Math.round(u.pos[1]) : 0;
+
+    el.innerHTML = `
+      <div class="dmr-insp-row" style="justify-content:space-between;border-bottom:1px solid rgba(234,185,99,.22);padding-bottom:6px;">
+        <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;">
+          <span style="width:10px;height:10px;border-radius:50%;background:${factionColor(u.faction)};flex-shrink:0;"></span>
+          <input type="text" class="dmr-insp-inp" data-insp-name value="${escapeHtml(u.id)}" style="flex:1;min-width:0;font-weight:700;" title="修改角色/怪物名称" />
+          <button type="button" class="dmr-btn" data-insp-rename style="padding:3px 7px;min-height:25px;font-size:11px;">改名</button>
+        </div>
+        <button type="button" class="dmr-mini-btn" data-insp-close title="关闭">✕</button>
+      </div>
+
+      <div class="dmr-insp-row" style="justify-content:space-between;">
+        <span style="color:#a7b0be;font-size:11.5px;">阵营归属：</span>
+        <div style="display:flex;gap:4px;">
+          <button type="button" class="dmr-btn" data-insp-fac="friendly" data-active="${u.faction === 'friendly'}" style="padding:3px 8px;min-height:25px;font-size:11.5px;">🟢 友方</button>
+          <button type="button" class="dmr-btn" data-insp-fac="neutral" data-active="${u.faction === 'neutral'}" style="padding:3px 8px;min-height:25px;font-size:11.5px;">🟡 中立</button>
+          <button type="button" class="dmr-btn" data-insp-fac="hostile" data-active="${u.faction === 'hostile'}" style="padding:3px 8px;min-height:25px;font-size:11.5px;">🔴 敌方</button>
+        </div>
+      </div>
+
+      <div style="background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:7px 8px;display:flex;flex-direction:column;gap:6px;">
+        <div class="dmr-insp-row" style="justify-content:space-between;">
+          <span style="color:#eab963;font-weight:700;">❤️ 生命值 (HP)</span>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <input type="number" class="dmr-insp-inp" data-insp-hp-cur value="${curHp}" style="width:54px;text-align:center;" />
+            <span>/</span>
+            <input type="number" class="dmr-insp-inp" data-insp-hp-max value="${maxHp}" min="1" style="width:54px;text-align:center;" />
+            <button type="button" class="dmr-btn" data-insp-hp-save style="padding:3px 7px;min-height:24px;font-size:11px;">应用</button>
+          </div>
+        </div>
+        <div class="dmr-insp-row" style="justify-content:space-between;">
+          <button type="button" class="dmr-btn" data-insp-hp-delta="-10" style="padding:2px 6px;min-height:23px;font-size:11px;">-10</button>
+          <button type="button" class="dmr-btn" data-insp-hp-delta="-5" style="padding:2px 6px;min-height:23px;font-size:11px;">-5</button>
+          <button type="button" class="dmr-btn" data-insp-hp-delta="-1" style="padding:2px 6px;min-height:23px;font-size:11px;">-1</button>
+          <button type="button" class="dmr-btn" data-insp-hp-delta="1" style="padding:2px 6px;min-height:23px;font-size:11px;">+1</button>
+          <button type="button" class="dmr-btn" data-insp-hp-delta="5" style="padding:2px 6px;min-height:23px;font-size:11px;">+5</button>
+          <button type="button" class="dmr-btn" data-insp-hp-delta="10" style="padding:2px 6px;min-height:23px;font-size:11px;">+10</button>
+          <button type="button" class="dmr-btn" data-insp-hp-full style="padding:2px 6px;min-height:23px;font-size:11px;">满</button>
+          <button type="button" class="dmr-btn" data-insp-hp-zero style="padding:2px 6px;min-height:23px;font-size:11px;color:#fca5a5;">0</button>
+        </div>
+      </div>
+
+      <div class="dmr-insp-row" style="justify-content:space-between;">
+        <div style="display:flex;align-items:center;gap:4px;">
+          <span style="color:#a7b0be;">先攻：</span>
+          <input type="number" class="dmr-insp-inp" data-insp-init value="${Number.isFinite(u.init) ? u.init : 10}" style="width:52px;text-align:center;" />
+          <button type="button" class="dmr-btn" data-insp-roll-init title="随机掷 d20 先攻" style="padding:3px 6px;min-height:25px;font-size:11px;">🎲</button>
+        </div>
+        <button type="button" class="dmr-btn" data-insp-set-now data-active="${!!u.next}" style="padding:3px 9px;min-height:25px;font-size:11.5px;">★ ${u.next ? '当前行动中' : '设为当前行动'}</button>
+      </div>
+
+      <div class="dmr-insp-row" style="justify-content:space-between;">
+        <span style="color:#a7b0be;">坐标(ft)：</span>
+        <div style="display:flex;align-items:center;gap:4px;">
+          <span>X</span><input type="number" step="5" class="dmr-insp-inp" data-insp-pos-x value="${posX}" style="width:56px;text-align:center;" />
+          <span>Y</span><input type="number" step="5" class="dmr-insp-inp" data-insp-pos-y value="${posY}" style="width:56px;text-align:center;" />
+          <button type="button" class="dmr-btn" data-insp-pos-save style="padding:3px 7px;min-height:24px;font-size:11px;">移至</button>
+        </div>
+      </div>
+
+      <div>
+        <div style="color:#a7b0be;font-size:11px;margin-bottom:4px;">状态标签（点击挂载/解除）：</div>
+        <div class="dmr-cond-grid">
+          ${DND_CONDITIONS.map(([code, zh]) => `<button type="button" class="dmr-cond-pill ${statusSet.has(code) ? 'active' : ''}" data-insp-cond="${code}">${zh}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="dmr-insp-row" style="justify-content:space-between;border-top:1px solid rgba(255,255,255,.08);padding-top:7px;">
+        <button type="button" class="dmr-btn" data-insp-avatar style="padding:4px 8px;min-height:26px;font-size:11.5px;">🎨 换头像</button>
+        <button type="button" class="dmr-btn" data-insp-clone style="padding:4px 8px;min-height:26px;font-size:11.5px;">📄 复制+1</button>
+        <button type="button" class="dmr-btn" data-insp-delete style="padding:4px 9px;min-height:26px;font-size:11.5px;border-color:rgba(248,113,113,.45);background:rgba(185,28,28,.22);color:#fecaca;">🗑️ 移除棋子</button>
+      </div>
+    `;
+
+    el.querySelector('[data-insp-close]')?.addEventListener('click', closeUnitInspector);
+    el.querySelector('[data-insp-rename]')?.addEventListener('click', async () => {
+      const rawName = String(el.querySelector('[data-insp-name]')?.value || '').trim().replace(/\s+/g, '_');
+      if (!rawName || rawName === u.id) return;
+      const newId = makeUniqueUnitId(rawName, battleState.units.filter(x => x !== u));
+      const oldId = u.id;
+      const nextUnits = battleState.units.map(x => x === u ? { ...x, id: newId } : { ...x });
+      activeInspectedUnitId = newId;
+      await commitManualBattleState(`重命名 ${oldId} → ${newId}`, { ...battleState, units: nextUnits }, { statusText: `✏️ 已将「${oldId}」改名为「${newId}」` });
+    });
+    el.querySelectorAll('[data-insp-fac]').forEach(b => b.addEventListener('click', async () => {
+      const fac = b.dataset.inspFac;
+      const nextUnits = battleState.units.map(x => x.id === u.id ? { ...x, faction: fac, att: factionToAtt(fac) } : { ...x });
+      await commitManualBattleState(`${u.id} 阵营改为${factionLabel(fac)}`, { ...battleState, units: nextUnits }, { statusText: `✅ ${u.id} 已设为${factionLabel(fac)}` });
+    }));
+    const applyHp = async (nextCur, nextMax) => {
+      const cVal = Math.max(0, Math.round(nextCur));
+      const mVal = Math.max(1, Math.round(nextMax));
+      const nextUnits = battleState.units.map(x => x.id === u.id ? { ...x, hp: { cur: cVal, max: mVal } } : { ...x });
+      await commitManualBattleState(`${u.id} HP ${cVal}/${mVal}`, { ...battleState, units: nextUnits });
+      if (u.faction === 'friendly') await maybeSyncAllyHpToStatData(u.id, cVal, mVal);
+    };
+    el.querySelector('[data-insp-hp-save]')?.addEventListener('click', () => {
+      const cVal = Number(el.querySelector('[data-insp-hp-cur]')?.value ?? curHp);
+      const mVal = Number(el.querySelector('[data-insp-hp-max]')?.value ?? maxHp);
+      void applyHp(cVal, mVal);
+    });
+    el.querySelectorAll('[data-insp-hp-delta]').forEach(b => b.addEventListener('click', () => {
+      const d = Number(b.dataset.inspHpDelta) || 0;
+      void applyHp(Math.min(maxHp, Math.max(0, curHp + d)), maxHp);
+    }));
+    el.querySelector('[data-insp-hp-full]')?.addEventListener('click', () => void applyHp(maxHp, maxHp));
+    el.querySelector('[data-insp-hp-zero]')?.addEventListener('click', () => void applyHp(0, maxHp));
+    el.querySelector('[data-insp-init]')?.addEventListener('change', async (ev) => {
+      const val = Number(ev.target.value) || 0;
+      const nextUnits = battleState.units.map(x => x.id === u.id ? { ...x, init: val } : { ...x });
+      await commitManualBattleState(`${u.id} 先攻 ${val}`, { ...battleState, units: nextUnits });
+    });
+    el.querySelector('[data-insp-roll-init]')?.addEventListener('click', async () => {
+      const val = Math.floor(Math.random() * 20) + 1;
+      const nextUnits = battleState.units.map(x => x.id === u.id ? { ...x, init: val } : { ...x });
+      await commitManualBattleState(`${u.id} 掷先攻 ${val}`, { ...battleState, units: nextUnits });
+    });
+    el.querySelector('[data-insp-set-now]')?.addEventListener('click', async () => {
+      const nextUnits = battleState.units.map(x => ({ ...x, next: x.id === u.id }));
+      await commitManualBattleState(`切换行动回合至 ${u.id}`, { ...battleState, active: true, ended: false, units: nextUnits }, { resetTurnStart: true, statusText: `★ 当前行动回合：${u.id}` });
+    });
+    el.querySelector('[data-insp-pos-save]')?.addEventListener('click', async () => {
+      const nx = Math.max(0, Math.round((Number(el.querySelector('[data-insp-pos-x]')?.value) || 0) / 5) * 5);
+      const ny = Math.max(0, Math.round((Number(el.querySelector('[data-insp-pos-y]')?.value) || 0) / 5) * 5);
+      const nextUnits = battleState.units.map(x => x.id === u.id ? { ...x, pos: [nx, ny] } : { ...x });
+      await commitManualBattleState(`移动 ${u.id} 至 (${nx},${ny})`, { ...battleState, units: nextUnits }, { resetTurnStart: true });
+    });
+    el.querySelectorAll('[data-insp-cond]').forEach(b => b.addEventListener('click', async () => {
+      const code = b.dataset.inspCond;
+      const set = new Set(u.status || []);
+      if (set.has(code)) set.delete(code); else set.add(code);
+      const nextUnits = battleState.units.map(x => x.id === u.id ? { ...x, status: [...set] } : { ...x });
+      await commitManualBattleState(`${u.id} 状态更新`, { ...battleState, units: nextUnits });
+    }));
+    el.querySelector('[data-insp-avatar]')?.addEventListener('click', () => {
+      openTokenMakerModal(u.id);
+    });
+    el.querySelector('[data-insp-clone]')?.addEventListener('click', async () => {
+      await spawnUnitsOnMap({
+        name: u.id.replace(/\d+$/, '') || u.id,
+        faction: u.faction,
+        hpCur: maxHp,
+        hpMax: maxHp,
+        init: u.init,
+        count: 1,
+        creatureRef: u.creatureRef,
+      }, u.pos);
+    });
+    el.querySelector('[data-insp-delete]')?.addEventListener('click', async () => {
+      const delId = u.id;
+      closeUnitInspector();
+      const nextUnits = battleState.units.filter(x => x.id !== delId);
+      await commitManualBattleState(`移除单位 ${delId}`, { ...battleState, units: nextUnits }, { statusText: `🗑️ 已从地图移除「${delId}」` });
+    });
+  }
+
+  function openCanvasContextMenu(clientX, clientY, wx, wy, surface) {
+    closeUnitInspector();
+    if (!modalEl || !surface) return;
+    let menu = modalEl.querySelector('#dmr-canvas-ctxmenu');
+    if (!menu) {
+      menu = doc.createElement('div');
+      menu.id = 'dmr-canvas-ctxmenu';
+      modalEl.appendChild(menu);
+    }
+    const pxPerFt = surface.pxPerFt || ((surface.gridSize || 75) / 5) || 15;
+    const ox = surface.gridOffsetX || 0;
+    const oy = surface.gridOffsetY || 0;
+    const xFt = Math.max(0, Math.floor((wx - ox) / (pxPerFt * 5)) * 5);
+    const yFt = Math.max(0, Math.floor((wy - oy) / (pxPerFt * 5)) * 5);
+    const hitRoom = !surface.isSvg ? findRoomAtPoint(wx, wy) : null;
+    const party = collectPartyMembersForSeed();
+    const monsters = getRoomMonsterTemplates().slice(0, 6);
+
+    menu.innerHTML = `
+      <div class="dmr-ctx-hd">📍 坐标 (${xFt}ft, ${yFt}ft)${hitRoom ? ' · #' + escapeHtml(hitRoom.id) : ''}</div>
+      <button type="button" class="dmr-ctx-item" data-ctx-new="hostile"><span>🔴 在此格新增敌方单位…</span><span>＋</span></button>
+      <button type="button" class="dmr-ctx-item" data-ctx-new="friendly"><span>🟢 在此格新增友方单位…</span><span>＋</span></button>
+      <button type="button" class="dmr-ctx-item" data-ctx-new="neutral"><span>🟡 在此格新增中立单位…</span><span>＋</span></button>
+      ${party.length ? `
+        <div style="font-size:10.5px;color:#9da5b4;padding:3px 8px 0;">🛡️ 放置/召回队伍角色至此格：</div>
+        <div class="dmr-ctx-sub">
+          ${party.map(p => `<button type="button" class="dmr-btn" data-ctx-party="${escapeHtml(p.id)}" style="padding:2px 7px;min-height:22px;font-size:11px;">${escapeHtml(p.id)}</button>`).join('')}
+        </div>
+      ` : ''}
+      ${monsters.length ? `
+        <div style="font-size:10.5px;color:#9da5b4;padding:3px 8px 0;">👹 在此格速刷怪物：</div>
+        <div class="dmr-ctx-sub">
+          ${monsters.map((m, idx) => `<button type="button" class="dmr-btn" data-ctx-mon="${idx}" style="padding:2px 7px;min-height:22px;font-size:11px;">${escapeHtml(m.name)}</button>`).join('')}
+        </div>
+      ` : ''}
+      ${hitRoom ? `<button type="button" class="dmr-ctx-item" data-ctx-room="${escapeHtml(hitRoom.id)}"><span>🏠 设「${escapeHtml(hitRoom.name.slice(0, 12))}」为当前房间</span><span>→</span></button>` : ''}
+      ${surface.requiresFog ? `
+        <button type="button" class="dmr-ctx-item" data-ctx-fog="reveal"><span>🔦 点亮此处迷雾</span></button>
+        <button type="button" class="dmr-ctx-item" data-ctx-fog="hide"><span>🌑 擦除此处手动开雾</span></button>
+      ` : ''}
+    `;
+    menu.hidden = false;
+    const vw = host.innerWidth || 1200;
+    const vh = host.innerHeight || 800;
+    menu.style.left = Math.max(8, Math.min(vw - 260, clientX)) + 'px';
+    menu.style.top = Math.max(8, Math.min(vh - (menu.offsetHeight || 280) - 8, clientY)) + 'px';
+
+    menu.querySelectorAll('[data-ctx-new]').forEach(b => b.addEventListener('click', () => {
+      closeCanvasMenus();
+      rosterPanelOpen = true;
+      rosterPanelForceClosed = false;
+      rosterSubDrawer = 'add';
+      renderInitStrip();
+      const strip = modalEl.querySelector('[data-dmr-init-strip]');
+      const facSel = strip?.querySelector('[data-add-fac]');
+      if (facSel) facSel.value = b.dataset.ctxNew;
+      const posInp = strip?.querySelector('[data-add-pos]');
+      if (posInp) posInp.value = xFt + ',' + yFt;
+      strip?.querySelector('[data-add-name]')?.focus();
+    }));
+    menu.querySelectorAll('[data-ctx-party]').forEach(b => b.addEventListener('click', async () => {
+      closeCanvasMenus();
+      const pid = b.dataset.ctxParty;
+      const p = party.find(x => x.id === pid);
+      if (!p) return;
+      const nextUnits = battleState.units.map(u => ({ ...u }));
+      const ex = nextUnits.find(u => u.id === pid);
+      if (ex) {
+        ex.pos = [xFt, yFt];
+        ex.faction = 'friendly';
+        await commitManualBattleState(`移动 ${pid} 至 (${xFt},${yFt})`, { ...battleState, units: nextUnits }, { resetTurnStart: true });
+      } else {
+        await spawnUnitsOnMap({ name: pid, faction: 'friendly', hpCur: p.hp?.cur ?? 12, hpMax: p.hp?.max ?? 12, count: 1 }, [xFt, yFt]);
+      }
+    }));
+    menu.querySelectorAll('[data-ctx-mon]').forEach(b => b.addEventListener('click', async () => {
+      closeCanvasMenus();
+      const tpl = monsters[Number(b.dataset.ctxMon)];
+      if (tpl) await spawnUnitsOnMap({ name: tpl.name, faction: 'hostile', hpMax: tpl.hpMax, count: 1, creatureRef: tpl.creatureRef }, [xFt, yFt]);
+    }));
+    menu.querySelector('[data-ctx-room]')?.addEventListener('click', async () => {
+      closeCanvasMenus();
+      if (hitRoom) await movePartyToRoom(hitRoom.id, null, false);
+    });
+    menu.querySelectorAll('[data-ctx-fog]').forEach(b => b.addEventListener('click', async () => {
+      closeCanvasMenus();
+      const mode = b.dataset.ctxFog;
+      const rad = Math.round((surface.gridSize || 150) * 1.45);
+      const prevList = currentState.customReveals?.[surface.mapKey] || [];
+      const nextList = mode === 'reveal'
+        ? [...prevList, [Math.round(wx), Math.round(wy), rad, 'manual']].slice(-140)
+        : prevList.filter(([bx, by, br]) => Math.hypot(bx - wx, by - wy) > (br || rad));
+      await saveChatState({
+        ...currentState,
+        customReveals: { ...(currentState.customReveals || {}), [surface.mapKey]: nextList },
+      }, false);
+    }));
+  }
+
+  function syncSettingsControlsInPopover() {
+    if (!modalEl) return;
+    const pop = modalEl.querySelector('[data-dmr-more-popover]');
+    if (!pop) return;
+    const setBtn = (sel, active, textOn, textOff) => {
+      const b = pop.querySelector(sel);
+      if (!b) return;
+      b.dataset.active = String(!!active);
+      if (textOn) b.textContent = active ? textOn : (textOff || textOn);
+    };
+    setBtn('[data-pref-toggle="freeControl"]', dmrPrefs.freeControl, '🔓 全权限操控：已开启', '🔒 全权限操控：已关闭');
+    setBtn('[data-pref-toggle="silentMove"]', dmrPrefs.silentMove, '📝 拖棋：静默落位纠偏', '📝 拖棋：弹移动话术条');
+    setBtn('[data-pref-toggle="showTokenBars"]', dmrPrefs.showTokenBars, '🩸 阵营环与血条：开', '🩸 阵营环与血条：关');
+    setBtn('[data-pref-toggle="alwaysShowNames"]', dmrPrefs.alwaysShowNames, '🏷️ 常驻名称：开', '🏷️ 常驻名称：关');
+    setBtn('[data-pref-toggle="syncChatDelta"]', dmrPrefs.syncChatDelta, '🛡️ 覆盖最新战斗标签：开', '🛡️ 覆盖最新战斗标签：关');
+    setBtn('[data-pref-toggle="syncAllyHpToMvu"]', dmrPrefs.syncAllyHpToMvu, '❤️ 友方改血写回角色卡：开', '❤️ 友方改血写回角色卡：关');
+    setBtn('[data-action="toggle-dmview-pop"]', !!currentState.dmView, '👁️ 全图透视：开', '👁️ 全图透视：关');
+
+    const roomJump = pop.querySelector('[data-dmr-room-jump]');
+    const map = getCurrentMap();
+    if (roomJump) {
+      if (map?.rooms?.length) {
+        const exp = new Set(currentState.exploredRooms || []);
+        const clr = new Set(currentState.clearedRooms || []);
+        roomJump.innerHTML = map.rooms.map(r => {
+          const mark = r.id === currentState.currentRoomId ? '📍 ' : (clr.has(r.id) ? '✓ ' : (exp.has(r.id) ? '• ' : '? '));
+          return `<option value="${escapeHtml(r.id)}" ${r.id === currentState.currentRoomId ? 'selected' : ''}>${mark}[#${escapeHtml(r.id)}] ${escapeHtml(r.name)}</option>`;
+        }).join('');
+      } else {
+        roomJump.innerHTML = '<option value="">-- 当前无房间节点 --</option>';
+      }
+    }
+
+    const hudRosterBtn = modalEl.querySelector('[data-action="toggle-roster-panel"]');
+    if (hudRosterBtn) {
+      const cnt = battleState.units?.length || 0;
+      const isOpen = !modalEl.querySelector('[data-dmr-init-strip]')?.hidden;
+      hudRosterBtn.textContent = `👥 角色增删 (${cnt})`;
+      hudRosterBtn.dataset.active = String(isOpen);
+    }
+    const banner = modalEl.querySelector('[data-dmr-spawn-banner]');
+    if (banner) {
+      banner.hidden = !pendingSpawnTemplate;
+      if (pendingSpawnTemplate) {
+        const txt = banner.querySelector('[data-spawn-banner-text]');
+        if (txt) txt.textContent = `🎯 点击地图任意格子放置「${pendingSpawnTemplate.name}」（右键或点取消退出）`;
+      }
+    }
+  }
+
   function renderInitStrip() {
     if (!modalEl) return;
     const strip = modalEl.querySelector('[data-dmr-init-strip]');
     const draftBar = modalEl.querySelector('[data-dmr-move-draft]');
+    const autoShouldShow = (battleState.active && battleState.units.length > 0) && !rosterPanelForceClosed;
+    const shouldShow = rosterPanelOpen || autoShouldShow;
+
     if (strip) {
-      if (!battleState.active || !battleState.units.length) {
+      if (!shouldShow) {
         strip.hidden = true;
         strip.innerHTML = '';
       } else {
         strip.hidden = false;
-        const headerHtml = `<div class="dmr-init-header">
-          <span class="dmr-init-round">第 ${battleState.round} 轮</span>
-          <span class="dmr-init-actions">
-            <button type="button" class="dmr-btn" data-action="battle-reload" title="从当前聊天重读站位、先攻、HP和地形，撤销地图端手动修正；不修改人物档案或聊天正文">重读战场</button>
-            <button type="button" class="dmr-btn" data-action="battle-end-keep" title="结束战斗（撤销先攻，保留棋子站位）">🕊️ 结束</button>
-            <button type="button" class="dmr-btn" data-action="battle-wipe-enemies" title="敌人全歼（撤销先攻并删除所有敌方棋子）">💀 全歼</button>
-          </span>
-        </div>`;
         const surface = getActiveSurface(getCurrentMap());
         const useFog = surface?.requiresFog && !currentState.dmView;
-        const cardsHtml = battleState.units.filter(u => !useFog || u.faction !== 'hostile' || !u._seeded
-          || (battleVisibility.battle === battleState && battleVisibility.ids.has(u.id))).map(u => {
-          const uName = u.id;
-          const image = getUnitAvatar(uName, u);
-          const avatarSource = image?.complete && image.naturalWidth ? ` src="${escapeHtml(image.src)}"` : '';
-          const avHtml = `<span class="dmr-init-avatar">${escapeHtml(tokenInitials(uName))}<img data-dmr-avatar="${escapeHtml(uName)}"${avatarSource} alt=""></span>`;
-          const curHp = u.hp?.cur;
-          const maxHp = u.hp?.max;
-          const hpTxt = maxHp ? `${curHp ?? 0}/${maxHp}` : (curHp != null ? `${curHp}` : '');
-          const stTxt = u.status?.length ? ` · ${u.status.join(',')}` : '';
-          const initVal = Number.isFinite(Number(u.init)) ? Number(u.init) : '—';
-          return `<div class="dmr-init-card" data-unit-focus="${escapeHtml(uName)}" data-active="${!!u.next}" data-dead="${curHp != null && curHp <= 0}">
-            ${avHtml}
-            <div class="dmr-init-info">
-              <span class="dmr-init-name">${escapeHtml(uName)} ${u.next ? '<span class="dmr-init-now">NOW</span>' : ''}</span>
-              <span class="dmr-init-hp">${hpTxt ? `HP ${escapeHtml(hpTxt)}` : (u.faction === 'friendly' ? '友方' : '敌方')}${escapeHtml(stTxt)}</span>
-            </div>
-            <span class="dmr-init-val" title="先攻值">${initVal}</span>
-          </div>`;
-        }).join('');
-        strip.innerHTML = `${headerHtml}<div class="dmr-init-list">${cardsHtml}</div>`;
+        const showHiddenInList = dmrPrefs.freeControl || currentState.dmView;
+        const deadHostileCount = battleState.units.filter(u => u.faction === 'hostile' && u.hp?.cur != null && u.hp.cur <= 0).length;
+
+        const headerHtml = battleState.active
+          ? `<div class="dmr-init-header">
+              <span style="display:inline-flex;align-items:center;gap:3px;">
+                <button type="button" class="dmr-mini-btn" data-roster-act="round-sub" title="轮次 -1">−</button>
+                <span class="dmr-init-round">第 ${battleState.round} 轮</span>
+                <button type="button" class="dmr-mini-btn" data-roster-act="round-add" title="轮次 +1">＋</button>
+              </span>
+              <span class="dmr-init-actions">
+                <button type="button" class="dmr-btn" data-action="battle-reload" title="从当前聊天重读站位、先攻、HP和地形，撤销地图端手动修正；不修改人物档案或聊天正文">重读战场</button>
+                <button type="button" class="dmr-btn" data-roster-act="next-turn" title="推进到下一顺位单位">⏭️ 下位</button>
+                <button type="button" class="dmr-btn" data-action="battle-end-keep" title="结束战斗（保留棋子站位）">🕊️ 脱战</button>
+                <button type="button" class="dmr-btn" data-action="battle-wipe-enemies" title="全歼敌方（删除所有敌方棋子并结束战斗）">💀 全歼</button>
+                <button type="button" class="dmr-mini-btn" data-roster-act="collapse" title="收起侧栏">✕</button>
+              </span>
+            </div>`
+          : `<div class="dmr-init-header">
+              <span class="dmr-init-round" style="background:rgba(52,211,153,.14);border-color:rgba(52,211,153,.38);color:#a7f3d0;">👥 战场单位 (${battleState.units.length})</span>
+              <span class="dmr-init-actions">
+                <button type="button" class="dmr-btn" data-action="battle-reload" title="从当前聊天重读站位、先攻、HP和地形，撤销地图端手动修正；不修改人物档案或聊天正文">重读战场</button>
+                <button type="button" class="dmr-btn dmr-btn-primary" data-roster-act="start-battle" title="按先攻排序开启战斗回合">⚔️ 开战</button>
+                ${battleState.units.some(u => u.faction === 'hostile') ? '<button type="button" class="dmr-btn" data-action="battle-wipe-enemies" title="清空全部敌方棋子">🧹 清敌</button>' : ''}
+                <button type="button" class="dmr-mini-btn" data-roster-act="collapse" title="收起侧栏">✕</button>
+              </span>
+            </div>`;
+
+        const subBarHtml = `<div class="dmr-roster-subbar">
+          <button type="button" class="dmr-btn" data-roster-act="sync-party" title="从角色状态栏同步我方全队入场">🛡️ 同步队伍</button>
+          <button type="button" class="dmr-btn" data-roster-act="toggle-monsters" data-active="${rosterSubDrawer === 'monsters'}" title="从当前区域/常用怪物库速刷">👹 刷怪物</button>
+          <button type="button" class="dmr-btn" data-roster-act="toggle-add" data-active="${rosterSubDrawer === 'add'}" title="自定义新增友方/中立/敌方角色">➕ 新建</button>
+          <button type="button" class="dmr-btn" data-roster-act="${deadHostileCount ? 'clean-dead' : 'clear-all-units'}" title="${deadHostileCount ? '清理所有 0 HP 敌方尸体' : '清空地图上全部棋子'}">${deadHostileCount ? ('🧹 清尸(' + deadHostileCount + ')') : '🗑️ 清场'}</button>
+        </div>`;
+
+        const monsters = rosterSubDrawer === 'monsters' ? getRoomMonsterTemplates() : [];
+        const drawerHtml = rosterSubDrawer === 'add'
+          ? `<div class="dmr-roster-drawer">
+              <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:5px;">
+                <input type="text" data-add-name placeholder="名称（如 雇佣兵 / 地精）" />
+                <select data-add-fac>
+                  <option value="hostile">🔴 敌方</option>
+                  <option value="friendly">🟢 友方</option>
+                  <option value="neutral">🟡 中立</option>
+                </select>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr 0.8fr;gap:5px;">
+                <input type="text" data-add-hp value="15/15" placeholder="HP 如 15/15" title="当前/最大生命值" />
+                <input type="number" data-add-init value="12" placeholder="先攻" title="先攻值" />
+                <select data-add-cnt title="批量添加数量">
+                  <option value="1">×1</option>
+                  <option value="2">×2</option>
+                  <option value="3">×3</option>
+                  <option value="4">×4</option>
+                  <option value="6">×6</option>
+                </select>
+              </div>
+              <input type="text" data-add-pos placeholder="可选坐标 x,y（留空放视野中心）" />
+              <div style="display:flex;gap:5px;">
+                <button type="button" class="dmr-btn dmr-btn-primary" data-roster-act="submit-add-center" style="flex:1;">📥 直接放入地图</button>
+                <button type="button" class="dmr-btn" data-roster-act="submit-add-pick" title="点击地图目标格子放置">🎯 点图选格</button>
+              </div>
+            </div>`
+          : (rosterSubDrawer === 'monsters'
+            ? `<div class="dmr-roster-drawer">
+                <div style="color:#eab963;font-weight:700;">👹 点选速刷至当前视野中心：</div>
+                <div style="display:flex;flex-direction:column;gap:4px;max-height:170px;overflow-y:auto;">
+                  ${monsters.map((m, idx) => `
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;padding:3px 5px;border-radius:6px;background:rgba(255,255,255,.04);">
+                      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(m.name)} <small style="color:#9da5b4;">HP ${m.hpMax}</small></span>
+                      <span style="display:inline-flex;gap:3px;flex-shrink:0;">
+                        <button type="button" class="dmr-mini-btn" data-spawn-mon="${idx}" data-spawn-cnt="1" style="width:26px;">×1</button>
+                        <button type="button" class="dmr-mini-btn" data-spawn-mon="${idx}" data-spawn-cnt="2" style="width:26px;">×2</button>
+                        <button type="button" class="dmr-mini-btn" data-spawn-mon="${idx}" data-spawn-cnt="4" style="width:26px;">×4</button>
+                      </span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>`
+            : '');
+
+        const visibleUnits = battleState.units.filter(u => showHiddenInList || !useFog || u.faction !== 'hostile' || !u._seeded
+          || (battleVisibility.battle === battleState && battleVisibility.ids.has(u.id)));
+
+        const cardsHtml = visibleUnits.length
+          ? visibleUnits.map(u => {
+              const uName = u.id;
+              const inFog = useFog && u.faction === 'hostile' && !(battleVisibility.battle === battleState && battleVisibility.ids.has(u.id));
+              const image = getUnitAvatar(uName, u);
+              const avatarSource = image?.complete && image.naturalWidth ? ` src="${escapeHtml(image.src)}"` : '';
+              const avHtml = `<span class="dmr-init-avatar" style="border-color:${factionColor(u.faction)};">${escapeHtml(tokenInitials(uName))}<img data-dmr-avatar="${escapeHtml(uName)}"${avatarSource} alt=""></span>`;
+              const curHp = u.hp?.cur ?? 10;
+              const maxHp = Math.max(1, u.hp?.max ?? 10);
+              const pct = Math.max(0, Math.min(100, Math.round((curHp / maxHp) * 100)));
+              const barCol = pct > 50 ? '#4ade80' : (pct > 25 ? '#fbbf24' : '#ef4444');
+              const stTxt = u.status?.length ? ' · ' + u.status.map(s => COND_LABEL_MAP[s] || s).join(',') : '';
+              const initVal = Number.isFinite(u.init) ? u.init : '—';
+              return `<div class="dmr-init-card" data-unit-focus="${escapeHtml(uName)}" data-faction="${escapeHtml(u.faction)}" data-active="${!!u.next}" data-dead="${curHp <= 0}">
+                ${avHtml}
+                <div class="dmr-init-info">
+                  <span class="dmr-init-name">
+                    ${escapeHtml(uName)}
+                    ${u.next ? '<span class="dmr-init-now">NOW</span>' : ''}
+                    ${inFog ? '<span style="font-size:9.5px;color:#93c5fd;" title="处于迷雾视野外">🌫️</span>' : ''}
+                  </span>
+                  <span class="dmr-init-hp">HP ${curHp}/${maxHp} (${factionLabel(u.faction)})${escapeHtml(stTxt)}</span>
+                  <div class="dmr-hp-mini-track"><div class="dmr-hp-mini-fill" style="width:${pct}%;background:${barCol};"></div></div>
+                </div>
+                <div class="dmr-card-mini-acts">
+                  <button type="button" class="dmr-mini-btn" data-unit-hp-step="${escapeHtml(uName)}" data-delta="-1" title="HP -1（按住Shift -5）">−</button>
+                  <button type="button" class="dmr-mini-btn" data-unit-hp-step="${escapeHtml(uName)}" data-delta="1" title="HP +1（按住Shift +5）">＋</button>
+                  <button type="button" class="dmr-mini-btn" data-unit-edit="${escapeHtml(uName)}" title="编辑属性/阵营/状态 (${initVal})">✎</button>
+                  <button type="button" class="dmr-mini-btn danger" data-unit-del="${escapeHtml(uName)}" title="移除此单位">🗑</button>
+                </div>
+              </div>`;
+            }).join('')
+          : '<div style="text-align:center;padding:18px 10px;color:#8f96a3;font-size:12px;">当前地图暂无棋子<br>点击上方「🛡️ 同步队伍」或「➕ 新建」，或在地图任意格子<strong>右键</strong>即可自由放置友方/敌方角色</div>';
+
+        strip.innerHTML = `${headerHtml}${subBarHtml}${drawerHtml}<div class="dmr-init-list">${cardsHtml}</div>`;
       }
     }
+
     if (draftBar) {
       if (!pendingMoveDraft) {
         draftBar.hidden = true;
@@ -7059,10 +8033,11 @@ function mountDndModuleRunner() {
         if (txtEl) {
           const d = pendingMoveDraft;
           const warn = d.wallBlocked ? ' ⚠️穿墙' : (d.over ? ' ⚠️超速' : (d.dash ? ' ⚡疾走' : ''));
-          txtEl.textContent = `${d.unitName} 移动 ${d.distFt}ft → (${d.targetXFt}ft, ${d.targetYFt}ft)${warn}`;
+          txtEl.textContent = `${d.unitName} 已移至 (${d.targetXFt}ft, ${d.targetYFt}ft) · ${d.distFt}ft${warn}`;
         }
       }
     }
+    syncSettingsControlsInPopover();
   }
 
   function findDoorAtPoint(sx, sy, surface) {
@@ -7110,7 +8085,7 @@ function mountDndModuleRunner() {
   }
 
   function canReachFogRoom(map, room, explored = new Set(currentState.exploredRooms || [])) {
-    if (currentState.dmView || explored.has(room.id) || room.id === currentState.currentRoomId) return true;
+    if (dmrPrefs.freeControl || currentState.dmView || explored.has(room.id) || room.id === currentState.currentRoomId) return true;
     const origin = map?.rooms.find(candidate => candidate.id === currentState.currentRoomId);
     return !!origin?.edges?.some(edge => edge.toId === room.id && ['both', 'text'].includes(edge.kind));
   }
@@ -7229,6 +8204,7 @@ function mountDndModuleRunner() {
       customWalls: structuredClone(currentState.customWalls || {}),
       deletedWalls: structuredClone(currentState.deletedWalls || {}),
       doorStates: structuredClone(currentState.doorStates || {}),
+      battleOverride: structuredClone(currentState.battleOverride || null),
       transitions: [...(currentState.transitions || [])],
       svgViewMode: !!currentState.svgViewMode,
       at: Date.now(),
@@ -7245,6 +8221,7 @@ function mountDndModuleRunner() {
     const hist = currentState.stateHistory;
     if (Array.isArray(hist) && hist.length > 0) {
       const snap = hist[hist.length - 1];
+      if (snap.label) return snap.label;
       const m = currentAdv?.maps?.find(x => x.id === snap.currentMapId);
       const r = m?.rooms?.find(x => x.id === snap.currentRoomId);
       if (m && r) return `${m.title} - [#${r.id}] ${r.name}`;
@@ -7267,6 +8244,7 @@ function mountDndModuleRunner() {
     const hist = Array.isArray(currentState.stateHistory) ? [...currentState.stateHistory] : [];
     if (hist.length > 0) {
       const snap = hist.pop();
+      if (snap.rosterNote) await undoRosterNote(snap.rosterNote, ctx());
       inspectedRoomId = snap.currentRoomId || '';
       await saveChatState({
         ...currentState,
@@ -7279,10 +8257,12 @@ function mountDndModuleRunner() {
         customWalls: snap.customWalls ?? currentState.customWalls ?? {},
         deletedWalls: snap.deletedWalls ?? currentState.deletedWalls ?? {},
         doorStates: snap.doorStates ?? currentState.doorStates ?? {},
+        battleOverride: snap.battleOverride !== undefined ? snap.battleOverride : currentState.battleOverride,
         transitions: snap.transitions || [],
         svgViewMode: !!snap.svgViewMode,
         stateHistory: hist,
       });
+      syncBattleFromChat();
       if (snap.currentRoomId) focusRoomOnCanvas(snap.currentRoomId);
       else fitMapToViewport();
       return;
@@ -7672,8 +8652,7 @@ function mountDndModuleRunner() {
       svgBtn.title = surface?.isSvg ? '返回区域大图' : '切换 SVG 遭遇战术图';
     }
     if (dmViewBtn) {
-      const hasFog = surface ? surface.requiresFog !== false : true;
-      dmViewBtn.style.display = hasFog ? '' : 'none';
+      dmViewBtn.style.display = surface ? '' : 'none';
       dmViewBtn.dataset.active = String(!!currentState.dmView);
       dmViewBtn.title = currentState.dmView ? '当前：DM 全图透视（点击切回玩家视锥）' : '当前：玩家视锥（点击切换 DM 全图透视）';
     }
@@ -7780,22 +8759,42 @@ function mountDndModuleRunner() {
             <div class="dmr-more-wrap">
               <button type="button" class="dmr-btn" data-dmr-more-toggle aria-expanded="false" title="展开更多地图设置与工具">⚙️ 设置</button>
               <div class="dmr-more-popover" data-dmr-more-popover hidden>
-                <div class="dmr-more-section-title">快速筛选模组</div>
+                <div class="dmr-more-section-title">操控与纠错权限（防 AI 犯错）</div>
+                <button type="button" class="dmr-btn" data-pref-toggle="freeControl" data-active="true" title="开启后可随时拖拽敌我任意棋子、无视行动回合、跨未连通迷雾房间自由跳转">🔓 全权限操控：已开启</button>
+                <div class="dmr-more-grid">
+                  <button type="button" class="dmr-btn" data-action="toggle-softwall" data-active="false" title="允许棋子无视墙壁阻挡自由穿墙">👻 穿墙：关</button>
+                  <button type="button" class="dmr-btn" data-action="toggle-grid-snap" data-active="true" title="自动吸附5尺方格中心">🧲 格点吸附</button>
+                </div>
+                <button type="button" class="dmr-btn" data-pref-toggle="silentMove" data-active="true" title="切换拖拽棋子后直接静默纠偏，或弹出移动声明话术条">📝 拖棋：静默落位纠偏</button>
+
+                <div class="dmr-more-section-title">房间强跳与迷雾控制</div>
+                <select class="dmr-input" data-dmr-room-jump title="无视迷雾直接强制切换队伍当前所在房间节点"></select>
+                <div class="dmr-more-grid">
+                  <button type="button" class="dmr-btn" data-action="toggle-dmview-pop" data-active="false" title="切换全图透视（无视战争迷雾）">👁️ 全图透视：关</button>
+                  <button type="button" class="dmr-btn" data-action="reveal-all" title="一键点亮本层所有房间迷雾或重置迷雾">🔦 点亮/重置本层</button>
+                </div>
+
+                <div class="dmr-more-section-title">画布显示与 AI 同步</div>
+                <div class="dmr-more-grid">
+                  <button type="button" class="dmr-btn" data-pref-toggle="showTokenBars" data-active="true" title="在棋子周围常驻显示友/中/敌阵营色环、血条与状态角标">🩸 阵营环与血条：开</button>
+                  <button type="button" class="dmr-btn" data-pref-toggle="alwaysShowNames" data-active="false" title="是否常驻显示所有棋子名称">🏷️ 常驻名称：关</button>
+                </div>
+                <button type="button" class="dmr-btn" data-pref-toggle="syncChatDelta" data-active="true" title="手动增删改移棋子后自动覆盖最近一楼的 <battle-delta>，彻底防止下一轮 AI 把删掉的怪复活或拉回旧位置">🛡️ 覆盖最新战斗标签：开</button>
+                <button type="button" class="dmr-btn" data-pref-toggle="syncAllyHpToMvu" data-active="false" title="在地图上修改友方角色血量时，同步写回角色状态栏 stat_data">❤️ 友方改血写回角色卡：关</button>
+                <div class="dmr-more-grid">
+                  <button type="button" class="dmr-btn" data-action="toggle-enable">⚪ 世界书同步：关闭</button>
+                  <button type="button" class="dmr-btn" data-action="toggle-auto-seed" data-active="false" title="启用后为尚未布置的地城请求 AI 站位建议">AI站位</button>
+                  <button type="button" class="dmr-btn" data-action="open-tokenizer" title="速制圆形边框 Token 并保存至《角色头像库》">🎨 Token 工坊</button>
+                </div>
+
+                <div class="dmr-more-section-title">快速筛选模组目录</div>
                 <input type="search" class="dmr-input" data-dmr-search placeholder="输入关键词筛选模组..." />
-                <select class="dmr-input" data-dmr-lvl-filter style="margin-top:6px;">
+                <select class="dmr-input" data-dmr-lvl-filter>
                   <option value="">全部等级模组</option>
                   <option value="1-4">1–4 级（新手/启程）</option>
                   <option value="5-10">5–10 级（中阶冒险）</option>
                   <option value="11+">11+ 级（高阶史诗）</option>
                 </select>
-                <div class="dmr-more-section-title">联动与移动开关</div>
-                <button type="button" class="dmr-btn" data-action="toggle-enable">⚪ 世界书同步：关闭</button>
-                <div class="dmr-more-grid">
-                  <button type="button" class="dmr-btn" data-action="toggle-grid-snap" data-active="true" title="自动吸附5尺方格中心">🧲 格点吸附</button>
-                  <button type="button" class="dmr-btn" data-action="toggle-softwall" data-active="false" title="允许棋子穿墙移动">👻 穿墙：关</button>
-                  <button type="button" class="dmr-btn" data-action="toggle-auto-seed" data-active="true" title="启用后为尚未布置的地城自动预置初始站位">🤖 AI站位：开</button>
-                  <button type="button" class="dmr-btn" data-action="open-tokenizer" title="速制圆形边框 Token 并保存至《角色头像库》">🎨 Token</button>
-                </div>
               </div>
             </div>
             <button type="button" class="dmr-btn dmr-btn-icon" data-action="toggle-maximize" data-active="false" title="最大化/还原">□</button>
@@ -7804,8 +8803,9 @@ function mountDndModuleRunner() {
           <div class="dmr-move-draft-bar" data-dmr-move-draft hidden>
             <span data-dmr-move-draft-text></span>
             <span style="display:flex;gap:6px">
-              <button type="button" class="dmr-btn dmr-btn-primary" data-action="apply-move-draft">📌 填入移动指令</button>
-              <button type="button" class="dmr-btn" data-action="clear-move-draft">取消</button>
+              <button type="button" class="dmr-btn dmr-btn-primary" data-action="apply-move-draft">📌 填入移动话术</button>
+              <button type="button" class="dmr-btn" data-action="undo-move-draft">↩️ 撤回原位</button>
+              <button type="button" class="dmr-btn" data-action="clear-move-draft">✕ 仅保留位置</button>
             </span>
           </div>
           <div class="dmr-body" data-side-collapsed="false">
@@ -7845,8 +8845,13 @@ function mountDndModuleRunner() {
                   <input type="file" accept=".json,application/json" data-wall-profile-file hidden>
                   <span class="dmr-wall-source" data-wall-status hidden aria-live="polite"></span>
                 </div>
+                <div class="dmr-spawn-banner" data-dmr-spawn-banner hidden>
+                  <span data-spawn-banner-text>🎯 点击地图任意格子放置角色</span>
+                  <button type="button" class="dmr-btn" data-action="cancel-spawn-pick" style="padding:2px 8px;min-height:22px;font-size:11px;">取消</button>
+                </div>
                 <div class="dmr-bottom-hud">
                   <div class="dmr-hud-pill">
+                    <button type="button" class="dmr-btn" data-action="toggle-roster-panel" title="打开/收起战场角色管理栏（自由增删友方与敌方角色）">👥 角色增删 (0)</button>
                     <button type="button" class="dmr-btn" data-action="focus-party" title="聚焦玩家棋子或当前区域">聚焦玩家</button>
                     <button type="button" class="dmr-btn" data-action="fit-map" title="缩放适应整张地图">适应全图</button>
                     <button type="button" class="dmr-btn dmr-btn-icon" data-action="zoom-out" title="缩小">－</button>
@@ -8193,14 +9198,30 @@ function mountDndModuleRunner() {
             <option value="克苏鲁秘术惊悚">基调：克苏鲁秘术惊悚</option>
           </select>
         </div>
-        <div class="sb-box" data-sb-brief-box>
-          <h4>📖 原创战役总纲</h4>
-          <div data-sb-brief style="white-space:pre-line;color:#d8d0c0;font-size:11.5px;"></div>
+        <div class="sb-box" data-sb-brief-box style="display:flex;flex-direction:column;gap:6px">
+          <h4>
+            <span data-sb-outline-title>📖 剧情大纲（可编辑）</span>
+            <button type="button" class="sb-btn sb-btn-primary sb-btn-sm" data-sb-save-outline>💾 保存并同步世界书</button>
+          </h4>
+          <div class="sb-grid-2" data-sb-title-row>
+            <input type="text" class="sb-input" data-sb-ed-title placeholder="战役/区域集标题..." />
+            <input type="text" class="sb-input" data-sb-ed-hub placeholder="据点/主线衔接点..." />
+          </div>
+          <textarea class="sb-textarea" data-sb-ed-brief style="min-height:76px" placeholder="编写战役背景、核心冲突或支线剧情大纲（保存后直接同步至世界书）..."></textarea>
         </div>
-        <div class="sb-box">
-          <h4>📜 势力、活跃任务与伏笔</h4>
-          <div data-sb-quests style="white-space:pre-line;color:#d6cfc2;"></div>
+        <div class="sb-box" data-sb-quests-box style="display:flex;flex-direction:column;gap:6px">
+          <h4>📜 势力、活跃任务与关键 NPC（每行一条）</h4>
+          <textarea class="sb-textarea" data-sb-ed-factions style="min-height:46px" placeholder="势力（每行一条）..."></textarea>
+          <textarea class="sb-textarea" data-sb-ed-quests style="min-height:54px" placeholder="活跃任务与伏笔（每行一条）..."></textarea>
+          <textarea class="sb-textarea" data-sb-ed-npcs style="min-height:46px" placeholder="关键 NPC 与态度（每行一条）..."></textarea>
         </div>
+        <div class="sb-box" data-sb-scene-notes-box style="display:flex;flex-direction:column;gap:6px">
+          <h4 data-sb-scene-notes-title>📝 当前场景描写与 DM 隐秘</h4>
+          <textarea class="sb-textarea" data-sb-ed-readaloud style="min-height:54px" placeholder="初见朗读描写..."></textarea>
+          <textarea class="sb-textarea" data-sb-ed-secrets style="min-height:48px" placeholder="DM 隐秘、机关/陷阱与检定 DC..."></textarea>
+          <input type="text" class="sb-input" data-sb-ed-loot placeholder="本区战利品与关键线索..." />
+        </div>
+        <div class="sb-status" data-sb-outline-status></div>
       </div>
     `;
     modalEl.querySelector('.dmr-map-stage')?.appendChild(drawer);
@@ -8347,7 +9368,63 @@ function mountDndModuleRunner() {
     drawer.querySelector('[data-sb-regen-cur]').addEventListener('click', () => void runSandboxRegenerateCurrentMap());
     drawer.querySelector('[data-sb-clean-demo]')?.addEventListener('click', () => void cleanLegacyPlaceholderScenes());
     drawer.querySelector('[data-sb-add-enemy]')?.addEventListener('click', () => openAddEnemyModal());
+    drawer.querySelector('[data-sb-save-outline]')?.addEventListener('click', () => void saveOutlineEdits());
     return drawer;
+  }
+
+  async function saveOutlineEdits() {
+    const drawer = modalEl?.querySelector('#dmr-sandbox-drawer');
+    if (!drawer) return;
+    const stEl = drawer.querySelector('[data-sb-outline-status]');
+    const isSandbox = String(currentState.moduleId || '').toUpperCase() === 'SANDBOX-DIY';
+    const splitLines = (v) => String(v || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const titleVal = String(drawer.querySelector('[data-sb-ed-title]')?.value || '').trim();
+    const hubVal = String(drawer.querySelector('[data-sb-ed-hub]')?.value || '').trim();
+    const briefVal = String(drawer.querySelector('[data-sb-ed-brief]')?.value || '').trim();
+    const readVal = String(drawer.querySelector('[data-sb-ed-readaloud]')?.value || '').trim();
+    const secVal = String(drawer.querySelector('[data-sb-ed-secrets]')?.value || '').trim();
+    const lootVal = String(drawer.querySelector('[data-sb-ed-loot]')?.value || '').trim();
+
+    if (!isSandbox) {
+      const pack = getOfficialCustomPack();
+      pack.title = titleVal || pack.title || '自定义场景';
+      pack.brief = briefVal;
+      const activeArea = pack.areas.find(a => a.id === currentState.currentRoomId);
+      if (activeArea) {
+        activeArea.readAloud = readVal;
+        activeArea.dmSecrets = secVal;
+        activeArea.loot = lootVal;
+      }
+      if (activeArea) {
+        await applyOfficialCustomZoneUpdate(pack, activeArea.id);
+      } else {
+        const modId = String(currentState.moduleId || '');
+        const nextAll = { ...(currentState.customModuleAreas || {}), [modId]: pack };
+        currentState.customModuleAreas = nextAll;
+        attachOfficialCustomZone(currentAdv, currentState);
+        await saveChatState({ ...currentState, customModuleAreas: nextAll });
+        renderSandboxDrawer();
+        renderModal();
+      }
+      if (stEl) stEl.textContent = '✅ 已保存自定义剧情大纲并同步世界书！';
+      return;
+    }
+
+    const sb = currentState.sandboxData ? JSON.parse(JSON.stringify(currentState.sandboxData)) : defaultSandboxData();
+    if (titleVal) sb.campaignTitle = titleVal;
+    sb.hub = hubVal;
+    sb.worldBrief = briefVal;
+    sb.factions = splitLines(drawer.querySelector('[data-sb-ed-factions]')?.value);
+    sb.quests = splitLines(drawer.querySelector('[data-sb-ed-quests]')?.value);
+    sb.npcs = splitLines(drawer.querySelector('[data-sb-ed-npcs]')?.value);
+    const curSc = (sb.scenes || []).find(s => s.id === currentState.currentRoomId) || sb.scenes?.[0];
+    if (curSc) {
+      curSc.readAloud = readVal;
+      curSc.dmSecrets = secVal;
+      curSc.loot = lootVal;
+    }
+    await applySandboxDataUpdate(sb, curSc?.id);
+    if (stEl) stEl.textContent = '✅ 已保存原创剧情大纲并同步世界书！';
   }
 
   function getActiveAdHocKey() {
@@ -8478,9 +9555,21 @@ function mountDndModuleRunner() {
     const intentInp = drawer.querySelector('[data-sb-intent]');
     const restoreBtn = drawer.querySelector('[data-sb-restore-official]');
     const briefBox = drawer.querySelector('[data-sb-brief-box]');
-    const briefTitleEl = briefBox?.querySelector('h4');
+    const outlineTitleEl = drawer.querySelector('[data-sb-outline-title]');
     const cleanDemoBtn = drawer.querySelector('[data-sb-clean-demo]');
-    const questsBox = drawer.querySelector('[data-sb-quests]')?.closest('.sb-box');
+    const questsBox = drawer.querySelector('[data-sb-quests-box]');
+    const sceneNotesBox = drawer.querySelector('[data-sb-scene-notes-box]');
+    const sceneNotesTitle = drawer.querySelector('[data-sb-scene-notes-title]');
+    const edTitle = drawer.querySelector('[data-sb-ed-title]');
+    const edHub = drawer.querySelector('[data-sb-ed-hub]');
+    const edBrief = drawer.querySelector('[data-sb-ed-brief]');
+    const edFactions = drawer.querySelector('[data-sb-ed-factions]');
+    const edQuests = drawer.querySelector('[data-sb-ed-quests]');
+    const edNpcs = drawer.querySelector('[data-sb-ed-npcs]');
+    const edRead = drawer.querySelector('[data-sb-ed-readaloud]');
+    const edSec = drawer.querySelector('[data-sb-ed-secrets]');
+    const edLoot = drawer.querySelector('[data-sb-ed-loot]');
+    const setIfIdle = (el, val) => { if (el && doc.activeElement !== el) el.value = val || ''; };
     const encBox = drawer.querySelector('[data-sb-encounters]')?.closest('.sb-box');
     const addEnemyBtn = drawer.querySelector('[data-sb-add-enemy]');
     const encTitleSpan = drawer.querySelector('[data-sb-enc-title]');
@@ -8503,14 +9592,20 @@ function mountDndModuleRunner() {
       if (toneRow) toneRow.hidden = true;
       if (questsBox) questsBox.hidden = true;
       if (cleanDemoBtn) cleanDemoBtn.hidden = true;
-      if (briefBox) briefBox.hidden = !pack.brief && !pack.title;
-      if (briefTitleEl) briefTitleEl.textContent = `📖 ${pack.title || '本模组自定义扩展总纲'}`;
-      const briefEl = drawer.querySelector('[data-sb-brief]');
-      if (briefEl && (pack.brief || pack.title)) {
-        briefEl.textContent = `【区域集】${pack.title || '自定义场景'} ｜ 【已建场景】${pack.areas.length} 个\n${pack.brief || ''}`;
-      }
+      if (briefBox) briefBox.hidden = false;
+      if (outlineTitleEl) outlineTitleEl.textContent = '📖 本模组自定义支线大纲';
+      if (edHub) edHub.hidden = true;
+      setIfIdle(edTitle, pack.title || '');
+      setIfIdle(edBrief, pack.brief || '');
       const regenBtn = drawer.querySelector('[data-sb-regen-cur]');
       const activeCustomArea = isCustomZone ? pack.areas.find(a => a.id === currentState.currentRoomId) : null;
+      if (sceneNotesBox) sceneNotesBox.hidden = !activeCustomArea;
+      if (activeCustomArea) {
+        if (sceneNotesTitle) sceneNotesTitle.textContent = `📝 场景详情：${activeCustomArea.name}`;
+        setIfIdle(edRead, activeCustomArea.readAloud || '');
+        setIfIdle(edSec, activeCustomArea.dmSecrets || '');
+        setIfIdle(edLoot, activeCustomArea.loot || '');
+      }
       if (regenBtn) regenBtn.disabled = !activeCustomArea;
       if (adhocRow) adhocRow.hidden = isCustomZone;
       if (restoreBtn) restoreBtn.hidden = isCustomZone || !currentState.svgViewMode;
@@ -8565,7 +9660,8 @@ function mountDndModuleRunner() {
     if (toneRow) toneRow.hidden = false;
     if (adhocRow) adhocRow.hidden = true;
     if (briefBox) briefBox.hidden = false;
-    if (briefTitleEl) briefTitleEl.textContent = '📖 原创战役总纲';
+    if (outlineTitleEl) outlineTitleEl.textContent = '📖 原创战役总纲';
+    if (edHub) edHub.hidden = false;
     if (cleanDemoBtn) cleanDemoBtn.hidden = !hasLegacyDemo;
     if (questsBox) questsBox.hidden = false;
     if (restoreBtn) restoreBtn.hidden = true;
@@ -8585,20 +9681,23 @@ function mountDndModuleRunner() {
       }
       toneEl.value = sb.tone;
     }
-    const briefEl = drawer.querySelector('[data-sb-brief]');
-    if (briefEl) {
-      briefEl.textContent = `【模组名】《${sb.campaignTitle || '原创沙盒战役'}》 ｜ 【据点】${sb.hub || '随剧情推进'} ｜ 【场景数】${sbScenes.length} 张\n${sb.worldBrief || '暂无总纲。可直接点左上角「⚡」按最新剧情速画战图，或点右上「🧭 预规划」生成完整大纲。'}`;
-    }
+    setIfIdle(edTitle, sb.campaignTitle || '');
+    setIfIdle(edHub, sb.hub || '');
+    setIfIdle(edBrief, sb.worldBrief || '');
+    setIfIdle(edFactions, (sb.factions || []).join('\n'));
+    setIfIdle(edQuests, (sb.quests || []).join('\n'));
+    setIfIdle(edNpcs, (sb.npcs || []).join('\n'));
     const regenBtn = drawer.querySelector('[data-sb-regen-cur]');
     if (regenBtn) regenBtn.disabled = !sbScenes.length;
 
-    const qEl = drawer.querySelector('[data-sb-quests]');
-    if (qEl) {
-      const fLines = (sb.factions || []).map(f => `[势力] ${f}`);
-      const qLines = (sb.quests || []).map(q => `[任务] ${q}`);
-      qEl.textContent = [...fLines, ...qLines].join('\n') || '暂无活跃势力与任务';
-    }
     const curSc = sbScenes.find(s => s.id === currentState.currentRoomId) || sbScenes[0];
+    if (sceneNotesBox) sceneNotesBox.hidden = !curSc;
+    if (curSc) {
+      if (sceneNotesTitle) sceneNotesTitle.textContent = `📝 场景详情：${curSc.name}`;
+      setIfIdle(edRead, curSc.readAloud || '');
+      setIfIdle(edSec, curSc.dmSecrets || '');
+      setIfIdle(edLoot, curSc.loot || '');
+    }
     const encEl = drawer.querySelector('[data-sb-encounters]');
     if (encEl) {
       const lines = [];
@@ -9983,19 +11082,11 @@ ${recentChat || '刚开局，准备出发探索。'}`;
             return copy;
           });
         pendingMoveDraft = null;
-        battleState = {
-          ...battleState,
-          active: false,
-          ended: true,
-          units: nextUnits,
-        };
-        const chatLen = Array.isArray(ctx()?.chat) ? ctx().chat.length : 0;
-        await saveChatState({
-          ...currentState,
-          battleOverride: { ...currentState.battleOverride, chatLen, state: battleState },
-        }, false);
-        renderInitStrip();
-        drawMapCanvas();
+        await commitManualBattleState(
+          wipeHostiles ? '敌人全歼' : '结束战斗保留站位',
+          { ...battleState, active: false, ended: true, units: nextUnits },
+          { statusText: wipeHostiles ? '💀 已清空敌方棋子并结束战斗' : '🕊️ 已结束战斗并保留当前棋子站位' }
+        );
         return;
       }
       if (act === 'apply-move-draft' && pendingMoveDraft) {
@@ -10012,7 +11103,13 @@ ${recentChat || '刚开局，准备出发探索。'}`;
       }
       if (act === 'clear-move-draft') {
         pendingMoveDraft = null;
-        syncBattleFromChat();
+        renderInitStrip();
+        return;
+      }
+      if (act === 'undo-move-draft') {
+        pendingMoveDraft = null;
+        await undoLastProgress();
+        renderInitStrip();
         return;
       }
       if (act === 'focus-party') return focusRoomOnCanvas(currentState.currentRoomId);
@@ -10595,17 +11692,31 @@ ${recentChat || '刚开局，准备出发探索。'}`;
               }
             }
           }
-          pendingMoveDraft = {
-            unitName: drag.name,
-            targetXFt,
-            targetYFt,
-            distFt: drag.distFt,
-            speedFt: drag.speedFt,
-            dash: drag.dash,
-            over: drag.over,
-            wallBlocked: drag.wallBlocked,
-          };
+          await commitManualBattleState(
+            `移动 ${drag.name} 至 (${targetXFt},${targetYFt})`,
+            battleState,
+            {
+              resetTurnStart: dmrPrefs.silentMove,
+              statusText: dmrPrefs.silentMove ? `📍 已将「${drag.name}」移至 (${targetXFt}ft, ${targetYFt}ft) · 可点顶部「回退」撤销` : '',
+            }
+          );
+          if (!dmrPrefs.silentMove) {
+            pendingMoveDraft = {
+              unitName: drag.name,
+              targetXFt,
+              targetYFt,
+              distFt: drag.distFt,
+              speedFt: drag.speedFt,
+              dash: drag.dash,
+              over: drag.over,
+              wallBlocked: drag.wallBlocked,
+            };
+          } else {
+            pendingMoveDraft = null;
+          }
           renderInitStrip();
+        } else {
+          openUnitInspector(drag.name, ev.clientX, ev.clientY);
         }
         drawMapCanvas();
         return;
@@ -10776,6 +11887,240 @@ ${recentChat || '刚开局，准备出发探索。'}`;
     canvas.addEventListener('pointerup', endTouchPinch, true);
     canvas.addEventListener('pointercancel', endTouchPinch, true);
 
+
+    // Full Control: Roster Panel, Inspector, Settings toggles, Room Jump, Right-Click & Spawn-Pick
+    modalEl.querySelector('[data-dmr-room-jump]')?.addEventListener('change', async (ev) => {
+      const rid = ev.target.value;
+      if (rid) await movePartyToRoom(rid, null, false);
+    });
+
+    modalEl.addEventListener('click', async (ev) => {
+      const prefBtn = ev.target.closest('[data-pref-toggle]');
+      if (prefBtn) {
+        const key = prefBtn.dataset.prefToggle;
+        if (key in dmrPrefs) {
+          dmrPrefs[key] = !dmrPrefs[key];
+          saveDmrPrefs();
+          if (key === 'silentMove' && dmrPrefs.silentMove) pendingMoveDraft = null;
+          renderModal();
+        }
+        return;
+      }
+
+      const actBtn = ev.target.closest('[data-action]');
+      if (actBtn?.dataset.action === 'toggle-dmview-pop') {
+        await saveChatState({ ...currentState, dmView: !currentState.dmView }, false);
+        return;
+      }
+      if (actBtn?.dataset.action === 'cancel-spawn-pick') {
+        pendingSpawnTemplate = null;
+        syncSettingsControlsInPopover();
+        return;
+      }
+      if (actBtn?.dataset.action === 'toggle-roster-panel') {
+        const strip = modalEl.querySelector('[data-dmr-init-strip]');
+        const currentlyVisible = strip && !strip.hidden;
+        if (currentlyVisible) {
+          rosterPanelOpen = false;
+          rosterPanelForceClosed = true;
+        } else {
+          rosterPanelOpen = true;
+          rosterPanelForceClosed = false;
+        }
+        renderInitStrip();
+        host.requestAnimationFrame(() => drawMapCanvas());
+        return;
+      }
+
+      // Quick unit card inline buttons (stop propagation before data-unit-focus camera pan)
+      const hpStepBtn = ev.target.closest('[data-unit-hp-step]');
+      if (hpStepBtn) {
+        ev.stopPropagation();
+        const uid = hpStepBtn.dataset.unitHpStep;
+        const step = (Number(hpStepBtn.dataset.delta) || 0) * (ev.shiftKey ? 5 : 1);
+        const u = battleState.units.find(x => x.id === uid);
+        if (u) {
+          const maxHp = Math.max(1, Number(u.hp?.max ?? 10));
+          const curHp = Math.max(0, Math.min(maxHp, Number(u.hp?.cur ?? 10) + step));
+          const nextUnits = battleState.units.map(x => x.id === uid ? { ...x, hp: { cur: curHp, max: maxHp } } : { ...x });
+          await commitManualBattleState(`${uid} HP ${curHp}/${maxHp}`, { ...battleState, units: nextUnits });
+          if (u.faction === 'friendly') await maybeSyncAllyHpToStatData(uid, curHp, maxHp);
+        }
+        return;
+      }
+
+      const editUnitBtn = ev.target.closest('[data-unit-edit]');
+      if (editUnitBtn) {
+        ev.stopPropagation();
+        openUnitInspector(editUnitBtn.dataset.unitEdit, ev.clientX, ev.clientY);
+        return;
+      }
+
+      const delUnitBtn = ev.target.closest('[data-unit-del]');
+      if (delUnitBtn) {
+        ev.stopPropagation();
+        const uid = delUnitBtn.dataset.unitDel;
+        if (activeInspectedUnitId === uid) closeUnitInspector();
+        const nextUnits = battleState.units.filter(x => x.id !== uid);
+        await commitManualBattleState(`移除单位 ${uid}`, { ...battleState, units: nextUnits }, { statusText: `🗑️ 已移除「${uid}」` });
+        return;
+      }
+
+      const spawnMonBtn = ev.target.closest('[data-spawn-mon]');
+      if (spawnMonBtn) {
+        const tpls = getRoomMonsterTemplates();
+        const tpl = tpls[Number(spawnMonBtn.dataset.spawnMon)];
+        const cnt = Number(spawnMonBtn.dataset.spawnCnt) || 1;
+        if (tpl) await spawnUnitsOnMap({ name: tpl.name, faction: 'hostile', hpMax: tpl.hpMax, count: cnt, creatureRef: tpl.creatureRef });
+        return;
+      }
+
+      const rActBtn = ev.target.closest('[data-roster-act]');
+      if (rActBtn) {
+        const rAct = rActBtn.dataset.rosterAct;
+        if (rAct === 'collapse') {
+          rosterPanelOpen = false;
+          rosterPanelForceClosed = true;
+          renderInitStrip();
+          host.requestAnimationFrame(() => drawMapCanvas());
+          return;
+        }
+        if (rAct === 'sync-party') {
+          await syncPartyUnitsToMap();
+          return;
+        }
+        if (rAct === 'toggle-add') {
+          rosterSubDrawer = rosterSubDrawer === 'add' ? '' : 'add';
+          renderInitStrip();
+          return;
+        }
+        if (rAct === 'toggle-monsters') {
+          rosterSubDrawer = rosterSubDrawer === 'monsters' ? '' : 'monsters';
+          renderInitStrip();
+          return;
+        }
+        if (rAct === 'clean-dead') {
+          const nextUnits = battleState.units.filter(u => !(u.faction === 'hostile' && u.hp?.cur != null && u.hp.cur <= 0));
+          await commitManualBattleState('清理阵亡敌方棋子', { ...battleState, units: nextUnits }, { statusText: '🧹 已清理 0 HP 敌方棋子' });
+          return;
+        }
+        if (rAct === 'clear-all-units') {
+          closeUnitInspector();
+          await commitManualBattleState('清空全部战场棋子', { ...battleState, active: false, ended: true, units: [] }, { statusText: '🗑️ 已清空地图上全部棋子（可点回退恢复）' });
+          return;
+        }
+        if (rAct === 'start-battle') {
+          if (!battleState.units.length) await syncPartyUnitsToMap();
+          const nextUnits = battleState.units.map(u => ({
+            ...u,
+            init: Number.isFinite(u.init) ? u.init : (Math.floor(Math.random() * 20) + 1),
+          }));
+          nextUnits.sort((a, b) => (b.init || 0) - (a.init || 0));
+          nextUnits.forEach((u, i) => { u.next = i === 0; });
+          await commitManualBattleState('手动开启战斗', { ...battleState, active: true, ended: false, round: 1, units: nextUnits }, { resetTurnStart: true, statusText: '⚔️ 已开启战斗先攻轮序' });
+          return;
+        }
+        if (rAct === 'round-add' || rAct === 'round-sub') {
+          const nextRound = Math.max(1, (battleState.round || 1) + (rAct === 'round-add' ? 1 : -1));
+          await commitManualBattleState(`调整战斗至第 ${nextRound} 轮`, { ...battleState, round: nextRound });
+          return;
+        }
+        if (rAct === 'next-turn') {
+          const alive = battleState.units;
+          if (!alive.length) return;
+          const curIdx = alive.findIndex(u => u.next);
+          let nextIdx = (curIdx + 1) % alive.length;
+          let guard = 0;
+          while (guard < alive.length && alive[nextIdx].hp?.cur != null && alive[nextIdx].hp.cur <= 0) {
+            nextIdx = (nextIdx + 1) % alive.length;
+            guard++;
+          }
+          const wrapped = curIdx >= 0 && nextIdx <= curIdx;
+          const nextRound = wrapped ? (battleState.round || 1) + 1 : (battleState.round || 1);
+          const nextUnits = alive.map((u, i) => ({ ...u, next: i === nextIdx }));
+          await commitManualBattleState(`下一行动：${alive[nextIdx].id}`, { ...battleState, round: nextRound, units: nextUnits }, { resetTurnStart: true, statusText: `⏭️ 轮到「${alive[nextIdx].id}」行动` });
+          return;
+        }
+        if (rAct === 'submit-add-center' || rAct === 'submit-add-pick') {
+          const strip = modalEl.querySelector('[data-dmr-init-strip]');
+          const name = String(strip?.querySelector('[data-add-name]')?.value || '').trim() || '新单位';
+          const faction = strip?.querySelector('[data-add-fac]')?.value || 'hostile';
+          const hpRaw = String(strip?.querySelector('[data-add-hp]')?.value || '15/15').trim();
+          const hm = hpRaw.match(/(\d+)\s*(?:\/\s*(\d+))?/);
+          const hpCur = hm ? Number(hm[1]) : 15;
+          const hpMax = hm ? (hm[2] ? Number(hm[2]) : hpCur) : 15;
+          const init = Number(strip?.querySelector('[data-add-init]')?.value ?? 12);
+          const count = Number(strip?.querySelector('[data-add-cnt]')?.value || 1);
+          const posRaw = String(strip?.querySelector('[data-add-pos]')?.value || '').trim();
+          const pm = posRaw.match(/(\d+)\s*[,，\s]\s*(\d+)/);
+          const tpl = { name, faction, hpCur, hpMax, init, count };
+          if (rAct === 'submit-add-pick') {
+            pendingSpawnTemplate = tpl;
+            syncSettingsControlsInPopover();
+          } else {
+            await spawnUnitsOnMap(tpl, pm ? [Number(pm[1]), Number(pm[2])] : null);
+          }
+          return;
+        }
+      }
+    }, true);
+
+    // Canvas Right-Click Context Menu & Spawn-Pick Mode & Shift-Brush Fog Erase
+    canvas.addEventListener('pointerdown', async (ev) => {
+      if (ev.button === 2) {
+        ev.stopImmediatePropagation();
+        return;
+      }
+      closeCanvasMenus();
+      const { sx, sy } = canvasCoordsToMap(ev.clientX, ev.clientY);
+      if (!findBattleMarkerAtPoint(sx, sy)) {
+        closeUnitInspector();
+      }
+      if (pendingSpawnTemplate && ev.button === 0) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        const surface = getActiveSurface(getCurrentMap());
+        const { x, y } = canvasCoordsToMap(ev.clientX, ev.clientY);
+        const pxPerFt = surface?.pxPerFt || 15;
+        const ox = surface?.gridOffsetX || 0;
+        const oy = surface?.gridOffsetY || 0;
+        const xFt = Math.max(0, Math.floor((x - ox) / (pxPerFt * 5)) * 5);
+        const yFt = Math.max(0, Math.floor((y - oy) / (pxPerFt * 5)) * 5);
+        const tpl = pendingSpawnTemplate;
+        pendingSpawnTemplate = null;
+        syncSettingsControlsInPopover();
+        await spawnUnitsOnMap(tpl, [xFt, yFt]);
+      }
+    }, true);
+
+    canvas.addEventListener('contextmenu', (ev) => {
+      ev.preventDefault();
+      if (pendingSpawnTemplate) {
+        pendingSpawnTemplate = null;
+        syncSettingsControlsInPopover();
+        return;
+      }
+      const surface = getActiveSurface(getCurrentMap());
+      if (!surface) return;
+      const { x, y, sx, sy } = canvasCoordsToMap(ev.clientX, ev.clientY);
+      if (brushMode) {
+        const rad = Math.round((surface.gridSize || 150) * 1.45);
+        const prevList = currentState.customReveals?.[surface.mapKey] || [];
+        const nextList = prevList.filter(([bx, by, br]) => Math.hypot(bx - x, by - y) > (br || rad));
+        void saveChatState({
+          ...currentState,
+          customReveals: { ...(currentState.customReveals || {}), [surface.mapKey]: nextList },
+        }, false);
+        return;
+      }
+      const marker = findBattleMarkerAtPoint(sx, sy);
+      if (marker?.units?.length) {
+        openUnitInspector(marker.units[0].id, ev.clientX, ev.clientY);
+        return;
+      }
+      openCanvasContextMenu(ev.clientX, ev.clientY, x, y, surface);
+    });
+
     canvas.addEventListener('wheel', (ev) => {
       ev.preventDefault();
       const rect = canvas.getBoundingClientRect();
@@ -10917,7 +12262,7 @@ ${recentChat || '刚开局，准备出发探索。'}`;
 
   function canDragBattleUnit(unit) {
     if (!unit) return false;
-    if (currentState.dmView) return true;
+    if (dmrPrefs.freeControl || currentState.dmView) return true;
     if (unit.faction !== 'friendly') return false;
     if (battleState.active) return !!unit.next;
     return true;
@@ -11060,16 +12405,16 @@ ${recentChat || '刚开局，准备出发探索。'}`;
     const out = [];
     try {
       const c = ctx();
-      const vars = c?.variables || c?.chatMetadata?.variables || {};
-      const mvu = host.Mvu?.getMvuData?.({ type: 'chat' }) || vars?.stat_data || vars?.mvu || null;
+      const mvu = readLatestStatDataSync();
       const chars = mvu?.角色列表 || mvu?.characters || mvu?.队伍 || mvu?.party || null;
       if (chars && typeof chars === 'object') {
         for (const [k, v] of Object.entries(chars)) {
-          if (!v || typeof v !== 'object') continue;
+          if (k === '$meta' || !v || typeof v !== 'object') continue;
           const name = String(v.姓名 || v.name || k).trim();
-          const cur = Number(v.生命值?.当前 ?? v.hp?.cur ?? v.hp ?? 12) || 12;
+          const cur = Number(v.生命值?.当前 ?? v.hp?.cur ?? (typeof v.hp === 'number' ? v.hp : 12));
           const max = Math.max(1, Number(v.生命值?.上限 ?? v.hp?.max ?? cur) || cur);
-          if (name) out.push({ id: name, charId: k, hp: { cur, max } });
+          if (name) out.push({ id: name, charId: k, hp: { cur, max },
+            className: typeof v.职业 === 'string' ? v.职业 : (v.职业 && typeof v.职业 === 'object' ? Object.keys(v.职业).filter(x => x !== '$meta').join('/') : (v.className || '')) });
         }
       }
       if (!out.length && c?.name1) out.push({ id: String(c.name1), hp: { cur: 12, max: 12 } });
@@ -11872,8 +13217,9 @@ ${recentChat || '刚开局，准备出发探索。'}`;
     if (!units.length && !(adv && map && st?.enabled)) return;
 
     const lines = [
-      '### 📍 【当前实时单位坐标锁定（系统权威快照 · 最高优先级 · 严禁回滚旧坐标）】',
-      '铁律：以下为本回合开始前各单位在地图上的真实锁定坐标（单位：英尺 ft，5ft/格）。',
+      '### 📍 【当前实时战场在场名单、阵营与坐标权威快照（最高优先级 · 严禁回滚或复活已删单位）】',
+      '铁律：以下名单与坐标为玩家手动校准后的唯一真实战场状态（单位：英尺 ft，5ft/格）。',
+      '- ⚠️ 名单与阵营权威：凡上文出现过但不在下方表中的单位，已被击杀或由玩家手动移除，严禁在正文或 <battle-delta> 中将其复活或继续行动；凡下方表中新增的友方/中立/敌方单位及阵营(att)/HP，必须直接采信并纳入当前叙事与战斗！',
       '- ⚠️ 若上文历史消息中的旧 <battle-delta> 坐标与下方锁定坐标不一致（说明玩家刚刚在地图上拖动棋子或用「AI修正」调整了站位），必须 100% 以下方锁定坐标为准，严禁照抄上文过期坐标把棋子拉回原位！',
       '- 未在本回合明确移动的单位，输出 <battle-delta> 时可直接省略 pos:（只写 hp/状态变化），或与下方锁定坐标 100% 完全一致，严禁重排或乾坤大挪移！',
       '- 本回合发生移动的单位，必须从下方锁定坐标出发，在合法步速内沿连通路径移动，严禁穿墙瞬移。',
@@ -12115,6 +13461,12 @@ ${recentChat || '刚开局，准备出发探索。'}`;
     syncBattleUnitPosition,
     syncBattleFromChat,
     getBattleState: () => battleState,
+    getPortraitAvatarForUnit,
+    prefs: dmrPrefs,
+    spawnUnitsOnMap,
+    syncPartyUnitsToMap,
+    commitManualBattleState,
+    openUnitInspector,
     core,
     sync,
     dispose,

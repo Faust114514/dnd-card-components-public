@@ -76,7 +76,12 @@ function mountOpeningFlow(host, api) {
   return {book: BOOK, refresh, dispose() {disposed = true; removers.forEach(fn => fn());}};
 }
 
-const PRESENCE_DIRECTIVES={strong:'\n<DM存在感模式>\n【强存在感（默认）】你在跑团过程中保持活跃的桌边主持人存在感：旁白之外适时以DM本人身份简短吐槽、点评玩家的妙招或失误、展现掷骰小动作，像真人朋友带团一样有互动感（但仍不可抢夺玩家主导权）。\n</DM存在感模式>',weak:'\n<DM存在感模式>\n【弱存在感】平时把舞台完全交给世界与NPC，尽量减少桌边插话和日常吐槽；仅在关键检定、规则裁决、战后结算或重要幕间转折时以DM身份简短露面。\n</DM存在感模式>',immersion:'\n<DM存在感模式>\n【全沉浸模式（最高铁律）】只要玩家在最新发言中没有主动呼唤DM（如点名喊你、询问规则或发起场外对话），你绝对不可作为DM出场说话、吐槽或描写任何桌边/主持人动作！全程只做纯粹的沉浸式世界叙事、NPC对白与客观规则判定。\n</DM存在感模式>'};
+const PRESENCE_DIRECTIVES={"strong":"\n<DM存在感模式>\n【强存在感（默认）】一旦正式进入跑团之后，你在跑团过程中保持活跃的桌边主持人存在感：旁白之外适时以DM本人身份简短吐槽、点评玩家的妙招或失误、展现掷骰小动作，像真人朋友带团一样有互动感（但仍不可抢夺玩家主导权）；若玩家在发言中主动呼唤DM（如点名喊你、询问规则或发起场外对话），则直接回到桌边以DM口吻正常互动。\n</DM存在感模式>","weak":"\n<DM存在感模式>\n【弱存在感】一旦正式进入跑团之后，只要玩家在最新发言中没有主动呼唤DM（如点名喊你、询问规则或发起场外对话），平时把舞台完全交给世界与NPC，尽量减少桌边插话和日常吐槽，仅在关键检定、规则裁决、战后结算或重要幕间转折时以DM身份简短露面。\n</DM存在感模式>","immersion":"\n<DM存在感模式>\n【全沉浸模式（最高铁律）】一旦正式进入跑团之后，只要玩家在最新发言中没有主动呼唤DM（如点名喊你、询问规则或发起场外对话），你绝对不可作为DM出场说话、吐槽或描写任何桌边/主持人动作！全程只做纯粹的沉浸式世界叙事、NPC对白与客观规则判定。\n</DM存在感模式>"};
+function withPresenceDirective(text,presence){
+  const clean=String(text||'').replace(/\s*<桌边习惯>[\s\S]*?<\/桌边习惯>/g,'').replace(/\s*<DM存在感模式>[\s\S]*?<\/DM存在感模式>/g,'').trimEnd();
+  const wrapped=clean.startsWith('<DM人设规则>');
+  return (wrapped?clean.replace(/\s*<\/DM人设规则>\s*$/,''):clean)+(PRESENCE_DIRECTIVES[presence]||PRESENCE_DIRECTIVES.strong)+(wrapped?'\n</DM人设规则>':'');
+}
 function dmPersonaId(entry){
   const name=entry.comment||entry.name||'';
   const named=/^\[DM人设\] ([^ ]+) ·/.exec(name);
@@ -86,11 +91,11 @@ function dmPersonaId(entry){
 }
 function createDmNativeSync(models,host,api,identity,isDisposed){
   const META='dnd_dm_sync';
-  function contentFor(model,selection){const pDir=PRESENCE_DIRECTIVES[selection.presence]||PRESENCE_DIRECTIVES.strong;return '<DM人设规则>\n'+model.content+(model.id==='custom'&&selection.custom.trim()?'\n<自定义DM人设>\n'+selection.custom+'\n</自定义DM人设>':'')+pDir+'\n</DM人设规则>';}
+  function contentFor(model,selection){return withPresenceDirective('<DM人设规则>\n'+model.content+(model.id==='custom'&&selection.custom.trim()?'\n<自定义DM人设>\n'+selection.custom+'\n</自定义DM人设>':'')+'\n</DM人设规则>',selection.presence);}
   function entryFor(model,selection,existing){
     const name=model.id==='konata'&&existing?.name ? existing.name : '[DM人设] '+model.id+' · '+model.name;
     const same=existing?.name===name;
-    return {...existing,name,enabled:selection.enabled&&selection.id===model.id,content:model.id==='custom'||!same?contentFor(model,selection):String(existing.content).replace(/\s*<DM存在感模式>[\s\S]*?<\/DM存在感模式>/g,'').trim().replace(/\s*<\/DM人设规则>\s*$/, '')+(PRESENCE_DIRECTIVES[selection.presence]||PRESENCE_DIRECTIVES.strong)+'\n</DM人设规则>',
+    return {...existing,name,enabled:selection.enabled&&selection.id===model.id,content:model.id==='custom'||!same?contentFor(model,selection):withPresenceDirective(existing.content,selection.presence),
       strategy:{type:'constant',keys:[],keys_secondary:{logic:'and_any',keys:[]},scan_depth:'same_as_global'},position:{type:'at_depth',role:'system',depth:0,order:5},probability:100,
       recursion:{prevent_incoming:true,prevent_outgoing:true,delay_until:null},effect:{sticky:null,cooldown:null,delay:null}};
   }
@@ -187,7 +192,7 @@ function mountDmPersonas(models){
       const matchesIdentity=model.id!=='brat'||(selectedEntry?.comment||selectedEntry?.name||'').endsWith(' · '+model.name);
       let content=(matchesIdentity?selectedEntry?.content:'')||model.content;
       if(model.id==='custom'&&selection.custom.trim()&&!content.includes('<自定义DM人设>'))content+='\n<自定义DM人设>\n'+selection.custom+'\n</自定义DM人设>';
-      if(!content.includes('<DM存在感模式>'))content+=(PRESENCE_DIRECTIVES[selection.presence]||PRESENCE_DIRECTIVES.strong);
+      content=withPresenceDirective(content,selection.presence);
       target.push({...base,uid:base?.uid??170024,world:base?.world||'DM人设',comment:'[DM人设] '+model.id+' · '+model.name,content,disable:false,constant:true,selective:false,key:[],keysecondary:[],position:4,depth:0,role:0,order:5,probability:100,useProbability:false,sticky:0,cooldown:0,delay:0,excludeRecursion:true,preventRecursion:true,ignoreBudget:true});
       chosen=true;
     }

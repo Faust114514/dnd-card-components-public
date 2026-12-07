@@ -109,7 +109,7 @@ check(context.planDndWorldbook(book,patches)[0].action==='current','already upda
 // The real DM writer restores these user settings after every refresh.
 const dmSource=fs.readFileSync(path.join(root,'src/scripts/DM人设选择.js'),'utf8');
 const presence=vm.runInNewContext(dmSource.slice(dmSource.indexOf('const PRESENCE_DIRECTIVES='),dmSource.indexOf('function createDmNativeSync'))+';PRESENCE_DIRECTIVES');
-const dmEntryFor=new Function('PRESENCE_DIRECTIVES',dmSource.slice(dmSource.indexOf('  function contentFor('),dmSource.indexOf('  return async function sync(selection'))+';return entryFor;')(presence);
+const dmEntryFor=new Function('withPresenceDirective',dmSource.slice(dmSource.indexOf('  function contentFor('),dmSource.indexOf('  return async function sync(selection'))+';return entryFor;')(vm.runInNewContext(dmSource.slice(dmSource.indexOf('const PRESENCE_DIRECTIVES='),dmSource.indexOf('function createDmNativeSync'))+';withPresenceDirective'));
 const dmModels=JSON.parse(dmSource.slice(dmSource.lastIndexOf('mountDmPersonas(')+'mountDmPersonas('.length).trim().replace(/\);$/,''));
 const dmRuntimeCases=Object.keys(presence).map(mode=>Object.fromEntries([[207976,'lily'],[781426,'custom']].map(([uid,id])=>{
  const model=dmModels.find(m=>m.id===id),patch=patches.find(p=>p.uid===uid);
@@ -245,6 +245,8 @@ const selected=latest.components.filter(c=>['c3c9ad44-9e9b-4c6e-ae93-f2b098a2012
 const fixtureManifest={...latest,components:selected,empty_regexes:latest.empty_regexes.filter(c=>archiveIds.includes(c.id))};
 // Historical upgrade fixtures serve only the rules introduced by that release.
 delete fixtureManifest.worldbook_director_path;
+delete fixtureManifest.worldbook_shop_path;
+delete fixtureManifest.shop_components;
 const v18Bootstrap=process.argv.includes('--v18-bootstrap');
 if(!v18Bootstrap){delete fixtureManifest.v18_components;delete fixtureManifest.worldbook_v18_path;}
 const withWorldbook=process.argv.includes('--worldbook');

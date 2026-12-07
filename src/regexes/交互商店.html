@@ -1,0 +1,108 @@
+```html
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  *{box-sizing:border-box}body{margin:0;padding:4px 0;background:transparent;font:13px/1.45 'Noto Sans SC','Microsoft YaHei',sans-serif;color:#efe5d0}
+  .shop-box{border-radius:13px;background:linear-gradient(150deg,rgba(24,28,38,.95),rgba(13,16,22,.97));border:1px solid rgba(223,185,116,.42);padding:12px 14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 10px 28px rgba(0,0,0,.45)}
+  .shop-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(223,185,116,.2);padding-bottom:8px}
+  .shop-title{font-size:15.5px;font-weight:800;color:#f7e2ad;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .shop-tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(223,185,116,.15);border:1px solid rgba(223,185,116,.4);color:#ffe6ad}
+  .shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+  .ware{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);cursor:pointer;transition:.15s;text-align:left;color:inherit}
+  .ware:hover{border-color:#eab963;background:rgba(223,185,116,.12);transform:translateY(-1px)}
+  .ware-info{flex:1;min-width:0}
+  .ware-name{font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ware-sub{font-size:11px;color:#9da5b4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ware-price{font-weight:800;color:#ffd666;font-size:12.5px;white-space:nowrap}
+  .shop-ft{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding-top:4px}
+  .sbtn{padding:6px 12px;border-radius:8px;border:1px solid rgba(223,185,116,.42);background:rgba(223,185,116,.13);color:#ffe6ad;font-size:12px;font-weight:700;cursor:pointer;transition:.15s}
+  .sbtn:hover{background:rgba(223,185,116,.25)}
+  .sbtn.primary{background:linear-gradient(135deg,#c9943d,#8a5f1d);border-color:#f0c674;color:#fff9ec}
+</style>
+</head>
+<body>
+<textarea id="shop-attrs" hidden>$1</textarea>
+<textarea id="shop-body" hidden>$2</textarea>
+<div class="shop-box" id="shop-root"></div>
+<script>
+(() => {
+  const attrs = document.getElementById('shop-attrs')?.value || '';
+  const body = document.getElementById('shop-body')?.value || '';
+  const root = document.getElementById('shop-root');
+  const getHub = () => window.top?.__dndShop || window.parent?.__dndShop || window.__dndShop;
+
+  const renderCard = async () => {
+    const hub = getHub();
+    if (!hub) {
+      root.innerHTML = '<div style="color:#f0a875;font-size:12px;">🏪 商店组件加载中，请稍候或刷新页面…</div>';
+      return;
+    }
+    const shop = hub.parseShopMarkup(attrs, body);
+    const bundle = await hub.loadStatDataBundle().catch(() => ({ shopState: {} }));
+    const soldMap = bundle.shopState?.[shop.shopId]?.sold || {};
+    const discPct = Math.round(shop.discount * 100);
+    const discTxt = discPct === 100 ? '原价' : (discPct + '% 折扣');
+    const preview = shop.items.slice(0, 8);
+
+    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    root.innerHTML =
+      '<div class="shop-hd">' +
+        '<div>' +
+          '<div class="shop-title">🏪 ' + esc(shop.shopName) +
+            (shop.keeper ? ' <span class="shop-tag">👤 ' + esc(shop.keeper) + '</span>' : '') +
+            ' <span class="shop-tag">🏷️ ' + discTxt + '</span>' +
+          '</div>' +
+          (shop.note ? '<div style="font-size:11.5px;color:#b8c0cf;margin-top:2px;">' + esc(shop.note) + '</div>' : '') +
+        '</div>' +
+        '<span style="font-size:11.5px;color:#9da5b4;">共 ' + shop.items.length + ' 种货品</span>' +
+      '</div>' +
+      '<div class="shop-grid">' +
+        preview.map((it) => {
+          const rem = it.maxStock == null ? null : Math.max(0, it.maxStock - Number(soldMap[it.name] || 0));
+          const soldOut = rem !== null && rem <= 0;
+          const col = hub.rarityColor(it.rarity);
+          return '<button type="button" class="ware" data-item-id="' + esc(it.id) + '" style="' + (soldOut ? 'opacity:.48;' : '') + '">' +
+            '<div style="flex:0 0 auto;">' + it.iconHtml + '</div>' +
+            '<div class="ware-info">' +
+              '<div class="ware-name" style="color:' + col + ';">' + esc(it.name) + '</div>' +
+              '<div class="ware-sub">' + esc(it.statHint || it.category) + (rem !== null ? (soldOut ? ' · 已售罄' : ' · 余' + rem) : '') + '</div>' +
+            '</div>' +
+            '<div class="ware-price">' + hub.formatCp(it.finalPriceCp) + '</div>' +
+          '</button>';
+        }).join('') +
+      '</div>' +
+      (shop.items.length > 8 ? '<div style="font-size:11.5px;color:#9da5b4;text-align:center;">还有 ' + (shop.items.length - 8) + ' 件商品，打开柜台查看全部…</div>' : '') +
+      '<div class="shop-ft">' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          '<button type="button" class="sbtn primary" data-open-buy>🏪 进入商店柜台（购买 / 购物车）</button>' +
+          '<button type="button" class="sbtn" data-open-sell>💰 出售背包物品</button>' +
+        '</div>' +
+        '<button type="button" class="sbtn" data-open-haggle>🎲 讨价还价</button>' +
+      '</div>';
+
+    root.querySelector('[data-open-buy]')?.addEventListener('click', () => hub.openShopModal(shop, { initialTab: 'buy' }));
+    root.querySelector('[data-open-sell]')?.addEventListener('click', () => hub.openShopModal(shop, { initialTab: 'sell' }));
+    root.querySelector('[data-open-haggle]')?.addEventListener('click', () => {
+      const bg3 = window.top?.__dndBg3Check || window.parent?.__dndBg3Check;
+      if (bg3?.open) {
+        bg3.open({ actor: bundle.activeId || '主角', skill: '游说', dc: 14, adv: '普通', desc: '在「' + shop.shopName + '」与' + (shop.keeper || '店主') + '讨价还价，争取折扣' });
+      } else {
+        hub.openShopModal(shop, { initialTab: 'buy' });
+      }
+    });
+    root.querySelectorAll('[data-item-id]').forEach((btn) => {
+      btn.addEventListener('click', () => hub.openShopModal(shop, { initialTab: 'buy', quickBuyItemId: btn.dataset.itemId }));
+    });
+  };
+
+  renderCard();
+  window.addEventListener('message', (ev) => {
+    if (ev?.data?.type === 'dnd2024-shop-reload') renderCard();
+  });
+})();
+</script>
+</body>
+</html>
+```

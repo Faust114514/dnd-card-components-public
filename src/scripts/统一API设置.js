@@ -102,6 +102,59 @@
     return { ...mod, resolvedFrom: moduleKey };
   }
 
+  function normalizeOpenAiBase(rawUrl) {
+    const clean = String(rawUrl || '').trim().replace(/[/]+$/, '').replace(/[/]chat[/]completions$/i, '');
+    if (!clean) return '';
+    // Keep explicit versioned/custom paths like /v1, /v1beta/openai, /openai, /api/v1, /pg/v1
+    if (/[/](?:v\d+(?:beta\d*)?(?:[/]openai)?|openai|api[/]v\d+)$/i.test(clean)) return clean;
+    return clean + '/v1';
+  }
+
+  function extractAiText(raw) {
+    if (typeof raw === 'string') {
+      const trimmed = raw.trim();
+      if (trimmed.startsWith('data:')) {
+        let acc = '';
+        for (const line of trimmed.split(/\r?\n/)) {
+          const l = line.trim();
+          if (!l.startsWith('data:') || l === 'data: [DONE]' || l === 'data:[DONE]') continue;
+          try {
+            const obj = JSON.parse(l.slice(5).trim());
+            const delta = obj?.choices?.[0]?.delta?.content ?? obj?.choices?.[0]?.message?.content ?? obj?.choices?.[0]?.text ?? '';
+            if (typeof delta === 'string') acc += delta;
+          } catch {}
+        }
+        if (acc) return acc;
+      }
+      return raw;
+    }
+    if (!raw || typeof raw !== 'object') return '';
+    const flatten = (v) => {
+      if (typeof v === 'string') return v;
+      if (Array.isArray(v)) return v.map((p) => (typeof p === 'string' ? p : (p?.text || p?.content || ''))).join('');
+      return '';
+    };
+    const c1 = flatten(raw.content);
+    if (c1) return c1;
+    const c2 = flatten(raw.text);
+    if (c2) return c2;
+    const c3 = flatten(raw.choices?.[0]?.message?.content);
+    if (c3) return c3;
+    const c4 = flatten(raw.choices?.[0]?.text);
+    if (c4) return c4;
+    const c5 = flatten(raw.candidates?.[0]?.content?.parts);
+    if (c5) return c5;
+    return '';
+  }
+
+  function getStRequestHeaders() {
+    try {
+      const fn = getCtx()?.getRequestHeaders || host.getRequestHeaders || globalThis.getRequestHeaders;
+      if (typeof fn === 'function') return { ...fn(), 'Content-Type': 'application/json' };
+    } catch {}
+    return { 'Content-Type': 'application/json' };
+  }
+
   async function callAi({ moduleKey = 'global', messages = [], maxTokens, temperature, should_silence = true } = {}) {
     const eff = getEffectiveConfig(moduleKey);
     if (eff.mode === 'st_profile') {
@@ -110,32 +163,67 @@
       const service = getCtx()?.ConnectionManagerRequestService;
       if (!prof) throw new Error('未找到所选的酒馆 API 预设，请在「API设置」中重新选择');
       if (!service?.sendRequest) throw new Error('当前酒馆未启用 ConnectionManagerRequestService');
+      // Never override chat_completion_source (ST resolves selectedApiMap.source internally from profile.api)
+      const overridePayload = eff.model && String(eff.model).trim() ? { model: String(eff.model).trim() } : {};
       const res = await service.sendRequest(
         prof.id,
         messages,
         Number(maxTokens || eff.maxTokens || 4096),
-        { stream: false, extractData: true, includePreset: true, includeInstruct: true },
-        { model: eff.model || prof.model, chat_completion_source: prof.api || 'custom' }
+        { stream: false, extractData: true, includePreset: false, includeInstruct: false },
+        overridePayload
       );
-      return typeof res === 'string' ? res : (res?.content || res?.text || '');
+      const txt = extractAiText(res);
+      if (!txt && typeof res !== 'string') throw new Error('酒馆 API 预设返回为空或格式异常');
+      return txt;
     }
 
     if (eff.mode === 'custom') {
-      const baseUrl = String(eff.baseUrl || '').trim().replace(/[/]+$/, '');
-      if (!baseUrl) throw new Error('请先在「API设置」中填写自定义 API 地址');
-      const endpoint = /[/]chat[/]completions$/i.test(baseUrl)
-        ? baseUrl
-        : (/[/]v1$/i.test(baseUrl) ? (baseUrl + '/chat/completions') : (baseUrl + '/v1/chat/completions'));
+      const rawUrl = String(eff.baseUrl || '').trim().replace(/[/]+$/, '');
+      if (!rawUrl) throw new Error('请先在「API设置」中填写自定义 API 地址');
+      const proxyBase = normalizeOpenAiBase(rawUrl);
+      const modelName = String(eff.model || '').trim() || 'gpt-4o-mini';
+      const tempNum = Number(temperature ?? eff.temperature ?? 0.7);
+      const maxTokNum = Number(maxTokens || eff.maxTokens || 4096);
+
+      // 1. Prefer SillyTavern Node.js server-side proxy (bypasses browser CORS for PG/relay channels!)
+      const proxyResp = await host.fetch('/api/backends/chat-completions/generate', {
+        method: 'POST',
+        headers: getStRequestHeaders(),
+        body: JSON.stringify({
+          chat_completion_source: 'openai',
+          reverse_proxy: proxyBase,
+          proxy_password: eff.apiKey || '',
+          model: modelName,
+          messages,
+          temperature: tempNum,
+          max_tokens: maxTokNum,
+          stream: false,
+        }),
+      });
+      if (proxyResp.ok) {
+        const rawText = await proxyResp.text();
+        let parsed = rawText;
+        try { parsed = JSON.parse(rawText); } catch {}
+        if (parsed?.error) throw new Error(parsed.error.message || String(parsed.error));
+        const content = extractAiText(parsed);
+        if (!content) throw new Error('酒馆代理 API 返回格式异常');
+        return content;
+      }
+      if (![404, 405, 501].includes(proxyResp.status)) {
+        throw new Error('酒馆代理请求失败 (' + proxyResp.status + ')');
+      }
+
+      const endpoint = /[/]chat[/]completions$/i.test(rawUrl) ? rawUrl : (proxyBase + '/chat/completions');
       const headers = { 'Content-Type': 'application/json' };
       if (eff.apiKey) headers['Authorization'] = 'Bearer ' + eff.apiKey;
       const resp = await host.fetch(endpoint, {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          model: eff.model || 'gpt-4o-mini',
+          model: modelName,
           messages,
-          temperature: Number(temperature ?? eff.temperature ?? 0.7),
-          max_tokens: Number(maxTokens || eff.maxTokens || 4096),
+          temperature: tempNum,
+          max_tokens: maxTokNum,
           stream: false,
         }),
       });
@@ -143,9 +231,11 @@
         const errText = await resp.text().catch(() => '');
         throw new Error('自定义 API 请求失败 (' + resp.status + '): ' + errText.slice(0, 160));
       }
-      const data = await resp.json();
-      const content = data?.choices?.[0]?.message?.content;
-      if (typeof content !== 'string') throw new Error('自定义 API 返回格式异常');
+      const rawText = await resp.text();
+      let parsed = rawText;
+      try { parsed = JSON.parse(rawText); } catch {}
+      const content = extractAiText(parsed);
+      if (!content) throw new Error('自定义 API 返回格式异常');
       return content;
     }
 
@@ -401,28 +491,47 @@
           };
         });
 
-        const fetchBtn = bodyEl.querySelector('[data-dah-fetch-models]');
-        if (fetchBtn) {
-          fetchBtn.onclick = async () => {
-            const base = String(ep.baseUrl || '').trim().replace(/[/]+$/, '');
-            if (!base) { setStatus('请先填写 Base URL', true); return; }
-            const modelsUrl = /[/]v1$/i.test(base) ? `${base}/models` : `${base}/v1/models`;
-            setStatus('正在拉取模型列表...');
+      const fetchBtn = bodyEl.querySelector('[data-dah-fetch-models]');
+      if (fetchBtn) {
+        fetchBtn.onclick = async () => {
+          const base = normalizeOpenAiBase(ep.baseUrl);
+          if (!base) { setStatus('请先填写 Base URL', true); return; }
+          setStatus('正在拉取模型列表...');
+          try {
+            let list = [];
+            // 1. Try SillyTavern backend proxy first (bypasses CORS for PG/relay channels)
             try {
+              const pr = await host.fetch('/api/backends/chat-completions/status', {
+                method: 'POST',
+                headers: getStRequestHeaders(),
+                body: JSON.stringify({
+                  chat_completion_source: 'openai',
+                  reverse_proxy: base,
+                  proxy_password: ep.apiKey || '',
+                }),
+              });
+              if (pr.ok) {
+                const pj = await pr.json();
+                list = (pj?.data || pj?.models || []).map((x) => (typeof x === 'string' ? x : x?.id)).filter(Boolean);
+              }
+            } catch {}
+            // 2. Fallback to direct browser fetch
+            if (!list.length) {
               const headers = ep.apiKey ? { Authorization: `Bearer ${ep.apiKey}` } : {};
-              const r = await host.fetch(modelsUrl, { headers });
+              const r = await host.fetch(`${base}/models`, { headers });
               const j = await r.json();
-              const list = (j?.data || []).map((x) => x.id).filter(Boolean);
-              if (!list.length) throw new Error('模型列表为空');
-              const inp = bodyEl.querySelector('[data-panel="custom"] input[data-field="model"]');
-              if (inp && !inp.value) { inp.value = list[0]; ep.model = list[0]; }
-              setStatus(`已获取 ${list.length} 个模型（示例：${list.slice(0, 3).join(', ')}）`);
-            } catch (err) {
-              setStatus('拉取模型失败：' + (err?.message || '请手动填写模型名'), true);
+              list = (j?.data || []).map((x) => x.id).filter(Boolean);
             }
-          };
-        }
-      };
+            if (!list.length) throw new Error('模型列表为空');
+            const inp = bodyEl.querySelector('[data-panel="custom"] input[data-field="model"]');
+            if (inp && !inp.value) { inp.value = list[0]; ep.model = list[0]; }
+            setStatus(`已获取 ${list.length} 个模型（示例：${list.slice(0, 3).join(', ')}）`);
+          } catch (err) {
+            setStatus('拉取模型失败：' + (err?.message || '请手动填写模型名'), true);
+          }
+        };
+      }
+    };
 
       modal.querySelector('[data-dah-save]').onclick = () => {
         saveConfig(draft);

@@ -14,7 +14,7 @@ function hasOriginalCharacterPattern(rule) {
 }
 
 function buildDndComponentUpdate(card, manifest, sources, updaterId) {
-  const extraIds = new Set(['a1b2c3d4-7072-4772-8002-202400000002','a1b2c3d4-7072-4772-8003-202400000003','a1b2c3d4-7072-4772-8004-202400000004','b63c4ec0-2024-4d20-b630-000000000001','b63c4ec0-2024-4d20-b630-000000000002']);
+  const extraIds = new Set(['a1b2c3d4-7072-4772-8002-202400000002','a1b2c3d4-7072-4772-8003-202400000003','a1b2c3d4-7072-4772-8004-202400000004','b63c4ec0-2024-4d20-b630-000000000001','b63c4ec0-2024-4d20-b630-000000000002','a1b2c3d4-7072-4772-8005-202400000005','b63c4ec0-2024-4d20-b630-000000000011','b63c4ec0-2024-4d20-b630-000000000012']);
   const allowed = new Set([
     ...extraIds,
     '998cb3fe-cd53-44dd-a118-1437232659b6','fa7510ec-d99f-4d86-9ad5-18c6d625887b','785d4054-38d8-4f15-9edc-9954cbedea78',
@@ -372,6 +372,44 @@ function dndVersionIsNewer(next, current) {
       const rules = JSON.parse(await github(candidate.worldbook_director_path, candidate.version)); guard(start);
       entries = planDirectorWorldbook(book, entries, rules, kept);
     }
+    if (candidate.worldbook_shop_path) {
+      if (candidate.worldbook_shop_path !== 'src/worldbook/交互商店与战场规则.json') throw Error('商店规则路径无效');
+      const release = JSON.parse(await github(candidate.worldbook_shop_path, candidate.version)); guard(start);
+      for (const patch of release.patches) {
+        if (![2,8].includes(patch.uid)) throw Error('未知的战场或装备规则');
+        const index = entries.findIndex(row => row.uid === patch.uid);
+        const entry = book.entries[patch.uid];
+        if (!entry) continue;
+        const action = entry.content === patch.content ? 'current' : kept.includes(patch.uid) ? 'keep' :
+          entry.content === patch.previous || ['replace','current'].includes(entries[index]?.action) ? 'replace' : '';
+        const row = {...patch, before:entry.content, action};
+        if (index < 0) entries.push(row); else entries[index] = row;
+      }
+      // Change only the shipped default presence. Keep chat-specific directives and persona text.
+      for (const entry of Object.values(book.entries)) {
+        if (!/^\[DM人设\] (lily|konata|brat|mercer|inhuman|custom) ·/.test(entry.comment)) continue;
+        const row = entries.find(r => r.uid === entry.uid);
+        if (row && !['current','replace'].includes(row.action)) continue;
+        const before = row?.action === 'replace' ? row.content : entry.content;
+        let content = before;
+        if (before.includes(release.presence.previous)) content = before.replace(release.presence.previous, () => release.presence.current);
+        else if (!before.includes('<DM存在感模式>') && before.endsWith('</DM人设规则>'))
+          content = before.slice(0,-'</DM人设规则>'.length) + release.presence.current + '\n</DM人设规则>';
+        if (content !== before && !kept.includes(entry.uid)) {
+          const change = {uid:entry.uid, name:entry.comment, before:entry.content, content, action:'replace'};
+          if (row) Object.assign(row,change); else entries.push(change);
+        }
+      }
+      const template = release.entry;
+      if (template.uid !== 781510) throw Error('未知的商店规则');
+      const matches = Object.values(book.entries).filter(e => e.comment === template.comment || e.content === template.content);
+      if (matches.length > 1) throw Error('发现重复的商店规则');
+      const entry = matches[0];
+      const used = [...Object.keys(book.entries).map(Number), ...entries.map(row => row.uid)];
+      const uid = entry?.uid ?? (used.includes(template.uid) ? Math.max(...used)+1 : template.uid);
+      entries.push({uid, name:template.comment, content:template.content, before:entry?.content, template:{...template,uid},
+        action:!entry ? 'add' : entry.content === template.content ? 'current' : kept.includes(uid) ? 'keep' : ''});
+    }
     bookPlan = {name, entries, pending: entries.some(entry => entry.action === 'add' || entry.action === 'replace' || entry.action === 'remove' || !entry.action)};
     const box = dialog.querySelector('.dpu-worldbook'), title = doc.createElement('p');
     title.textContent = '世界书 · ' + name; box.append(title);
@@ -404,7 +442,7 @@ function dndVersionIsNewer(next, current) {
       guard(start);
       const candidate = JSON.parse(await github('latest.json', 'main')); guard(start);
       if (!candidate || !Array.isArray(candidate.components)) throw Error('更新清单格式无效');
-      for (const item of candidate.v18_components || []) {
+      for (const item of [...(candidate.v18_components || []), ...(candidate.shop_components || [])]) {
         (item.empty ? candidate.empty_regexes : candidate.components).push(item);
       }
       const placeholders = Object.fromEntries(candidate.components.map(item => [item.path, item.kind === 'script' ? '/* validate manifest */' : '']));
@@ -457,6 +495,8 @@ function dndVersionIsNewer(next, current) {
         for (const entry of bookPlan.entries) {
           if (next.entries[entry.uid]?.content !== entry.before) throw Error('规则已被修改，请重新检查：' + entry.name);
           if (entry.action === 'add') {
+            if (entry.template.comment === '🛒 交互式商店系统（<shop>规范）' && Object.values(next.entries).some(e => e.comment === entry.template.comment || e.content === entry.content))
+              throw Error('商店规则已被添加，请重新检查更新');
             if (Object.hasOwn(next.entries, entry.uid)) throw Error('新增规则编号已被占用，请重新检查：' + entry.name);
             const added = structuredClone(entry.template);
             added.displayIndex = Math.max(-1, ...Object.values(next.entries).map(item => Number.isInteger(item.displayIndex) ? item.displayIndex : -1)) + 1;

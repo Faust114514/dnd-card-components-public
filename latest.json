@@ -1,9 +1,10 @@
 {
   "format": 1,
-  "version": "vf.0.6.34",
+  "version": "vf.0.6.35",
   "minimum_card_version": "vf.0.3.0",
   "notes": [
-    "检定结果会注明本次优势和劣势的来源，包括检定选项、幸运专长、队友协助和装备效果。两者抵消或实际重投时也会注明。"
+    "合入作者新版交互商店、档案仓储和装备编辑、战场队伍管理及 DM 主持方式。",
+    "从旧版安装后刷新，再检查并安装一次，补齐商店与世界书规则。"
   ],
   "components": [
     {
@@ -360,5 +361,75 @@
     }
   ],
   "worldbook_v18_path": "src/worldbook/检定与交涉规则.json",
-  "worldbook_director_path": "src/worldbook/沙盒与行动规则.json"
+  "worldbook_director_path": "src/worldbook/沙盒与行动规则.json",
+  "shop_components": [
+    {
+      "kind": "script",
+      "id": "a1b2c3d4-7072-4772-8005-202400000005",
+      "name": "D&D 交互商店",
+      "path": "src/scripts/交互商店.js",
+      "template": {
+        "id": "a1b2c3d4-7072-4772-8005-202400000005",
+        "name": "D&D 交互商店",
+        "type": "script",
+        "enabled": true,
+        "button": {
+          "enabled": false,
+          "buttons": []
+        },
+        "data": {},
+        "export_with": {
+          "data": false,
+          "button": false
+        },
+        "info": "解析对话中的 <shop>...</shop> 标签，渲染带高清图标的交互式商店柜台，支持跨币种自动找零、背包买卖直写与库存记录。"
+      }
+    },
+    {
+      "kind": "regex",
+      "id": "b63c4ec0-2024-4d20-b630-000000000011",
+      "name": "D&D 交互商店",
+      "path": "src/regexes/交互商店.html",
+      "template": {
+        "id": "b63c4ec0-2024-4d20-b630-000000000011",
+        "scriptName": "D&D 交互商店",
+        "findRegex": "/<shop\\b([^<>]*)>((?:(?!<\\/\\s*(?:textarea|shop)\\b)[\\s\\S])*)<\\/shop>/gi",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": 8
+      }
+    },
+    {
+      "kind": "regex",
+      "id": "b63c4ec0-2024-4d20-b630-000000000012",
+      "name": "[不发送]旧商店面板清理",
+      "path": "src/regexes/[不发送]旧商店面板清理.txt",
+      "template": {
+        "id": "b63c4ec0-2024-4d20-b630-000000000012",
+        "scriptName": "[不发送]旧商店面板清理",
+        "findRegex": "/<shop[^>]*>[\\s\\S]*?<\\/shop>/gi",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": false,
+        "promptOnly": true,
+        "runOnEdit": false,
+        "substituteRegex": 0,
+        "minDepth": 1,
+        "maxDepth": null
+      },
+      "empty": true
+    }
+  ],
+  "worldbook_shop_path": "src/worldbook/交互商店与战场规则.json"
 }
