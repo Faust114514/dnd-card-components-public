@@ -133,7 +133,7 @@
     const turn = ++arbitrationTurn;
     pendingVerdict = null;
     // Skip if combat sub-brain is currently active in combat
-    if (host.__dndCombatBrain?.busy) return;
+    if (host.__dndCombatBrain?.busy || host.__scTacticalMap?.busy) return;
     const userMsg = getLastUserMessage();
     if (!userMsg || userMsg.length < 2) return;
     // Skip if already rolled via BG3 3D check bar or direct combat declaration
@@ -156,7 +156,7 @@
         '你是 D&D 2024 盲骰检定预判器。你完全看不到任何骰子结果，只需公允判断玩家最新发言是否触发需要掷 d20 的检定（技能检定、属性检定、豁免或交涉；若正在激烈回合制战斗中或只是纯日常闲聊无需掷骰，返回 needCheck:false）。',
         '严格只输出一个 JSON 对象，不要任何解释：',
         '{"needCheck":true,"checks":[{"actor":"主角","skill":"游说/察觉/隐匿等","ability":"魅力/感知等","mod":0,"dc":14,"adv":"normal","isSocial":true,"onFail":"失败时的不可逆局面或拒绝后果"}]}',
-        '说明：adv 仅限 "normal"|"adv"|"dis"；mod 为估算或已知调整值（不确定填 0，由主DM核对角色卡最终加值）；最多返回 2 个最核心检定。'
+        '说明：adv 仅限 "normal"|"adv"|"dis"；mod 含每级力竭 -2，为估算或已知调整值（不确定填 0，由主DM核对角色卡最终加值）；最多返回 2 个最核心检定。'
       ].join('\n');
       const usr = '最近对话上下文：\n' + getRecentSummary() + '\n\n请判断玩家最新行动是否需要检定，并给出公允 DC 与失败后果 JSON。';
       const timeoutPromise = new Promise((_, reject) => {
@@ -176,7 +176,7 @@
       const settledLines = [
         '### 🎲 【系统盲骰仲裁最终裁决（物理锁定 · 最高优先级）】',
         '本轮检定已由盲骰仲裁在“看不到骰子”的前提下定好 DC，并由前端真随机数（CSPRNG）结算完毕。',
-        '**铁律**：以下检定的 d20 裸骰与 DC 已物理锁死，主 DM 严禁再从骰子序列重新掷骰、严禁修改 DC、严禁把失败包装成带代价成功或让队友排队重投洗掉失败！请以角色卡真实调整值加上下方【锁定裸骰】计算最终总值对比锁定 DC：'
+        '**铁律**：以下检定的 d20 裸骰与 DC 已物理锁死，普通检定以真实总值判定，天然 1 和 20 不自动决定成败。主 DM 严禁再从骰子序列重新掷骰、严禁修改 DC、严禁把失败包装成带代价成功或让队友排队重投洗掉失败！请以角色卡真实调整值加上下方【锁定裸骰】计算最终总值对比锁定 DC：'
       ];
       const toastParts = [];
       for (const ch of parsed.checks.slice(0, 2)) {
@@ -189,15 +189,7 @@
           chosen = adv === 'adv' ? Math.max(r1, r2) : Math.min(r1, r2);
         }
         const total = chosen + mod;
-        const diff = total - dc;
-        let tier = '正常成功';
-        if (chosen === 20) tier = '天然20大成功（大胜+额外收获）';
-        else if (chosen === 1) tier = '天然1大失败（局势恶化）';
-        else if (diff >= 5) tier = '大胜（远超DC，附带额外收获）';
-        else if (diff >= 0) tier = '正常成功';
-        else if (diff <= -5) tier = '严重失败（差 ' + Math.abs(diff) + ' 点，态度降档/局势恶化）';
-        else tier = '普通失败（差 ' + Math.abs(diff) + ' 点，行动未达成，严禁强行说成成功）';
-
+        const tier = total >= dc ? '检定成功' : '检定失败（差 ' + (dc - total) + ' 点）';
         const rollDesc = r2 != null ? (adv === 'adv' ? ('优势[' + r1 + ',' + r2 + ']→取' + chosen) : ('劣势[' + r1 + ',' + r2 + ']→取' + chosen)) : ('d20=' + chosen);
         settledLines.push('- 行动者：' + (ch.actor || '主角') + ' | 检定：' + (ch.skill || ch.ability || '属性检定') + ' (锁定DC ' + dc + ') | 锁定裸骰：' + rollDesc + ' | 估算总值：' + total + ' → 【' + tier + '】');
         const failNote = ch.onFail || ch.onPartial;
@@ -241,7 +233,7 @@
         }
       }
     }
-    if (!enabled || !pendingVerdict || Date.now() > pendingExpiresAt) return;
+    if (host.__scTacticalMap?.busy || !enabled || !pendingVerdict || Date.now() > pendingExpiresAt) return;
     const target = payload.chatLore || payload.characterLore || Object.values(payload).find(Array.isArray);
     if (!Array.isArray(target)) return;
     target.push({

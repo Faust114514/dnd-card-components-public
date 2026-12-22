@@ -70,7 +70,7 @@
     for (const [k, lv] of Object.entries(map)) {
       if (re.test(k)) best = Math.max(best, Number(lv) || 0);
     }
-    if (best > 0) return best;
+    if (Object.keys(map).length) return best;
     return re.test(actor.cls || '') ? (actor.level || 1) : 0;
   }
 
@@ -231,14 +231,16 @@
         const classLevels = {};
         let cls = '';
         let inferredLevel = 0;
-        if (c['职业'] && typeof c['职业'] === 'object' && !Array.isArray(c['职业'])) {
-          const entries = Object.entries(c['职业']).filter(([k]) => k !== '$meta');
+        const levels = [c.职业, c.职业详情?.classLevels, c.classLevels].find(m =>
+          m && typeof m === 'object' && !Array.isArray(m) && Object.keys(m).some(k => k !== '$meta'));
+        if (levels) {
+          const entries = Object.entries(levels).filter(([k]) => k !== '$meta');
           for (const [k, v] of entries) classLevels[k] = Number(v) || 1;
           cls = entries.map(([k, v]) => (entries.length > 1 && Number(v) > 0 ? (k + v) : k)).join('/');
           inferredLevel = entries.reduce((sum, [, v]) => sum + (Number(v) || 0), 0);
         } else {
           cls = String(c['职业'] || c.class || '');
-          for (const part of cls.split(/[/、,，]+/)) {
+          for (const part of cls.split(/[/、,，+;；|]+/)) {
             const m = part.trim().match(/^([^\d\s]+)\s*(\d+)?$/);
             if (m) {
               const lv = m[2] ? Number(m[2]) : 0;
@@ -249,9 +251,8 @@
         }
         const species = String(c['种族'] || c.species || c.race || '');
         const level = Number(c['等级'] ?? c.level ?? (inferredLevel || 1)) || 1;
-        for (const k of Object.keys(classLevels)) {
-          if (!classLevels[k]) classLevels[k] = level;
-        }
+        const classes = Object.keys(classLevels);
+        if (classes.length === 1 && !classLevels[classes[0]]) classLevels[classes[0]] = level;
         const profBonus = Number(c['熟练加值'] ?? c.proficiencyBonus) || (Math.floor((level - 1) / 4) + 2);
         const attrs = c['属性'] || c.attributes || c.stats || {};
         const baseAttrs = {};
@@ -456,6 +457,11 @@
     const abMod = Math.floor((abScore - 10) / 2);
     const parts = [ab + '(' + (abMod >= 0 ? '+' : '') + abMod + ')'];
     let total = abMod;
+    const fatigue = Math.min(6, Math.max(0, Math.trunc(Number(actor.raw?.力竭 ?? actor.raw?.exhaustion) || 0)));
+    if (fatigue) {
+      total -= 2 * fatigue;
+      parts.push('力竭(-' + 2 * fatigue + ')');
+    }
     if (skillInfo.isSave) {
       if (actor.saveProfs.some((s) => String(s).includes(ab))) {
         total += actor.profBonus;
@@ -499,7 +505,7 @@
       total += b;
       parts.push('超凡魅力(+' + b + ')');
     }
-    if (skillInfo.isSave && (/守护灵光|Aura of Protection/i.test(actor.blobText) || getClassLevel(actor, /圣武士|Paladin/i) >= 6) && !alreadyInParts('守护灵光')) {
+    if (skillInfo.isSave && getClassLevel(actor, /圣武士|Paladin/i) >= 6 && !alreadyInParts('守护灵光')) {
       const b = Math.max(1, chaMod);
       total += b;
       parts.push('守护灵光(+' + b + ')');
@@ -694,7 +700,7 @@
   }
 
   function createModalD20(canvas) {
-    const ctx = canvas.getContext('2d');
+    const ctx=canvas.getContext('2d');if(!ctx)return null;
     const t = (1 + Math.sqrt(5)) / 2;
     const rawVerts = [
       [-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0],
@@ -1059,28 +1065,37 @@
   let modal = null;
   let activeD20 = null;
 
-  function sendOrFillChat(text, autoSend) {
-    const ta = doc.getElementById('send_textarea') || doc.querySelector('textarea#send_textarea');
-    if (ta) {
-      if (autoSend || !ta.value) {
-        ta.value = text;
-      } else {
-        const separator = ta.value.endsWith('\n') ? '' : '\n';
-        ta.value += separator + text;
-      }
-      ta.dispatchEvent(new Event('input', { bubbles: true }));
-      ta.focus();
-      if (autoSend) {
-        const sendBtn = doc.getElementById('send_but');
-        if (sendBtn) sendBtn.click();
-      }
-    }
-  }
+  function sendOrFillChat(text,autoSend){
+   const ta=doc.getElementById('send_textarea');
+   function tip(msg){
+     if(host.toastr?.info){host.toastr.info(msg);return}
+     const el=doc.createElement('div');el.setAttribute('role','status');
+     el.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:2147483647;color:#fff0cf;background:#28212a;padding:12px;border-radius:8px;pointer-events:none';
+     el.textContent=msg;doc.body.append(el);setTimeout(()=>el.remove(),4200);
+   }
+   if(!ta||ta.disabled||ta.readOnly){
+     host.prompt('聊天输入框暂不可用。可复制下方内容，关闭后保留当前面板。',text);return false;
+   }
+   const draft=ta.value;
+   if(draft.trim()&&draft.endsWith(text)){tip('这条内容已经在输入框中，请核对后发送。');return true}
+   const hasDraft=!!draft.trim();
+   ta.value=hasDraft?draft+(draft.endsWith('\n')?'':'\n')+text:text;
+   ta.dispatchEvent(new host.Event('input',{bubbles:true}));ta.focus();
+   const send=doc.querySelector('#send_but,#mes_send');
+   if(hasDraft)tip('已追加到原草稿，未自动发送。请核对后发送。');
+   else if(!autoSend)tip('已填入聊天框，尚未发送。');
+   else if(!send||send.disabled||send.getAttribute('aria-disabled')==='true'||!send.getClientRects().length)
+     tip('发送按钮暂不可用，内容已留在聊天框。');
+   else send.click();
+   return true;
+ }
 
   async function open(spec = {}) {
     const party = await readMvuParty();
     const actorName = String(spec.actor || party[0]?.name || '主角').trim();
-    const actor = party.find((p) => p.name === actorName || p.id === actorName || p.name.includes(actorName) || actorName.includes(p.name)) || party[0] || null;
+    const candidates = party.filter(p => p.name && (p.name.includes(actorName) || actorName.includes(p.name)));
+    const actor = party.find(p => p.id === actorName || p.name === actorName)
+      || (candidates.length === 1 ? candidates[0] : /^(主角|玩家|我)$/.test(actorName) ? party[0] : null) || null;
     const skillInfo = resolveSkillInfo(spec.skill || '属性检定');
     const dc = Math.max(5, Math.min(35, Number(spec.dc) || 12));
     const optionMode = String(spec.adv || '').trim();
@@ -1127,13 +1142,16 @@
       .bg3-btn{padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:#efe2c4;font-size:12.5px;cursor:pointer}
       .bg3-btn:hover{background:rgba(234,185,99,.16)}
       .bg3-btn-primary{background:linear-gradient(135deg,#d49c3d,#8e621c);border-color:#f0c36d;color:#fff9ec;font-weight:700}
+      #dnd-bg3-check-modal .bg3-btn{min-height:40px;box-shadow:none}
+      #dnd-bg3-check-modal .bg3-btn-primary{background:#dfbf84;color:#19222c}
+      #dnd-bg3-check-modal [hidden]{display:none!important}
       @media(max-width:520px){.bg3-buff-grid{grid-template-columns:1fr}}
     </style>
     <div class="bg3-hd">
       ${portraitUrl ? '<img class="bg3-avatar" src="' + esc(portraitUrl) + '" alt="">' : '<div class="bg3-avatar">' + esc(actorName.slice(0, 1)) + '</div>'}
       <div>
         <div style="font-size:15px;font-weight:700;color:#f5e2b5;">${esc(actorName)} · ${esc(skillInfo.name)}</div>
-        <div style="font-size:11.5px;color:var(--muted);">${actor ? esc(actor.cls + ' Lv.' + actor.level) : '未匹配到MVU档案'} ${hasReliableTalent ? '· 🛡️可靠才能(保底10)' : ''}</div>
+        <div style="font-size:11.5px;color:var(--muted);">${actor ? esc(actor.cls + ' Lv.' + actor.level) : '未匹配到角色 · 暂按 +0 估算，请核对姓名'} ${hasReliableTalent ? '· 🛡️可靠才能(保底10)' : ''}</div>
       </div>
       <div class="bg3-dc-pill"><small>目标 DC</small><b>${dc}</b></div>
     </div>
@@ -1143,22 +1161,38 @@
       <div class="bg3-mod-bar" data-bg3-mods></div>
       <div class="bg3-verdict" data-bg3-verdict hidden></div>
       <div class="bg3-rescue" data-bg3-rescue hidden></div>
-      <div class="bg3-buffs" data-bg3-buffs></div>
+      <details data-options><summary style="cursor:pointer;padding:9px;color:var(--gold)">检定设置</summary>
+<label style="display:block;padding:8px"><input type="checkbox" data-house> 本次房规 · 天然 1/20 自动成败，差值 5 分档</label>
+<div class="bg3-buffs" data-bg3-buffs></div></details>
     </div>
     <div class="bg3-ft">
       <button type="button" class="bg3-btn" data-bg3-close>关闭</button>
       <div style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap;">
         <button type="button" class="bg3-btn bg3-btn-primary" data-bg3-roll>掷骰</button>
-        <button type="button" class="bg3-btn" data-bg3-fill hidden>填入</button>
-        <button type="button" class="bg3-btn bg3-btn-primary" data-bg3-send hidden>发送</button>
+        <button type="button" class="bg3-btn" data-bg3-fill hidden>填入聊天框</button>
+        <button type="button" class="bg3-btn bg3-btn-primary" data-bg3-send hidden>发送结果</button>
       </div>
     </div>`;
 
     doc.body.appendChild(modal);
     const canvas = modal.querySelector('[data-bg3-canvas]');
-    activeD20 = createModalD20(canvas);
+    try { activeD20 = createModalD20(canvas); } catch { activeD20 = null; }
+    if (!activeD20 || host.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      activeD20?.stop();
+      canvas.style.display = 'none';
+      const stage = canvas.parentElement;
+      stage.style.cssText = 'height:auto;min-height:56px;padding:10px;text-align:center';
+      const face = doc.createElement('strong');
+      face.textContent = '点击掷骰';
+      stage.prepend(face);
+      activeD20 = {
+        stop() {}, setMode() {},
+        rollTo(nums, idx, done) { face.textContent = 'd20  ·  ' + nums.join(' / '); done(); }
+      };
+    }
 
     const selectedPre = new Set();
+    const house = modal.querySelector('[data-house]');
     let rolled = null;
 
     function getEffectiveAdv() {
@@ -1186,7 +1220,7 @@
         activeD20.setMode(effAdv === 'normal' ? 1 : 2);
       }
       const hintEl = modal.querySelector('[data-bg3-hint]');
-      if (hintEl && !rolled) hintEl.textContent = '';
+      if(hintEl&&!rolled&&canvas.style.display!=='none')hintEl.textContent='点击掷骰 · 再点跳过动画';
       const modsEl = modal.querySelector('[data-bg3-mods]');
       const chips = [
         '<span class="bg3-chip">基础 ' + (base.mod >= 0 ? '+' : '') + base.mod + '（' + esc(base.breakdown.join(' + ')) + '）</span>',
@@ -1199,6 +1233,7 @@
       }
       modsEl.innerHTML = chips.filter(Boolean).join('');
 
+      modal.querySelector('[data-options] summary').textContent=preBuffs.length?'可用加值 '+preBuffs.length+' 项 · 已选 '+selectedPre.size+' 项 · 房规设置':'检定设置 · 房规';
       const buffsEl = modal.querySelector('[data-bg3-buffs]');
       if (!preBuffs.length) {
         buffsEl.innerHTML = '';
@@ -1220,8 +1255,11 @@
 
     function computeVerdict(stateObj) {
       const diff = stateObj.total - dc;
-      if (stateObj.chosen === 20) return { label: '🌟 天然 20 · 大成功', color: '#ffe066', ok: true };
-      if (stateObj.chosen === 1) return { label: '💀 天然 1 · 大失败', color: '#ff7b7b', ok: false };
+      if (!house.checked) return diff >= 0
+        ? { label: '✅ 检定成功', color: '#69db7c', ok: true }
+        : { label: '检定失败（差 ' + Math.abs(diff) + ' 点）', color: '#ff8787', ok: false };
+      if (stateObj.rawChosen === 20) return { label: '🌟 天然 20 · 大成功', color: '#ffe066', ok: true };
+      if (stateObj.rawChosen === 1) return { label: '💀 天然 1 · 大失败', color: '#ff7b7b', ok: false };
       if (diff >= 5) return { label: '✨ 大胜', color: '#8ce99a', ok: true };
       if (diff >= 0) return { label: '✅ 检定成功', color: '#69db7c', ok: true };
       if (diff <= -5) return { label: '❌ 严重失败（差 ' + Math.abs(diff) + ' 点）', color: '#ff7b7b', ok: false };
@@ -1231,8 +1269,8 @@
     function buildResultMessage() {
       const v = computeVerdict(rolled);
       const rollPart = rolled.r2 != null
-        ? ((rolled.effectiveAdv === 'adv' ? '优势' : '劣势') + '[' + rolled.r1 + ',' + rolled.r2 + ']→取' + rolled.chosen)
-        : ('d20=' + rolled.chosen);
+        ? ((rolled.effectiveAdv === 'adv' ? '优势' : '劣势') + '[' + rolled.r1 + ',' + rolled.r2 + ']→取' + rolled.rawChosen)
+        : ('d20=' + rolled.rawChosen);
       const relNote = rolled.reliableTriggered ? '(可靠才能保底10)' : '';
       const bonusStr = rolled.bonusRolls.map((br) => ' + ' + br.label + '(+' + br.val + ')').join('');
       const advantageSources = preBuffs.filter(b => b.adv && selectedPre.has(b.id)).map(b =>
@@ -1253,7 +1291,7 @@
       const costStr = costList.length ? ('｜资源消耗：' + costList.join('、')) : '';
       const strictFailNote = v.ok ? '' : '｜硬性裁决：失败就是失败，严禁以“带代价妥协/部分成功”名义把失败强行说成成功';
       const actionHeader = desc ? (actorName + '尝试【' + desc + '】\n') : '';
-      return actionHeader + '[BG3真随机检定已锁定] ' + actorName + ' · ' + skillInfo.name + ' (DC ' + dc + ')：' +
+      return actionHeader + (house.checked?'[BG3真随机检定已锁定] [本次房规] ':'[BG3真随机检定已锁定] ') + actorName + ' · ' + skillInfo.name + ' (DC ' + dc + ')：' +
         rollPart + relNote + ' + 基础(' + (rolled.baseMod >= 0 ? '+' : '') + rolled.baseMod + ')' + bonusStr +
         ' = 总计 ' + rolled.total + ' → ' + v.label + sourceNotes.map(note => '｜' + note).join('') + costStr + strictFailNote;
     }
@@ -1263,11 +1301,14 @@
       if (hintEl) hintEl.textContent = '';
       const v = computeVerdict(rolled);
       const verdictEl = modal.querySelector('[data-bg3-verdict]');
+      verdictEl.setAttribute('role', 'status');
       verdictEl.hidden = false;
+      modal.querySelector('[data-bg3-rescue]').removeAttribute('inert');
+      requestAnimationFrame(() => { if (verdictEl.isConnected) verdictEl.scrollIntoView({ block: 'nearest' }); });
       verdictEl.style.color = v.color;
       verdictEl.style.borderColor = v.color;
       const bonusDetail = rolled.bonusRolls.map((b) => esc(b.label) + '(+' + b.val + ')').join(' + ');
-      verdictEl.innerHTML = '<div>' + esc(v.label) + '</div><div style="font-size:12px;color:#d6cebc;margin-top:4px;font-weight:400;">裸骰 ' + rolled.chosen + (rolled.r2 != null ? '（原双骰 ' + rolled.r1 + '/' + rolled.r2 + '）' : '') +
+      verdictEl.innerHTML = '<div>' + esc(v.label) + '</div><div style="font-size:12px;color:#d6cebc;margin-top:4px;font-weight:400;">裸骰 ' + rolled.rawChosen + (rolled.r2 != null ? '（双骰 ' + rolled.r1 + '/' + rolled.r2 + '）' : '') +
         (rolled.reliableTriggered ? ' [可靠才能→10]' : '') + ' + 基础 ' + (rolled.baseMod >= 0 ? '+' : '') + rolled.baseMod +
         (bonusDetail ? ' + ' + bonusDetail : '') + ' = <b style="color:' + v.color + ';font-size:15px;">' + rolled.total + '</b> / DC ' + dc + '</div>';
 
@@ -1276,10 +1317,9 @@
       if (hasHalflingLuck && rolled.rawChosen === 1 && !rolled.usedPost.has('halfling_luck')) {
         availableRescues.push({ id: 'halfling_luck', label: '🍀 半身人幸运（免费重投天然1）', type: 'reroll', costText: '' });
       }
-      if (!v.ok) {
-        for (const pb of postBuffs) {
-          if (!rolled.usedPost.has(pb.id)) availableRescues.push(pb);
-        }
+      for (const pb of postBuffs) {
+        if (v.ok && pb.id !== 'heroic_insp') continue;
+        if (!rolled.usedPost.has(pb.id)) availableRescues.push(pb);
       }
       if (availableRescues.length) {
         rescueEl.hidden = false;
@@ -1290,17 +1330,23 @@
             if (!rb) return;
             rolled.usedPost.set(rb.id, rb);
             if (rb.type === 'reroll') {
+              rescueEl.setAttribute('inert', '');
+              modal.querySelector('[data-bg3-fill]').hidden = true;
+              modal.querySelector('[data-bg3-send]').hidden = true;
+              verdictEl.textContent = '正在重投，请稍候…';
               const nr = csprngInt(20);
-              rolled.r1 = nr;
-              rolled.r2 = null;
-              rolled.rawChosen = nr;
-              rolled.chosen = hasReliableTalent && nr < 10 ? 10 : nr;
-              rolled.reliableTriggered = hasReliableTalent && nr < 10;
+              if (rolled.r1 === rolled.rawChosen) rolled.r1 = nr;
+              else rolled.r2 = nr;
+              const high = rolled.effectiveAdv === 'adv';
+              rolled.rawChosen = rolled.r2 == null ? nr : (high ? Math.max : Math.min)(rolled.r1, rolled.r2);
+              rolled.reliableTriggered = hasReliableTalent && rolled.rawChosen < 10;
+              rolled.chosen = rolled.reliableTriggered ? 10 : rolled.rawChosen;
               rolled.total = rolled.chosen + rolled.baseMod + rolled.bonusRolls.reduce((s, x) => s + x.val, 0);
               if (rb.costText) rolled.costs.push(rb.costText);
               const hint = modal.querySelector('[data-bg3-hint]');
               if (hint) hint.textContent = '点击跳过';
-              activeD20.rollTo([rolled.rawChosen], 0, () => {
+              const nums = rolled.r2 == null ? [rolled.r1] : [rolled.r1, rolled.r2];
+              activeD20.rollTo(nums, nums.indexOf(rolled.rawChosen), () => {
                 renderRolledResult();
               });
               return;
@@ -1309,7 +1355,7 @@
               rolled.bonusRolls.push({ label: rb.label.replace(/^⚡\s*/, ''), val: add });
               rolled.total += add;
               if (rb.id === 'tactical_mind') {
-                if (rolled.total >= dc) rolled.costs.push(rb.costText);
+                if (computeVerdict(rolled).ok) rolled.costs.push(rb.costText);
                 else rolled.costs.push(actorName + '战术思维未翻盘(不消耗回气)');
               } else if (rb.costText) {
                 rolled.costs.push(rb.costText);
@@ -1337,6 +1383,8 @@
         return;
       }
       if (rolled) return;
+      house.disabled = true;
+      modal.querySelector('[data-options]').hidden = true;
       const rollBtn = modal.querySelector('[data-bg3-roll]');
       const hintEl = modal.querySelector('[data-bg3-hint]');
       rollBtn.textContent = '跳过';
@@ -1372,12 +1420,10 @@
     modal.querySelector('[data-bg3-roll]').onclick = executeRoll;
     modal.querySelector('[data-bg3-stage]').onclick = executeRoll;
     modal.querySelector('[data-bg3-fill]').onclick = () => {
-      sendOrFillChat(buildResultMessage(), false);
-      modal.close();
+      if(sendOrFillChat(buildResultMessage(), false)) modal.close();
     };
     modal.querySelector('[data-bg3-send]').onclick = () => {
-      sendOrFillChat(buildResultMessage(), true);
-      modal.close();
+      if(sendOrFillChat(buildResultMessage(), true)) modal.close();
     };
     modal.querySelector('[data-bg3-close]').onclick = () => modal.close();
     modal.addEventListener('close', () => {

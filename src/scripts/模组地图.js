@@ -8736,6 +8736,7 @@ function mountDndModuleRunner() {
   }
 
   async function openModal() {
+    if (host.__scTacticalMap?.isActive()) return host.__scTacticalMap.library();
     injectStyles();
     if (!modalEl) {
       modalEl = doc.createElement('div');
@@ -8746,7 +8747,7 @@ function mountDndModuleRunner() {
           <div class="dmr-topbar">
             <span class="dmr-title">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#eab963" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
-              <span>战术地图</span>
+              <span>模组地图</span>
             </span>
             <select class="dmr-select" data-dmr-module style="max-width:200px"><option value="">正在加载模组目录…</option></select>
             <select class="dmr-select" data-dmr-map style="max-width:200px"><option value="">-- 场景地图 --</option></select>
@@ -13162,6 +13163,7 @@ ${recentChat || '刚开局，准备出发探索。'}`;
   }
 
   async function handleBattleMessageChange(messageId, checkMap = false) {
+    if (host.__scTacticalMap?.isActive()) return;
     const ov = currentState.battleOverride;
     if (ov && Number.isInteger(messageId) && messageId < ov.chatLen) {
       await saveChatState({ ...currentState, battleOverride: null }, !!ov.customField);
@@ -13178,6 +13180,17 @@ ${recentChat || '刚开局，准备出发探索。'}`;
   observeEvent('MESSAGE_DELETED', handleBattleMessageChange);
   observeEvent('MESSAGE_SWIPED', handleBattleMessageChange);
   observeEvent('WORLDINFO_ENTRIES_LOADED', async (payload) => {
+    if (host.__scTacticalMap?.isActive()) {
+      sync.applyWorldInfoPayload(payload, {enabled:false}, null);
+      for (const list of Object.values(payload)) {
+        if (!Array.isArray(list)) continue;
+        for (let i=list.length-1; i>=0; i--) {
+          const entry=list[i];
+          if (entry?.world===sync.BOOK_NAME && entry.uid===2 && entry.content?.includes('<战斗面板规则>')) list.splice(i,1);
+        }
+      }
+      return;
+    }
     const key = identity();
     const raw = await readChatState();
     if (disposed || identity() !== key) return;
@@ -13353,6 +13366,7 @@ ${recentChat || '刚开局，准备出发探索。'}`;
   }
 
   observeEvent('CHAT_COMPLETION_PROMPT_READY', async (eventData) => {
+    if (host.__scTacticalMap?.isActive()) return;
     if (!eventData || eventData.dryRun || !Array.isArray(eventData.chat) || !eventData.chat.length) return;
     // Helper-only calls have their own prompts. Attach the original map only to the module story.
     if (!eventData.chat.some(m => typeof m.content === 'string' && m.content.includes('官方模组运行导航与原版地城引擎'))) return;

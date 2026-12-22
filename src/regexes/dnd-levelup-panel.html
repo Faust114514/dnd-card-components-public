@@ -2666,7 +2666,7 @@ document.addEventListener('DOMContentLoaded', () => {
           return choices?.querySelector('.req-card') ? [...choices.children].filter(el=>!preparing||el.matches('.req-card')) : [panel];
         });
     return targets.filter(el => el.getClientRects().length && getComputedStyle(el).display !== 'none').map(el => {
-      const heading = el.querySelector(':scope > h2, :scope > h3, :scope > label, :scope > summary, :scope > .req-title, .spell-selection-header > label');
+      const heading = el.querySelector(':scope > h2, :scope > h3, :scope > label, :scope > summary, :scope > .req-title, :scope > .req-card > label, :scope > .req-card > .req-title, .spell-selection-header > label');
       const title = (heading ? [...heading.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('').trim() || heading.textContent.trim() : '').replace(/^\d+[.、]\s*/, '') || '升级选项';
       return {el, heading, title};
     });
@@ -3448,7 +3448,27 @@ li.lu-feat-open .lu-feat-desc {
   }
 })();
 </script>
-</head>
+<style id="folio-theme">:root{--folio-ink:#e9e6db;--folio-rule:#42505a;--folio-dark:#111a23;--folio-gold:#dfbf84;--folio-panel:#1b2833}
+.folio,.folio button,.folio summary,.folio select{font-family:"Noto Sans SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+.folio{color:var(--folio-ink);background:linear-gradient(120deg,#20303d,#121b24);border:1px solid var(--folio-rule);border-radius:12px;margin:12px 0;padding:14px;box-sizing:border-box}
+.folio summary,.folio button{cursor:pointer;line-height:1.5}
+.folio summary{color:var(--folio-gold);font-size:14px;text-align:left}
+.folio button,.folio select{background:#16232f;color:#e9e6db;border:1px solid #50616d;border-radius:8px;font-size:14px;min-height:42px;margin:0;padding:7px 12px;box-shadow:none;text-shadow:none;width:auto}
+.folio button[aria-current=step],.folio button.next,#btn-submit:not(:disabled),#save-character:not(:disabled){background:#dfbf84!important;color:#17222b!important;border-color:#dfbf84!important;text-shadow:none!important;box-shadow:none!important;font-weight:700}
+.folio button:disabled{opacity:.45;cursor:default}
+.folio button:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid #68cbe4;outline-offset:3px}
+.folio .rail{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.folio .rail button{padding:6px 1px;letter-spacing:0;min-width:0;font-size:clamp(12px,3vw,15px)}
+.folio .row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.folio .digest{font-size:14px;line-height:1.7;color:#a8c9d7;overflow-wrap:anywhere}
+@media(max-width:480px){.folio{padding:10px}.folio button{padding:7px}}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}.vtt-dialog .panel{border-radius:12px;box-shadow:none;border:1px solid #43515b}
+.vtt-dialog .panel:has(#choices-container){border-left:3px solid #d4ae73}
+.vtt-dialog .panel h3{font:600 17px/1.6 "Noto Serif SC",SimSun,serif;letter-spacing:.06em}
+.vtt-dialog .preview-box{background:linear-gradient(115deg,#243847,#172531);color:#e6dabc;border-radius:10px;font-variant-numeric:tabular-nums}
+.vtt-dialog .dialog-footer{position:sticky;bottom:0;z-index:5;background:#131d27;flex-wrap:wrap;gap:8px}
+#btn-submit{min-height:44px;border-radius:8px}
+@media(max-width:600px){.vtt-dialog .planning-grid{grid-template-columns:1fr!important}.vtt-dialog .dialog-footer button{width:100%}}</style><style>#level-issues:not([hidden]){display:grid;gap:6px;margin:8px 0 14px;color:#efcb94;font-size:13px}#level-issues button{border:1px solid #71593f;border-radius:7px;background:#322822;color:#ffdc9e;text-align:left;padding:9px;font-size:14px;cursor:pointer;white-space:normal}.ux-required>.req-card{border-left:3px solid #ecb161!important}[data-ux-id]{min-width:0;scroll-margin-top:18px}[data-ux-id]:focus{outline:2px solid #dfbf84;border-radius:10px}#status-msg.err{white-space:normal;overflow-wrap:anywhere}</style></head>
 <body>
   <div class="vtt-dialog">
     <div id="loading-view" class="loading-view">正在同步角色数据...</div>
@@ -3496,13 +3516,13 @@ li.lu-feat-open .lu-feat-desc {
             <div class="planning-card">
               <label for="target-level-select">目标总等级</label>
               <select id="target-level-select"></select>
-              <div class="hint">先选想升到几级；每次确认后会继续保留这个目标。</div>
+              <div class="hint">每次确认提升一级。</div>
             </div>
             <div class="planning-card">
               <label for="next-class-select">本次提升职业</label>
               <select id="next-class-select"></select>
               <button type="button" id="hexblade-config-btn" hidden>长休换选精通</button>
-              <div class="hint">先选目标总等级，再决定这一级提升哪个职业；支持多角色切换、12 职业与兼职升级。</div>
+              <div class="hint">兼职时选择本次提升的职业。</div>
             </div>
           </div>
           <div class="route-summary" id="route-summary"></div>
@@ -3520,17 +3540,17 @@ li.lu-feat-open .lu-feat-desc {
         </div>
 
         <div class="panel">
-          <h3>本次升级获得</h3>
+          <h3>本级新增</h3>
           <ul id="feature-list" class="feature-list"></ul>
         </div>
 
         <div class="panel">
-          <h3>必选项</h3>
-          <div id="choices-container" class="req-list"></div>
+          <h3>本级选择</h3>
+          <div id="level-issues" hidden></div><div id="choices-container" class="req-list"></div>
         </div>
 
         <div class="panel">
-          <h3>确认预览</h3>
+          <h3>升级前核对</h3>
           <div id="confirm-preview" class="confirm-preview"></div>
         </div>
       </div>
@@ -4160,7 +4180,10 @@ li.lu-feat-open .lu-feat-desc {
       const lookup=normalizeSpellLookupKey(spellKey);
       if(!lookup) return null;
       const indexed=spellIndexByClass[className]?.[lookup] || spellIndexGlobal[lookup];
-      return collectedSpellRecord(spellKey,indexed,bookEnabled.has('unearthed-arcana')) || indexed || null;
+      const found=collectedSpellRecord(spellKey,indexed,bookEnabled.has('unearthed-arcana'))||indexed;
+      if(found)return found;
+      const wow=bookEnabled.has('wow')&&BOOK_LIBRARY.books.find(b=>b.id==='wow').spells.find(s=>[s.name,s.nameEN,s.id].some(n=>normalizeSpellLookupKey(n)===lookup)&&wowAllowed(s));
+      return wow?normalizeSpellForPanel(wow):null;
     }
     function buildSpellSelectionSnapshot(){
       const out={};
@@ -5496,8 +5519,8 @@ li.lu-feat-open .lu-feat-desc {
       total += toInt(classLevels?.druid,0);
       total += toInt(classLevels?.sorcerer,0);
       total += toInt(classLevels?.wizard,0)+toInt(classLevels?.psion,0);
-      total += Math.floor(toInt(classLevels?.paladin,0)/2);
-      total += Math.floor(toInt(classLevels?.ranger,0)/2);
+      total += Math.ceil(toInt(classLevels?.paladin,0)/2);
+      total += Math.ceil(toInt(classLevels?.ranger,0)/2);
       const fighterSub=normalizeSubclass(pickU(classDataMap?.fighter||{},["子职业","subclass"],""), 'fighter').id;
       const rogueSub=normalizeSubclass(pickU(classDataMap?.rogue||{},["子职业","subclass"],""), 'rogue').id;
       if(fighterSub==="eldritch_knight") total += Math.floor(toInt(classLevels?.fighter,0)/3);
@@ -6242,9 +6265,9 @@ li.lu-feat-open .lu-feat-desc {
         不屈:{当前值:indomitable(safeLevel),最大值:indomitable(safeLevel),恢复规则:"长休",描述:"重掷失败豁免"}
       };
       charObj.物品.武器={
-        长剑:{伤害公式:"1d8",伤害类型:"挥砍",映射属性:"力量",属性特征:"两用(1d10)",专精特质:"Sap",已掌握:true,熟练:true,已装备:true},
-        标枪:{伤害公式:"1d6",伤害类型:"穿刺",映射属性:"力量",属性特征:"投掷(30/120)",专精特质:"Slow",已掌握:true,熟练:true,已装备:true},
-        短弓:{伤害公式:"1d6",伤害类型:"穿刺",映射属性:"敏捷",属性特征:"弹药(80/320), 双手",专精特质:"Vex",已掌握:true,熟练:true,已装备:false}
+        长剑:{伤害公式:"1d8",伤害类型:"挥砍",映射属性:"力量",属性特征:"两用(1d10)",专精特质:"Sap",已装备:true},
+        标枪:{伤害公式:"1d6",伤害类型:"穿刺",映射属性:"力量",属性特征:"投掷(30/120)",专精特质:"Slow",已装备:true},
+        短弓:{伤害公式:"1d6",伤害类型:"穿刺",映射属性:"敏捷",属性特征:"弹药(80/320), 双手",专精特质:"Vex",已装备:false}
       };
       charObj.物品.护甲={
         锁子甲:{护甲类型:"重甲",基础护甲值:16,已装备:true},
@@ -6386,8 +6409,8 @@ li.lu-feat-open .lu-feat-desc {
         工具:{}
       };
       charObj.物品.武器={
-        匕首:{伤害公式:"1d4",伤害类型:"穿刺",映射属性:"敏捷",属性特征:"轻型, 投掷(20/60)",已掌握:true,熟练:true,已装备:true},
-        法杖:{伤害公式:"1d6",伤害类型:"钝击",映射属性:"力量",属性特征:"两用(1d8)",已掌握:true,熟练:true,已装备:false}
+        匕首:{伤害公式:"1d4",伤害类型:"穿刺",映射属性:"敏捷",属性特征:"轻型, 投掷(20/60)",已装备:true},
+        法杖:{伤害公式:"1d6",伤害类型:"钝击",映射属性:"力量",属性特征:"两用(1d8)",已装备:false}
       };
       charObj.特性.种族={
         多才多艺:{描述:"获得额外技能熟练。",来源:"人类"},
@@ -13728,6 +13751,7 @@ function ebApplyProficiency(c,kind,values){
 
 BOOK_LIBRARY.artificerCore=EB.artificerCore;
 BOOK_LIBRARY.books.push(...EB.books);
+BOOK_LIBRARY.books.push({"id":"wow","name":"魔兽世界","edition":"2024","subclasses":[{"name":"元素道途","nameEN":"Path of the Elements","description":"驾驭元素之怒\n遵循元素道途的野蛮人学会了将他们的狂暴化作充斥着烈焰、冰霜与闪电的风暴。当处于狂暴之中时，这些野蛮人能汲取自然的元素原力，从而创造出强大的魔法效应。","id":"wow_path_elements","classId":"barbarian","features":[{"name":"狂暴元素","nameEN":"Raging Elements","description":"每当你激活狂暴时，你可以作为该附赠动作的一部分，选择以下一项狂暴元素选项。当你的狂暴处于激活状态时，你可以使用附赠动作再次使用该选项或选择其他选项。\n如果某项狂暴元素选项需要进行豁免检定，其豁免等于8+你的体质调整值+你的熟练加值。\nWhen this effect is activated, roll a number of d8s equal to your Rage Damage bonus, and add them together. You hurl frigid ice at one creature within 30 feet of yourself. Make either a melee spell attack (if the target is within 5 feet) or a ranged spell attack, using Constitution as your spellcasting ability. On a hit, the attack deals Cold damage equal to the number rolled, and the next time the target takes Fire damage before the end of your next turn, it takes an extra 1d10 Fire damage.\nWhen this effect is activated, roll a number of d4s equal to your Rage Damage bonus, and add them together. You then hurl molten lava at one creature you can see within 30 feet. The target makes a Dexterity saving throw. On a failed save, the target takes Fire damage equal to the number rolled, and the next time the target takes Lightning damage until the end of your next turn, it takes an extra 1d8 Lightning damage. On a successful save, the target takes half as much damage only.\nWhen this effect is activated, roll a number of d6s equal to your Rage Damage bonus, and add them together. You can then hurl a bolt of lightning at one other creature you can see within 30 feet. The target makes a Dexterity saving throw. On a failed save, the target takes Lightning damage equal to the roll’s total, and the next time the target takes Cold damage until the end of your next turn, it takes an extra 1d6 Cold damage. On a successful save, the target takes half as much damage only.","level":3},{"name":"元素回响","nameEN":"Echo of the Elements","description":"你触及了元素的宁静。你习得戏法四象法门Elementalism。此外，你可以消耗一次狂暴的使用次数来施展昼明术Daylight、水上行走Water Walk或风墙术Wind Wall。感知是你施展这些法术的施法属性。","level":6},{"name":"始源羁绊","nameEN":"Primordial Bond","description":"狂暴激活期间，你具有寒冷、火焰和闪电伤害的抗性。","level":10},{"name":"元素过载","nameEN":"Elemental Overload","description":"你引导的风暴之力变得愈发强大，猛烈地痛击你的敌人。你的狂暴元素选项获得以下效应增益。\n冰怒。 无论你是否以此选项命中目标，目标在其下个回合开始前进行的下一次伤害掷骰中减去所掷数值的一半（向下取整）。\n熔岩爆裂。 无论目标是否成功通过此选项的豁免检定，目标及其10尺内每个敌人都开始燃烧。\n闪电箭。 无论目标是否成功通过此选项的豁免检定，一道闪电从目标跃向第一个目标30尺内另一个你能看见的、由你选择的目标。新目标进行一次敏捷豁免检定，失败则受到等于所掷总值的闪电伤害，成功则受到一半伤害。","level":14}],"sourceBook":"wow"},{"name":"精魂守卫道途","nameEN":"Path of the Spiritual Guardian","description":"呼唤精魄协助战斗\n行走精魄守护者道途的野蛮人会呼唤精魄——无论是自然界的野兽精魄、逝去先祖的精魄，还是纯粹元素力量的精魄——来引导并保护他们。当这些野蛮人进入狂暴时，他们会与精魄的领域沟通，并向其求援。","id":"wow_path_spiritual_guardian","classId":"barbarian","features":[{"name":"精魂护卫","nameEN":"Spiritual Protectors","description":"你的狂暴召唤出幽灵战士来协助你。当你的狂暴处于激活状态时，当你用武器或徒手打击命中一个生物时，该生物成为精魂的目标，精魂会造成以下由你选择的效果之一。\nUntil the start of your next turn, the target has Disadvantage on attack rolls against targets other than you or another Barbarian who has this feature.\nYou can activate the Slow mastery property in addition to a different mastery property you’re using with that weapon.\nThe target takes an extra 1d4 damage, which can be Cold, Fire, or Lightning damage (your choice).","level":3},{"name":"精魂之盾","nameEN":"Spirit Shield","description":"你的守卫精魂能为你庇护的同伴提供超自然的防护。狂暴激活期间，当你30尺范围内另一名你可见的生物受到伤害时，你可以执行反应来减免该伤害。掷数量等同于你狂暴伤害加值的d6，并将之相加，其总和即为所减免的伤害数值。","level":6},{"name":"问道精魂","nameEN":"Consult the Spirits","description":"你获得与守护灵商议的能力。当你这样做时，你无需消耗法术位或材料成分即可施展卜筮术或鹰眼术。此用法下的鹰眼术不会创造球形传感器，而是隐形地召唤你的一位守护灵至所选位置。这些法术的施法属性为感知。\n以此方式施展上述任一法术后，直至你完成一次短休或长休前，都无法再次使用此特性。","level":10},{"name":"灵魂之怒","nameEN":"Spirits' Fury","description":"精魂会使你的攻击变得迅捷无比。当你作为攻击动作的一部分，使用一把近战武器进行攻击检定，并且d20掷出18–20时，作为该动作的一部分，你可以使用同一武器额外进行一次攻击检定。该特性一经使用，则直至你的下一回合开始，都无法再次使用。","level":14}],"sourceBook":"wow"},{"name":"戒律领域","nameEN":"Discipline Domain","description":"在惩击敌人时治愈盟友的伤口\n戒律领域专注于圣光与其暗影映像——虚空——之间的平衡。拥抱这一领域的牧师同时运用这两种力量，既能帮助盟友，也能伤害敌人，而且只需一道法术。","id":"wow_discipline_domain","classId":"cleric","features":[{"name":"救赎","nameEN":"Atonement","description":"当你施展一道1环或更高环阶的法术为一个或多个生物恢复生命值时，这些生物各获得一个祝福，持续到你的下个回合结束。每当你使用法术位施展一道对生物造成伤害的法术时，每个受祝福的生物恢复额外生命值，其数值等于你施展该伤害法术所消耗的法术位环阶。","level":3},{"name":"神圣之箭","nameEN":"Holy Bolt","description":"以一个附赠动作，你展示圣徽并消耗一次引导神力使用次数来进行一次远程法术攻击，将一道圣光能量箭掷向位于你60尺范围内的一名生物。若命中，目标受到等同于2d10+你的感知调整值的光耀伤害，并且你可以选择一名位于你60尺范围内你可见的一名生物，使其恢复等同于1d10+你的感知调整值的生命值。","level":3},{"name":"戒律法术","nameEN":"Discipline Spells","description":"你与该领域的联系确保你始终准备着某些法术。当你达到戒律领域法术表中指定的牧师等级时，你此后始终准备着所列法术。\n戒律领域法术\n牧师等级\n·\n法术\n·\n3\n· 奥术活力 Arcane Vigor、光导箭 Guiding Bolt、魔化武器 Magic Weapon、虔诚护盾 Shield of Faith\n·\n5\n· 愈合祷言 Prayer of Mending*、 防护能量 Protection from Energy\n·\n7\n· 信仰守卫 Guardian of Faith、石肤术 Stoneskin\n·\n9\n· 力量法环 Circle of Power、毁灭波 Destructive Wave\n·\n*见“牧师法术”。","level":3},{"name":"微光屏障","nameEN":"Luminous Barrier","description":"以一个附赠动作，你可以消耗一次引导神力，为你赎罪特性所祝福的每个生物放置一道由发光光芒构成的神术护符。每个受影响生物获得等同于你的牧师等级加上你的感知调整值的临时生命值。当生物拥有从此特性获得的临时生命值时，它对所有伤害具有抗性。","level":6},{"name":"终极苦修","nameEN":"Ultimate Penitence","description":"你的圣光箭变得更加强大，详情如下。\nWhen you use Holy Bolt, you can teleport to an unoccupied space you can see within 30 feet before you make an attack roll.\nWhen you use Holy Bolt, you can expend a spell slot as part of the Bonus Action to hurl a number of additional bolts equal to the spell slot level expended. You can direct the bolts to hit one creature or several. Make a separate attack roll for each bolt.","level":17}],"sourceBook":"wow"},{"name":"暗影领域","nameEN":"Shadow Domain","description":"汲取虚空的衰弱之力\n暗影领域涉及到暗影与虚空之力——它们是赋予生命的光明力量的邪异映像。拥抱这些力量的牧师能够使敌人的血肉枯萎，并侵蚀其心智。","id":"wow_shadow_domain","classId":"cleric","features":[{"name":"噬灵瘟疫","nameEN":"Devouring Plague","description":"当一名你周围30尺范围内你可见的生物失败于一次豁免检定时，你可以使该生物受到1d10暗蚀伤害。若你如此做，你恢复等同于造成的暗蚀伤害的生命值。\n你可以使用此特性的次数等同于你的感知调整值（至少一次），当你完成长休时重获所有已消耗的使用次数。","level":3},{"name":"暗影形态","nameEN":"Shadowform","description":"以一个附赠动作，你可以消耗你的一次引导神力次数化身为暗影形态，使你获得以下增益：\nWhile you are in an area of Dim Light or Darkness, you can take the Hide action as a Bonus Action.\nWhen you cast a spell using a spell slot that deals Psychic or Necrotic damage, you can add 1d6 to one damage roll of the spell.\n该形态持续1分钟，但如果你主动解消（无需动作）、陷入Incapacitated状态，或以法术造成光耀伤害，该形态会提前结束。","level":3},{"name":"暗影法术","nameEN":"Shadow Spells","description":"你与该领域的联系确保你始终准备着某些法术。当你达到暗影领域法术表中指定的牧师等级时，你此后始终准备着表中列出的法术。\n暗影领域法术\n牧师等级\n·\n法术\n·\n3\n· 疯狂冠冕，不谐低语，心灵尖刺，暗言术：痛*\n·\n5\n· 召唤亡灵，吸血鬼之触\n·\n7\n· 艾伐的黑触手，心灵惊骇*\n·\n9\n· 支配人类，虚空爆发*\n·\n*见“牧师法术”。","level":3},{"name":"消散","nameEN":"Dispersion","description":"当你被一次攻击检定命中时，你可以用反应消散入暗影能量中。直到你下回合结束结束，你具有对所有伤害的抗性（包括来自触发攻击的伤害）；你不能使用任何动作、附赠动作或反应；并且你具有40尺飞行速度。当该效应结束时，你可以消耗你总生命骰的至多一半，如同你已完成一次短休一样恢复生命值。\n一旦你使用了此特性，你不能再次使用此特性，直到你完成一次短休或长休后。","level":6},{"name":"吸血鬼的拥抱","nameEN":"Vampiric Embrace","description":"在你暗影形态激活期间，每当你掷1d6为一道法术附加额外伤害时，你周围30尺范围以内由你选择的一名生物恢复等量的生命值。","level":17}],"sourceBook":"wow"},{"name":"秘酿武者","nameEN":"Warrior of Mystic Brews","description":"饮下秘酿，压倒并迷惑敌人\n秘酿武者的动作如同醉酒之人般抽搐而难以预料。他们看似踉跄乱撞的步伐，实则隐藏着一套精心编排的格挡、招架、前进、攻击与后撤之舞。秘酿武者常出入酒吧与酒馆，以收集情报或监视潜在威胁。这些战士饮用能强化其武艺的魔法调制品。\n秘酿武者常乐于扮演愚人，为受压迫者带来欢愉，或教傲慢者学会谦卑，但这些武僧在战斗中却是令人抓狂的强敌。","id":"wow_warrior_mystic_brews","classId":"monk","features":[{"name":"醉拳技巧","nameEN":"Drunken Technique","description":"你快速的扭动和腾挪，每当你消耗功力使用坚强防御时，你的速度提升10尺直至当前回合结束，且你可以在该附赠动作后立即发动一次徒手打击。","level":3},{"name":"额外熟练","nameEN":"Bonus Proficiencies","description":"你获得表演技能的熟练，如果你已经拥有此熟练，则你可以在武僧1级可获得的技能熟练中选择获得一项。此外若你不具有酿酒工具的熟练，则你获得之。","level":3},{"name":"玄酒琼浆","nameEN":"Mystic Brew","description":"每当你完成一次短休或长休时，若你正持着酿酒工具，你可以使用该工具以魔法方式制作一份魔法饮品，从以下选项中选择：肉桂龙、天界烈酒或清爽蘸饮。一品脱的饮品会出现在你正持有或携带的瓶子或烧瓶中；否则，饮品会洒在地上然后消失。若你完成短休或长休时仍有饮品剩余，该饮品会消失。\n饮用魔法饮品。 只有你能获得饮用该饮品的好处。你必须饮完一整品脱的饮品才能获得其好处。你可以花费1分钟饮用该饮品。随后你获得该饮品的好处，持续1小时或直到你饮用另一份魔法饮品，如下所述：\n桂魄狂龙\n天韵灵酿\n沁爽啜饮\n强化魔法饮品。当你创造魔法酒水时，你可以消耗1点功力令其增益持续时间延长至8小时。","level":6},{"name":"酒仙醉步","nameEN":"Tipsy Sway","description":"你能以突然而摇曳生姿的方式移动。你获得以下增益。\n跃身而起。 当你处于Prone状态时，你可以花费5尺移动力起身。\nWhen an enemy misses you with a melee attack roll, you can take a Reaction and spend 1 Focus Point to cause that attack to hit one creature of your choice, other than the attacker, that you can see within 5 feet of yourself.","level":6},{"name":"陈年佳酿","nameEN":"Wizened Brewer","description":"你学会了更复杂的风味。以下饮品被加入你的神秘酿造选项：\n苍蓝雷霆\n醉客奇缘\n踉跄酒僧","level":11},{"name":"酒道宗师","nameEN":"Master Brewer","description":"当你使用神秘酿造特性制作一份魔法饮品时，你可以选择两个不同的选项并制作一份魔法饮品。饮用该饮品后，在持续时间内同时获得两个选项的效果。","level":17},{"name":"酣醉若狂","nameEN":"Intoxicated Frenzy","description":"你使用耐心防御后，可以立即移动至多等于你速度的距离。在此移动过程中，每当你进入一个生物周围5尺内的空间时，你可以对该生物发动一次徒手打击。此外，当你以该特性赋予的徒手打击命中一个生物时，该生物必须成功通过一次敏捷豁免，否则陷入Prone状态。每回合中，一个生物只能成为该特性赋予的徒手打击的目标一次。","level":17}],"sourceBook":"wow"},{"name":"黑锋之誓","nameEN":"Oath of the Ebon Blade","description":"以死亡之力对抗天灾\n黑锋之誓将艾泽拉斯的自由死亡骑士团结在一起。他们不再直接受巫妖王控制，但仍效忠于伯瓦尔·弗塔根——起初作为新巫妖王的代理人，后来在统御之盔被摧毁后，则作为致力于阻止天灾蔓延的部队。","id":"wow_oath_ebon_blade","classId":"paladin","features":[{"name":"黑锋之誓法术","nameEN":"Oath of the Ebon Blade Spells","description":"你的誓言魔法与符文铸造特性（见下文）确保你始终准备着某些法术；当你达到黑锋之誓法术表中指定的圣骑士等级时，你此后始终准备着“法术（通用）”栏中的法术。若你在武器上铭刻了符文，你还会获得与所铭刻符文对应栏中列出的额外法术。\n黑锋之誓法术\n圣骑士等级\n·\n法术（通用）\n·\n法术（鲜血）\n·\n法术（冰霜）\n·\n法术（不洁）\n·\n3\n· 死亡之握*\n· 吸血鬼之血*\n· 寒冰锁链*\n· 天灾打击*\n·\n5\n· 死亡凋零*\n· 灵体武器\n· 冰霜镰刀*\n· 衰弱射线\n·\n9\n· 召唤亡灵\n· 吸血打击*\n· 冷酷严冬*\n· 降咒\n·\n13\n· 行动自如\n· 艾伐黑触手\n· 冰风暴\n· 枯萎术\n·\n17\n· 力量法环\n· 白骨风暴*\n· 寒冰锥\n· 疫病术\n·","level":3},{"name":"符文熔铸","nameEN":"Runeforging","description":"当你完成一次长休时，你可以将下列符文之一铭刻于你持握的一把近战武器，或是将该符文转移至另一把武器上。每当你提升等级时，你都可以将该符文改为另外一个符文。\n鲜血。当你将此符文铭刻在你的武器上时，以及当符文铭刻在你的武器上期间你每次完成长休时，你获得等同于你的魅力调整值加上你的圣骑士等级的临时生命值。当你持握你铭刻的武器时，每当你将一名敌人降至 0 生命值，你获得这些临时生命值。\n冰霜。当你持握你铭刻的武器时，你的武器攻击、圣骑士法术和圣骑士特性造成的伤害无视寒冷伤害的抗性。当你持握你铭刻的武器进行轻型属性提供的额外攻击并命中时，你造成额外 1d4 寒冷伤害。\n邪恶。当你持握你铭刻的武器时，你的武器攻击、圣骑士法术和圣骑士特性造成的伤害无视暗蚀伤害的抗性。如果你的铭刻武器具有重型属性，你每回合用它命中的第一个生物受到等同于你的魅力调整值的额外暗蚀伤害（最低为 1）。","level":3},{"name":"符文能量","nameEN":"Runic Power","description":"在你施放符文打击后，你可以立即消耗一次引导神力次数，根据你武器上铭刻的符文获得以下一项增益。\n鲜血\n冰霜\n不洁","level":3},{"name":"死亡坚韧灵光","nameEN":"Aura of Deathly Endurance","description":"你和你位于守护灵光内的盟友对寒冷、暗蚀和心灵伤害具有抗性。","level":7},{"name":"符文掌控","nameEN":"Runic Mastery","description":"你可以唤起铭刻在你武器上的符文之力。一旦你使用了此特性，在你完成一次长休之前，你无法再次使用。其效应取决于你所铭刻的符文。\n鲜血\n冰霜\n邪恶","level":15},{"name":"天启骑士化身","nameEN":"Aspect of the Horsemen","description":"以一个附赠动作，你获得下列的增益，持续10分钟或直到你将之提前结束（无需动作）。此特性一经使用，直至完成长休你都无法再次使用。你也可以消耗一个五环法术位（无需动作）重置此特性的使用权。\n生成符文之力。你可以消耗一个四环法术位（无需动作）恢复一次符文精通的使用次数。\n符文熔铸。当你使用符文之力和符文精通特性时，你可以选择任意效应，而不限于与你武器上铭刻的符文相对应的效应。","level":20}],"sourceBook":"wow"},{"name":"神圣之誓","nameEN":"Oath of the Holy","description":"作为圣光的灯塔而服务\n神圣之誓将珍视生命、运用圣光之力治愈他人并给予援助的圣骑士团结在一起。他们将深厚的虔诚与美德同武艺相结合，追求道德、服务他人与自我牺牲的最高标准。\n这些圣骑士共享以下信条：\n以服务善良之人度过你的一生。\n·尽己所能，减轻无辜者所遭受的苦难。\n·让圣光透过你照耀，驱散黑暗。","id":"wow_oath_holy","classId":"paladin","features":[{"name":"圣光道标","nameEN":"Beacon of Light","description":"以一个Magic动作，你可以消耗一次引导神力使用次数，用神圣能量包裹60尺内的一名盟友。在1分钟内，每当你用法术或你的圣疗治疗除受影响盟友以外的生物时，所选盟友也恢复一半数量的生命值。","level":3},{"name":"神圣之誓法术","nameEN":"Oath of the Holy Spells","description":"你誓言中的魔法确保你总是准备了特定的法术；当你达到神圣之誓法术表中指定的圣骑士等级时，你此后总是准备着所列出的法术。\n神圣之誓法术\n圣骑士等级\n·\n法术\n·\n3\n· 治疗伤口 Cure Wounds、治愈真言 Healing Word\n·\n5\n· 次级复原术 Lesser Restoration、治疗祷言 Prayer of Healing\n·\n9\n· 解除魔法 Dispel Magic、群体治愈真言 Mass Healing Word\n·\n13\n· 生命灵光 Aura of Life、防死结界 Death Ward\n·\n17\n· 高等复原术 Greater Restoration、群体治疗伤口 Mass Cure Wounds\n·","level":3},{"name":"光明使者灵光","nameEN":"Lightbringer's Aura","description":"每当你施展法术或使用圣疗为你守护灵光内的浴血生物恢复生命值时，该生物额外恢复1d6生命值。","level":7},{"name":"圣光灌注","nameEN":"Infusion of Light","description":"每当你施展造成光耀伤害的法术时，你都会刷新为你圣疗特性供能的治疗能量池。你的治疗能量池将恢复等于该法术光耀伤害掷骰总和的生命值，至多恢复至等于你圣武士等级五倍。","level":15},{"name":"神圣拯救","nameEN":"Holy Deliverance","description":"以一个附赠动作，你可以将神圣之力灌注于你的守护灵光中，在10分钟内或直到你结束它（无需动作）为止，提供以下增益。一旦你使用了此特性，在你完成一次长休之前不能再次使用。你也可以通过消耗一个5环法术位来恢复其使用次数（无需动作）。\nWhenever an ally starts its turn Bloodied and in the aura, that creature regains Hit Points equal to your Charisma modifier plus your Proficiency Bonus.\n阳光。 灵光中充满属于阳光的Bright。","level":20}],"sourceBook":"wow"},{"name":"风流剑客","nameEN":"Swashbuckler","description":"以潇洒与敏捷滑入近战\n作为一名风流剑客，你专注于剑术艺术，为你的战斗风格带来速度、优雅与魅力——并以一抹精致的潇洒风采作为点睛之笔。你擅长单打独斗，你的战斗方式让一场决斗看起来像是一场华丽的表演。","id":"wow_swashbuckler","classId":"rogue","features":[{"name":"胆大无畏","nameEN":"Rakish Audacity","description":"当你投掷先攻时，你可以将等于你魅力调整值的加值加入检定中。\n你还获得另一种使用偷袭的方式：如果你与目标生物的距离在5尺以内，且你周围5尺内没有其他生物，并且你的攻击检定没有劣势，那么你无需在攻击检定上具有优势也能对其使用偷袭。偷袭的其他所有规则对你仍然适用。","level":3},{"name":"梦幻舞步","nameEN":"Fancy Footwork","description":"你学会了如何在击中目标后全身而退。如果你在你的回合内对一名生物进行近战攻击检定，该生物在该回合的剩余时间内无法对你发动Opportunity。","level":3},{"name":"潇洒气质","nameEN":"Panache","description":"你已练习了使用偷袭的新方式。以下效果现在属于你的狡诈打击选项。\n挑衅（花费：1d6）\n震慑（花费：3d6）","level":9},{"name":"潇洒连击","nameEN":"Dashing Strikes","description":"你已练习了运用偷袭的新方式。以下效果现已加入你的狡诈打击选项。\n振奋（花费：2d6）\n招架姿态（花费：2d6）","level":13},{"name":"决斗大师","nameEN":"Master Duelist","description":"你在偷袭过后可以立刻对同一目标再进行一次攻击，前提是你必须在它的五尺范围内，并且你的五尺内没有除它以外的其他生物。","level":17}],"sourceBook":"wow"},{"name":"恶魔猎手","nameEN":"Demon Hunter","description":"拥抱恶魔的魔法，以火攻火\n大多数恶魔猎手在外域追随伊利丹，当时他正整备军队与燃烧军团作战。你可能走上了一条不同的道路，受伊利丹的激励而非直接受他训练，但结果是一样的：你已拥抱燃烧军团的魔法，唯一的目标就是在艾泽拉斯以及所有其他世界上击败它。","id":"wow_demon_hunter","classId":"ranger","features":[{"name":"恶魔猎手法术","nameEN":"Demon Hunter Spells","description":"当你达到恶魔猎手法术表中指定的游侠等级时，你此后始终准备着“法术（通用）”一栏中的法术。此外，你还拥有你选择的另一栏中列出的额外法术。\n恶魔猎手法术\n游侠等级\n· 法术（通用）\n· 法术（噬魂）\n· 法术（浩劫）\n· 法术（复仇）\n·\n3\n· 投掷战刃*\n· 吞噬灵魂*\n· 邪能冲刺*\n· 地狱火撞击*\n·\n5\n· 烈焰符印*\n· 迷踪步\n· 眼棱*\n· 烈焰烙印*\n·\n9\n· 恶魔变形*\n· 收割灵魂*\n· 闪现术\n· 恶魔尖刺*\n·\n13\n· 混乱新星*\n· 坍缩之星*\n· 火焰护盾\n· 放逐术\n·\n17\n· 毁灭波\n· 钢风斩\n· 召唤齐射\n· 锁链符印*\n·","level":3},{"name":"灵魂残片","nameEN":"Soul Fragments","description":"你收割灵魂的能量来为你的一些特殊能力提供燃料。每当你完成一次长休时，你获得数量等于你感知调整值的灵魂碎片（至少1枚碎片）；每枚灵魂碎片都是一颗晶体形态的超微型物件。这些碎片会持续到你完成另一次长休为止，届时它们会消散。如果你与某枚碎片的距离超过30尺，该碎片会立即传送到你身上，出现在你身上的某处。\n如果某个灵魂碎片效应需要豁免检定，其豁免DC等于你的游侠法术豁免DC。\n当你达到游侠13级（感知调整值加一枚灵魂碎片）和17级（感知调整值加两枚灵魂碎片）时，你完成长休时获得的灵魂碎片数量会增加。\n使用灵魂碎片。你可以通过以下方式使用灵魂碎片：\n二段跳。你可以消耗一枚灵魂碎片，无需消耗法术位地施展羽落术或跳跃术。\n灵魂劈砍。每回合一次，当你采取Attack动作时，你可以消耗一枚灵魂碎片，将你的一次攻击替换为一道灵魂能量旋风。源自你的10尺光环范围内的每个生物进行一次敏捷豁免。豁免失败时，该生物受到等于1d12加你感知调整值的 psychic 伤害，并且你恢复等于你感知调整值的生命值。\n重获灵魂碎片。当你30尺内一个你能看见的敌人死亡时，你可以采取反应来重获一枚已消耗的灵魂碎片。","level":3},{"name":"幽灵视觉","nameEN":"Spectral Sight","description":"你拥有范围为 10 尺的Blindsight。","level":3},{"name":"折磨","nameEN":"Torment","description":"被你的猎人印记法术标记的生物，对除你之外的目标进行攻击检定时具有劣势。\n此外，每回合一次，当你以武器或游侠法术的攻击检定命中被你的猎人印记标记的生物时，你可以对目标施加以下效果之一（由你选择）：\nThe target subtracts 1d4 from the next saving throw it makes before the end of your next turn.\nThe target takes an extra 1d8 Fire damage.","level":7},{"name":"伊利达雷知识","nameEN":"Illidari Knowledge","description":"你获得对灵魂的新掌控，赋予你使用灵魂碎片的新方式：\nYou can expend two soul fragments to cast Counterspell in response to that spell’s trigger, using your spellcasting ability.\nAs a Bonus Action, you can expend one soul fragment to cast Throw Glaive (see “Demon Hunter Spells”) without expending a spell slot.","level":11},{"name":"灵魂破碎","nameEN":"Soul Shatter","description":"你对邪能魔法的掌握达到了新的高度。当你使用灵魂碎片的灵魂劈裂选项时，伤害提升至 2d12 加上你的感知调整值。\n此外，当你投掷先攻时，若你没有灵魂碎片，则你恢复一枚灵魂碎片。","level":15}],"sourceBook":"wow"}],"feats":[{"name":"节能施法","nameEN":"Clearcasting","description":"通用专长（先决条件：等级4+）\n你获得以下增益。\n属性值提升。 你的智力属性值提升1点，上限为20。\nWhen you score a Critical Hit with a spell’s attack roll, you can take a Reaction to cast a cantrip with a casting time of an action.\n原力精通。当你为你所施展的造成力场伤害的法术掷伤害骰时，你可以将伤害骰掷出的任何1视为2。","sourceBook":"wow","category":"通用","prerequisite":"等级4+","abilityBonus":{"points":1,"allowed":["int"],"maxScore":20}},{"name":"醉拳大师","nameEN":"Elusive Brawler","description":"通用专长（先决条件：等级4+，敏捷与感知13+）\n你获得以下增益。\n属性值提升。 你的敏捷或感知增加 1，上限为 20。\nWhen you take damage, you can take a Reaction to take the Dodge action.","sourceBook":"wow","category":"通用","prerequisite":"等级4+，敏捷和感知均达13","abilityBonus":{"points":1,"allowed":["dex","wis"],"maxScore":20}},{"name":"氤氲之雾","nameEN":"Enveloping Mist","description":"通用专长（先决条件：等级 4+，敏捷与感知 13+）\n你获得以下增益。\n属性值提升。 你的敏捷或感知增加 1，上限为 20。\nWhen you cast a spell or use a feature to restore Hit Points to a creature, the creature is wrapped in a healing mist. Roll one of the dice from the feature that healed it, and note that number as the creature’s Life Cocoon value.\nIf the creature is hit by an attack roll before the start of its next turn, you can take a Reaction to reduce the damage it takes from that attack by its Life Cocoon value. The mist then disappears.\nAt the start of the creature’s next turn, if the mist persists, the creature gains Temporary Hit Points equal to its Life Cocoon value.","sourceBook":"wow","category":"通用","prerequisite":"等级4+，敏捷和感知均达13","abilityBonus":{"points":1,"allowed":["dex","wis"],"maxScore":20}},{"name":"寒冰指","nameEN":"Fingers of Frost","description":"通用专长（先决条件：等级4+）\n你获得以下增益。\n属性值提升。 你的智力值增加1，最高不超过20。\n寒冷精通。 你施放的法术无视对寒冷伤害的Resistance。\nWhen you deal Cold damage to a creature that has the Restrained condition, the creature takes extra Cold damage. To determine the extra damage, roll a number of d4s equal to your Proficiency Bonus and add them together.","sourceBook":"wow","category":"通用","prerequisite":"等级4+","abilityBonus":{"points":1,"allowed":["int"],"maxScore":20}},{"name":"怒雷破","nameEN":"Fists of Fury","description":"通用专长（先决条件：等级4+，敏捷与感知13+）\n你获得以下增益。\n属性值提升。 你的敏捷或感知提升1，至多提升至20。\n干净利落。 当你为一次徒手打击或使用具有轻型属性的武器进行的攻击掷伤害时，你可以将伤害骰上的任何1视为2。\n连击。当你以徒手打击对生物造成伤害时，此前在同一回合内，你每以近战攻击检定对该生物命中一次，你的伤害掷骰就获得+1加值。","sourceBook":"wow","category":"通用","prerequisite":"等级4+，敏捷和感知均达13","abilityBonus":{"points":1,"allowed":["dex","wis"],"maxScore":20}},{"name":"炽热连击","nameEN":"Hot Streak","description":"通用专长（先决：4级+）\n你获得以下增益。\n属性值提升。 你的智力值提升1点，至多提升至20。\n火焰精通。 你施展的法术无视对火焰伤害的Resistance。\nWhen a spell you cast deals Fire damage to a creature, the target starts burning. When you deal Fire damage to a creature that is already burning, the flames become more severe, increasing the burning damage by 1d4.","sourceBook":"wow","category":"通用","prerequisite":"等级4+","abilityBonus":{"points":1,"allowed":["int"],"maxScore":20}},{"name":"铭文能手","nameEN":"Inscription Adept","description":"通用专长（先决条件：等级4+，熟练于书法家工具、制图师工具或画家工具）\n你对铭文的精通让你能够以书写的魔法复现某些法术的效果。你获得以下收益。\n属性值提升。你的智力、感知或魅力提升1，至多提升至20。\n铭文魔法。 你习得迷幻手稿法术且始终让它处于已准备状态。你可以不消耗法术位施展它一次，并在完成长休后恢复以此方式施展它的能力。你可以使用自身拥有的环阶合适的法术位施展该法术。你可以用等值的草药学资源代替该法术指定的材料成分。该法术的施法属性为你通过该专长提升的属性。\n当你的铭文专业熟练等级进一步提高时，你将习得更高环阶的法术，并能以相同的方式施展它们，具体见下表。\n熟练等级\n·\n法术\n·\n熟练工（+3）\n·\n守卫刻文\n·\n匠人（+5）\n·\n徽记\n·","sourceBook":"wow","category":"通用","prerequisite":"等级4+，熟练书法家工具、制图师工具或画家工具之一","abilityBonus":{"points":1,"allowed":["int","wis","cha"],"maxScore":20}},{"name":"蹒跚摇晃","nameEN":"Stagger and Sway","description":"通用专长（先决条件：等级 4+，敏捷和感知 13+）\n你获得以下好处。\n属性值提升。你的敏捷或感知增加 1，上限为 20。\nWhen you take damage, reduce the damage you take by your Dexterity modifier (minimum of 1). Then add a d6 to your Delayed Reaction pool. At the end of your turn, remove all the dice from your Delayed Reaction pool and roll them. You take Force damage equal to the total rolled.\nAs a Bonus Action, you can remove a number of dice equal to your Wisdom modifier from your Delayed Reaction pool.","sourceBook":"wow","category":"通用","prerequisite":"等级4+，敏捷和感知均达13","abilityBonus":{"points":1,"allowed":["dex","wis"],"maxScore":20}}],"spells":[{"name":"神圣化身","nameEN":"Apotheosis","description":"先决条件：牧师子职\n你变形为一种幽灵般的天使形态，获得以下增益。\n天使之翼。你拥有90尺飞行速度。\n幽灵形态。你获得对钝击、穿刺、光耀和挥砍伤害的抗性。\n神圣强化。每当你使用法术位施放一个法术，该法术为一个或多个生物恢复生命值或造成光耀伤害时，如同你使用了比实际消耗的法术位高2级的法术位来施放该法术一般确定其效应（最高为9环）。","sourceBook":"wow","id":"wow_wowsplApotheosis","level":9,"classList":["牧师"],"wowGate":"Priest","school":"变化","castingTime":"附赠动作","range":"自身","components":"V","duration":"1分钟","ritual":false,"concentration":false},{"name":"奥术脉冲","nameEN":"Arcane Pulse","description":"先决条件：夜之子精灵\n你以自身为中心，在 10 尺光环 [效应区域]内创造一道奥术能量脉冲。你选择的该区域内的每个生物进行一次体质豁免。豁免失败时，其受到 1d8 点力场伤害，且其速度降低 10 尺（最低为 0 尺），直到你的下个回合结束。","sourceBook":"wow","id":"wow_wowsplArcanePuls","level":0,"classList":[],"wowGate":"Elf","school":"塑能","castingTime":"动作","range":"自身","components":"V, S","duration":"1轮","ritual":false,"concentration":false},{"name":"碧蓝打击","nameEN":"Azure Strike","description":"先决条件：唤魔师子职\n你向射程内最多两个彼此相距 30 尺内的目标射出奥术与酷寒能量束。为每个目标分别进行一次远程法术攻击。若命中，目标受到2d6力场伤害，且其速度降低10尺，直至其下一回合结束。\n使用更高环阶法术位。 法术位每高于 1 环一级，伤害增加 1d6。","sourceBook":"wow","id":"wow_wowsplAzureStrik","level":1,"classList":["术士"],"wowGate":"Evoker","school":"塑能","castingTime":"动作","range":"60尺","components":"V, S","duration":"1轮","ritual":false,"concentration":false},{"name":"碧蓝横扫","nameEN":"Azure Sweep","description":"先决条件：唤魔师子职\n纯粹的魔法从你体内横扫而出，形成一处30尺光环区域。该光环区域内你所选择的生物必须进行一次体质豁免。豁免失败的生物受到7d8力场伤害，且在法术持续时间内，其速度降低20尺。豁免成功的生物只受到一半伤害。","sourceBook":"wow","id":"wow_wowsplAzureSweep","level":6,"classList":["术士"],"wowGate":"Evoker","school":"塑能","castingTime":"动作","range":"自身","components":"V, S","duration":"1分钟","ritual":false,"concentration":false},{"name":"炽火龙鳞","nameEN":"Blistering Scales","description":"先决条件：唤魔师子职\n选择射程内一名你能看见的自愿生物。五片爆裂鳞片在目标身上成形，在持续时间内为其 AC 提供 +1 加值。法术结束前，若有生物以近战攻击检定命中目标，一片鳞片爆裂，攻击者受1d8点火焰伤害。目标失去所有爆裂鳞片后，法术提前结束。\n以更高环阶法术位施展。以高于 3 环的法术位施展此法术时，每升高一环，目标身上形成的爆裂鳞片便增加 1 片。","sourceBook":"wow","id":"wow_wowsplBlisteScal","level":3,"classList":["术士"],"wowGate":"Evoker","school":"变化","castingTime":"附赠动作","range":"30尺","components":"V, S, M","duration":"1分钟","ritual":false,"concentration":true},{"name":"白骨风暴","nameEN":"Bonestorm","description":"先决条件：死亡骑士子职\n你在自身周围召唤出一阵由猛击的骸骨与血污构成的旋涡。你恢复4d6点生命值，且每个位于源自你的10尺光环区域内的生物都进行一次体质豁免检定。豁免失败的目标受到 4d8 点暗蚀伤害，豁免成功则伤害减半。","sourceBook":"wow","id":"wow_wowsplBonestorm0","level":5,"classList":["圣武士"],"wowGate":"Death Knight","school":"防护","castingTime":"动作","range":"自身","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"亘古吐息","nameEN":"Breath of Eons","description":"先决条件：唤魔师子职\n你汲取青铜龙军团的魔法。在持续时间内，你获得以下增益。\n时序创伤。 当你移动至一个生物5尺范围内时，你可以诅咒该生物，直至你的下回合开始。被诅咒的生物下一次受到伤害时，额外受到1d10力场伤害，随后诅咒结束。一个生物每回合只能以此方式被诅咒一次。\n龙翼。 若你原本没有翅膀，你的背后会萌生幽灵般的翅膀。你获得60尺飞行速度，且可以悬浮。此外，你的移动不会引发Opportunity。","sourceBook":"wow","id":"wow_wowsplBreathEons","level":4,"classList":["术士"],"wowGate":"Evoker","school":"防护","castingTime":"动作","range":"自身","components":"V, S","duration":"1分钟","ritual":false,"concentration":true},{"name":"寒冰锁链","nameEN":"Chains of Ice","description":"先决条件：死亡骑士子职\n你在射程内一个可见生物周围造出寒冰锁链。目标进行敏捷豁免。豁免失败者受1d10寒冷伤害且速度减半，直至其下一回合结束。豁免成功则仅受一半伤害。\n使用更高环阶的法术位。 法术位每高于1环一级，伤害增加1d10。","sourceBook":"wow","id":"wow_wowsplChainsIce0","level":1,"classList":["圣武士"],"wowGate":"Death Knight","school":"塑能","castingTime":"动作","range":"30尺","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"混乱新星","nameEN":"Chaos Nova","description":"先决条件：恶魔猎手子职\n混沌能量以你为中心，在 （见原书） 尺范围内爆发出一道光环。位于该光环内每个你选择的生物受到 2d6 力场伤害，并且必须成功通过一次感知豁免，否则将陷入 Stunned 状态，持续到你的下一个回合结束。","sourceBook":"wow","id":"wow_wowsplChaosNova0","level":4,"classList":["游侠"],"wowGate":"Demon Hunter","school":"塑能","castingTime":"动作","range":"自身","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"坍缩之星","nameEN":"Collapsing Star","description":"先决条件：恶魔猎手子职\n你将虚空能量引导为一场灾变冲击，填充一个以你视线范围内某点为中心、半径（见原书）尺的（见原书）。你选择的位于该球状区域内的每个生物必须进行一次体质豁免，豁免失败则受到4d12力场伤害，豁免成功则只受到一半伤害。","sourceBook":"wow","id":"wow_wowsplCollapStar","level":4,"classList":["游侠"],"wowGate":"Demon Hunter","school":"塑能","castingTime":"动作","range":"60尺","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"燃烧","nameEN":"Combustion","description":"先决条件：法师子职\n你在持续时间内被烈焰包裹，散发 20 尺半径的明亮光照及额外 10 尺的微光光照。这些火焰使你对火焰伤害具有免疫。火焰持续期间，你的法术攻击检定具有优势。\n在你的每个回合结束时，源自你的 5 尺光环区域内由你选择的每个生物受到 3d8 点火焰伤害。","sourceBook":"wow","id":"wow_wowsplCombustion","level":6,"classList":["法师"],"wowGate":"Mage","school":"塑能","castingTime":"动作","range":"自身","components":"V, S","duration":"1分钟","ritual":false,"concentration":false},{"name":"奉献","nameEN":"Consecration","description":"你奉献一个以你为源点的15尺光环区域。由你选择的、在其回合开始时位于该光环内的生物受到1d8光耀伤害。该光环对邪魔和不死生物而言是困难地形。","sourceBook":"wow","id":"wow_wowsplConsecrati","level":2,"classList":["圣武士"],"wowGate":"Paladin","school":"塑能","castingTime":"动作","range":"自身","components":"V","duration":"1分钟","ritual":false,"concentration":true},{"name":"吞噬灵魂","nameEN":"Consume Soul","description":"先决条件：恶魔猎手子职\n你抽取射程内一个生物的本源，该生物进行体质豁免。豁免失败则其受到4d4力场伤害，且你获得等于造成的力场伤害一半的临时生命值。豁免成功则其仅受半伤。\n使用更高环阶法术位。法术位每高于1环一级，伤害增加1d4。","sourceBook":"wow","id":"wow_wowsplConsumSoul","level":1,"classList":["游侠"],"wowGate":"Demon Hunter","school":"死灵","castingTime":"动作","range":"60尺","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"痛苦诅咒","nameEN":"Curse of Agony","description":"你以剧痛诅咒射程内一个生物。目标进行体质豁免；法术伤害起始为1d4点心灵伤害。豁免失败时，目标受法术伤害，且法术的伤害骰升级：从1d4升为1d6、1d6升为1d8、1d8升为1d10，或1d10升为1d12（上限）。豁免成功时，目标受法术伤害，效应结束。目标在其每个回合结束时重复豁免。","sourceBook":"wow","id":"wow_wowsplCurseAgony","level":2,"classList":["魔契师"],"wowGate":"Warlock","school":"死灵","castingTime":"动作","range":"30尺","components":"V, S","duration":"1分钟","ritual":false,"concentration":false},{"name":"枯萎凋零","nameEN":"Death and Decay","description":"先决条件：死亡骑士子职\n腐化从射程内可见的地面一点荡开，形成半径 20 尺的球状区域。区域内的每个生物进行感知豁免。豁免失败者受2d6暗蚀伤害，且被诅咒直至你的下一回合结束。若你以一次攻击检定对诅咒目标造成伤害，则其额外受1d6暗蚀伤害。豁免成功则仅受一半伤害。","sourceBook":"wow","id":"wow_wowsplDeathDecay","level":2,"classList":["圣武士"],"wowGate":"Death Knight","school":"死灵","castingTime":"动作","range":"60尺","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"死亡之握","nameEN":"Death Grip","description":"先决条件：死亡骑士子职\n你驾驭符文能量，将一名敌人缚至身前。射程内一个可见生物必须通过力量豁免，否则被直线拖向你，至你 5 尺内最近的未被占据空间。","sourceBook":"wow","id":"wow_wowsplDeathGrip0","level":1,"classList":["圣武士"],"wowGate":"Death Knight","school":"防护","castingTime":"附赠动作","range":"30尺","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"恶魔尖刺","nameEN":"Demon Spikes","description":"先决条件：恶魔猎手子职\n你的体内涌动着邪能，身上长出参差不齐的尖刺。持续时间内，你的获得+2加值且当位于你5尺内的生物以近战攻击检定命中你时，其受到10穿刺伤害。","sourceBook":"wow","id":"wow_wowsplDemonSpike","level":3,"classList":["游侠"],"wowGate":"Demon Hunter","school":"变化","castingTime":"附赠动作","range":"自身","components":"V","duration":"1分钟","ritual":false,"concentration":false},{"name":"圣盾术","nameEN":"Divine Shield","description":"直到你的下个回合开始前，你对所有伤害具有免疫，包括触发此效果的伤害。在此持续时间内，你的速度无法被降低，任何对你速度的当前降低效果都将被暂停，且没有效果能违背你的意愿移动你。","sourceBook":"wow","id":"wow_wowsplDivineShie","level":4,"classList":["圣武士"],"wowGate":"Paladin","school":"防护","castingTime":"反应","range":"自身","components":"V","duration":"1轮","ritual":false,"concentration":false},{"name":"梦境吐息","nameEN":"Dream Breath","description":"先决条件：唤魔师子职\n你呼出苍翠的治疗魔法。15 尺锥状区域内的每个由你选择的生物回复 2d6 点生命值。\n使用更高环阶的法术位。 法术位每高于 2 环一级，治疗量增加 2d6。","sourceBook":"wow","id":"wow_wowsplDreamBreat","level":2,"classList":["术士"],"wowGate":"Evoker","school":"防护","castingTime":"动作","range":"自身","components":"V, S","duration":"立即","ritual":false,"concentration":false},{"name":"梦境飞行","nameEN":"Dream Flight","description":"先决条件：唤魔师子职\n你汲取绿龙军团的魔法。在持续时间内，你获得以下收益。\n治愈存在。当你移动至一个生物5尺范围内时，你可以为该生物恢复5d4点生命值。一个生物每回合只能以此方式恢复一次生命值。\n双翼。如果你原本没有翅膀，你的背后会萌生出幽灵般的翅膀。你获得60尺飞行速度，且可以悬浮。此外，你的移动不会引发借机攻击。","sourceBook":"wow","id":"wow_wowsplDreamFligh","level":5,"classList":["术士"],"wowGate":"Evoker","school":"防护","castingTime":"动作","range":"自身","components":"V, S","duration":"1分钟","ritual":false,"concentration":true},{"name":"黑檀之力","nameEN":"Ebon Might","description":"先决条件：唤魔师子职\n当你祈唤黑龙军团之力时，巨龙威压自你体内喷薄而出。以你为中心 10 尺光环 [效应区域]内由你选择的每个生物获得强化，直到你的下个回合结束。生物被强化期间，若其攻击检定命中目标，则该次攻击将造成额外1d4力场伤害。","sourceBook":"wow","id":"wow_wowsplEbonMight0","level":1,"classList":["术士"],"wowGate":"Evoker","school":"变化","castingTime":"动作","range":"自身","components":"V, S","duration":"立即","ritual":false,"concentration":false},{"name":"余烬风暴","nameEN":"Emberstorm","description":"先决条件：唤魔师子职\n白热余烬充满一个以范围内你选择的一点为中心、半径20尺的球状区域。该球状区域内的每个生物进行一次体质豁免，豁免失败则受到6d8点火焰伤害，豁免成功则伤害减半。\n该球状区域内未被穿戴或携带的生物和可燃物体会开始燃烧，在其每个回合开始时受到1d8点火焰伤害，而非通常的燃烧伤害。\n使用更高环阶的法术位。 法术位每高于4环一级，伤害增加1d8。","sourceBook":"wow","id":"wow_wowsplEmberstorm","level":4,"classList":["术士"],"wowGate":"Evoker","school":"塑能","castingTime":"动作","range":"60尺","components":"V, S","duration":"立即","ritual":false,"concentration":false},{"name":"翡翠之花","nameEN":"Emerald Blossom","description":"先决条件：唤魔师子职\n你咒唤出一颗幽灵般的球茎，它从射程内一处你能看见的未占据空间中破土而出。球茎持续至持续时间结束。\n球茎在你的每个回合结束时，于其周围10尺光环区域内散发治疗魔法。你选择的光环区域内盟友恢复5点生命值。当球茎累计恢复20点生命值后，它便会消失。\n使用更高环阶法术位。 法术位每高于3环一阶，球茎可恢复的生命值总量增加5点。","sourceBook":"wow","id":"wow_wowsplEmeralBlos","level":3,"classList":["术士"],"wowGate":"Evoker","school":"咒法","castingTime":"附赠动作","range":"60尺","components":"V, S","duration":"1分钟","ritual":false,"concentration":true},{"name":"熵能之拥","nameEN":"Entropic Embrace","description":"先决条件：虚空精灵\n持续时间内，你受虚空精华强化，被暗影包裹，呈现出深蓝色或紫色的外观。该效应持续期间，你获得以下增益：\n超凡沉静。你为维持专注而进行的体质豁免自动成功。\n暗影裹身。你被暗影笼罩，使你所在空间处于轻度遮蔽。\n虚空之触。你的每回合一次，当你对某个生物造成伤害时，可额外造成1d4点暗蚀伤害；或当你为某个生物恢复生命值时，可额外恢复1d4点生命值。\n使用更高环阶法术位。法术位每高于1环一级，虚空之触效应提供的额外伤害或治疗量便增加1d4。","sourceBook":"wow","id":"wow_wowsplEntropEmbr","level":1,"classList":[],"wowGate":"Elf","school":"死灵","castingTime":"反应","range":"自身","components":"V","duration":"1分钟","ritual":false,"concentration":false},{"name":"喷发","nameEN":"Eruption","description":"先决条件：唤魔师子职\n以施法距离内一点为中心，20尺半径球状区域内的地面喷发出烈焰。球状区域内的每个生物都必须进行一次敏捷豁免，豁免失败则受到3d8火焰伤害，豁免成功则只受一半伤害。\n地面的裂隙会使该球状区域内的地面变为困难地形，直至你的下一回合结束时裂隙闭合。\n使用更高环阶的法术位。 法术位每高于2环一级，伤害增加1d8。","sourceBook":"wow","id":"wow_wowsplEruption00","level":2,"classList":["术士"],"wowGate":"Evoker","school":"塑能","castingTime":"动作","range":"60尺","components":"V, S","duration":"立即","ritual":false,"concentration":false},{"name":"爆炸陷阱","nameEN":"Explosive Trap","description":"先决条件：猎人子职\n施法距离内你指定的地面上一点，会出现一个隐形且无实体的陷阱。当有生物首次进入该陷阱5尺范围内时，陷阱会爆发出烈焰，填满以陷阱为中心的20尺半径球状区域。法术随之结束，球状区域内的每个生物都必须进行一次敏捷豁免。若豁免失败，则生物受到8d6火焰伤害，并且如果其为巨型或更小，则会沿直线被推离陷阱所在位置20尺。","sourceBook":"wow","id":"wow_wowsplExplosTrap","level":5,"classList":["游侠"],"wowGate":"Hunter","school":"塑能","castingTime":"动作","range":"60尺","components":"S","duration":"1分钟","ritual":false,"concentration":true},{"name":"眼棱","nameEN":"Eye Beam","description":"先决条件：恶魔猎手子职\n你将魔法凝聚于双眼。施展此法术时，以及持续时间内你后续回合的魔法动作中，你可以释放一股邪能爆发。15尺锥状区域内的每名生物进行一次敏捷豁免，豁免失败则受到3d6力场伤害，豁免成功则受半伤。\n使用更高环阶法术位。法术位每高于 1 环一级，伤害增加 1d6。","sourceBook":"wow","id":"wow_wowsplEyeBeam000","level":2,"classList":["游侠"],"wowGate":"Demon Hunter","school":"塑能","castingTime":"动作","range":"自身","components":"V","duration":"1分钟","ritual":false,"concentration":true},{"name":"邪能冲撞","nameEN":"Fel Rush","description":"先决条件：恶魔猎手子职\n炽烈的邪能魔法环绕你，赋予你爆发的速度。直到你的回合结束，你的速度提高 30 尺，且你的移动不会引发 Opportunity。\n当你在生物或未被着装且未被携带的物件5尺内移动时，其进行一次敏捷豁免，豁免失败则受到2d6火焰伤害，成功则受半伤。一个生物或物体每回合只能受到此伤害一次。\n使用更高环阶法术位。 法术位每高于 1 环一级，伤害增加 1d6。","sourceBook":"wow","id":"wow_wowsplFelRush000","level":1,"classList":["游侠"],"wowGate":"Demon Hunter","school":"变化","castingTime":"动作","range":"自身","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"野性潜行","nameEN":"Feral Prowl","description":"你如同使用了荒野形态一般变形，但不消耗荒野形态的使用次数。直到法术结束，你处于隐形状态。在你进行一次攻击检定、造成伤害、施展一个法术或者恢复原型之后，该法术立即提前结束。","sourceBook":"wow","id":"wow_wowsplFeralProwl","level":2,"classList":["德鲁伊"],"wowGate":"Druid","school":"变化","castingTime":"附赠动作","range":"自身","components":"V","duration":"1分钟","ritual":false,"concentration":false},{"name":"烈火烙印","nameEN":"Fiery Brand","description":"先决条件：恶魔猎手子职\n你魔法性地在施法距离内的一名生物身上施加燃烧的恶魔印记，其进行一次感知豁免。豁免失败时，该生物受到3d10火焰伤害并被诅咒。诅咒维持期间，你对其造成的所有伤害具有抗性。豁免成功时，其仅受半伤。\n受诅生物在其每个回合结束时重复豁免，成功则结束该法术。","sourceBook":"wow","id":"wow_wowsplFieryBrand","level":2,"classList":["游侠"],"wowGate":"Demon Hunter","school":"塑能","castingTime":"动作","range":"30尺","components":"V","duration":"1分钟","ritual":false,"concentration":false},{"name":"冰雪纷飞","nameEN":"Flurry","description":"先决条件：法师子职\n你向射程内的一个目标或数个目标掷出三枚冰片。对每枚冰片各进行一次远程法术攻击。命中时，目标受到 3d6 点寒冷伤害。若为重击，目标获得束缚状态，直到你的下个回合结束。\n使用更高环阶的法术位。 你使用高于 3 环的法术位施展此法术时，每高于 3 环一环，你便额外创造一枚冰片。\n在掷出下一次攻击前，先结算此聊天卡上的每枚冰片，包括伤害。仅在重击后应用所链接的效果。","sourceBook":"wow","id":"wow_wowsplFlurry0000","level":3,"classList":["法师"],"wowGate":"Mage","school":"塑能","castingTime":"动作","range":"120尺","components":"V, S","duration":"立即","ritual":false,"concentration":false},{"name":"冰冻陷阱","nameEN":"Freezing Trap","description":"先决条件：猎人子职\n一个隐形且无形的陷阱出现在射程内你选择的地面一点。当生物首次进入陷阱 5 尺内时，陷阱爆发出一股霜寒，法术结束，触发生物进行体质豁免。豁免失败的目标受束缚状态 1 分钟。若该生物受到任何伤害，来自陷阱的束缚状态结束。","sourceBook":"wow","id":"wow_wowsplFreeziTrap","level":1,"classList":["游侠"],"wowGate":"Hunter","school":"塑能","castingTime":"动作","range":"60尺","components":"S","duration":"1分钟","ritual":false,"concentration":true},{"name":"冰霜新星","nameEN":"Frost Nova","description":"先决条件：法师子职\n你释放出一股冰霜爆发，创造一道源自你的15尺光环区域。光环区域内每个你所选择的生物都必须进行一次体质豁免。豁免失败的生物会受到2d6寒冷伤害，并陷入束缚状态，直至你的下一回合结束。豁免成功的生物只受到一半伤害。\n使用更高环阶法术位。 法术位每高于1环一级，伤害增加1d6。","sourceBook":"wow","id":"wow_wowsplFrostNova0","level":1,"classList":["法师"],"wowGate":"Mage","school":"塑能","castingTime":"动作","range":"自身","components":"V, S","duration":"立即","ritual":false,"concentration":false},{"name":"霜镰","nameEN":"Frostscythe","description":"先决条件：死亡骑士子职\n你在身前横扫武器，释放出一阵寒冰爆裂。每个位于20尺锥状区域内的生物都进行一次体质豁免检定。豁免失败时，该生物受到 3d8 点寒冷伤害，且其速度降低 10 尺，持续 1 分钟。豁免成功时，该生物仅受到一半伤害。\n使用更高环阶法术位。 法术位每高于 2 环一级，伤害便增加 1d8。","sourceBook":"wow","id":"wow_wowsplFrostscyth","level":2,"classList":["圣武士"],"wowGate":"Death Knight","school":"塑能","castingTime":"动作","range":"自身","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"向善祷言","nameEN":"Guided Prayer","description":"你恢复等于8d4+你的施法属性调整值点生命值。你在你的下一回合结束前发动的下次攻击检定具有优势。","sourceBook":"wow","id":"wow_wowsplGuidedPray","level":3,"classList":["圣武士"],"wowGate":"Paladin","school":"塑能","castingTime":"反应","range":"自身","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"古尔丹之手","nameEN":"Hand of Gul'dan","description":"一颗恶魔陨石从你飞向施法距离内你选择的一点，随后爆开。每个位于以该点为中心半径20尺的球状区域内的生物都进行一次敏捷豁免，豁免失败者受2d8火焰伤害外加2d8暗蚀伤害，豁免成功则伤害减半。\n在法术持续时间内，形似邪能小鬼的恶魔灵体在球状区域内飞舞穿梭。进入该区域或在其中结束其回合的生物需进行一次敏捷豁免，豁免失败者则受1d8火焰伤害外加1d8暗蚀伤害，豁免成功则伤害减半。一个生物每回合仅会被该法术影响一次。","sourceBook":"wow","id":"wow_wowsplHandGuldan","level":3,"classList":["魔契师"],"wowGate":"Warlock","school":"咒法","castingTime":"动作","range":"120尺","components":"V, S","duration":"1分钟","ritual":false,"concentration":true},{"name":"神圣新星","nameEN":"Holy Nova","description":"先决条件：牧师子职\n一阵神圣光芒的爆炸在你周围30尺光环区域内爆发，伤害你的敌人并治疗你的盟友。区域内每个由你选择的生物都进行一次体质豁免检定，豁免失败者受5d6光耀伤害，豁免成功则伤害减半。光环区域内的其他每个生物恢复3d6生命值。\n使用更高环阶的法术位。 法术位每高于4环一级，伤害和治疗各增加1d6。","sourceBook":"wow","id":"wow_wowsplHolyNova00","level":4,"classList":["牧师"],"wowGate":"Priest","school":"塑能","castingTime":"动作","range":"自身","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"地狱火","nameEN":"Infernal Strike","description":"先决条件：恶魔猎手子职\n你腾空跃起而不引发借机攻击，落在 30 尺内一处未被占据的空间。以你为中心 10 尺光环内的每个生物进行敏捷豁免。豁免失败的生物受 2d6 点火焰伤害，且在你下个回合开始前，其对非你生物的攻击检定具有劣势。豁免成功则仅受一半伤害。\n使用更高环阶法术位。 每高于 1 环的法术位等级，伤害增加 1d6。","sourceBook":"wow","id":"wow_wowsplInfernStri","level":1,"classList":["游侠"],"wowGate":"Demon Hunter","school":"塑能","castingTime":"动作","range":"自身","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"激活","nameEN":"Innervate","description":"施法距离内由你选择的一个生物获得一个四环法术位。该法术位在被消耗或目标完成长休后消失。它可以使用此法术位施展其已准备的任何法术。\n此外，你恢复一次已消耗的荒野变形使用次数。","sourceBook":"wow","id":"wow_wowsplInnervate0","level":5,"classList":["德鲁伊"],"wowGate":"Druid","school":"变化","castingTime":"动作","range":"30尺","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"焦痕遍野","nameEN":"Lay Waste","description":"先决条件：唤魔师子职\n你深吸一口气，朝自己选择的方向喷吐出熔融的余烬，形成一条源自你的120尺长、10尺宽的线状区域。线状区域内的每个生物都必须进行一次敏捷豁免，豁免失败则受到12d6火焰伤害，豁免成功则伤害减半。\n随后，你传送至该线状区域末端5尺范围内的一处未占据空间。","sourceBook":"wow","id":"wow_wowsplLayWaste00","level":7,"classList":["术士"],"wowGate":"Evoker","school":"塑能","castingTime":"动作","range":"自身","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"吸血打击","nameEN":"Leeching Strike","description":"先决条件：死亡骑士子职\n被此打击命中的目标额外受到攻击造成的3d8点暗蚀伤害，你回复3d4点生命值。\n使用更高环阶的法术位。 法术位每高于3环一级，伤害增加1d8，你回复的生命值增加1d4。","sourceBook":"wow","id":"wow_wowsplLeechiStri","level":3,"classList":["圣武士"],"wowGate":"Death Knight","school":"死灵","castingTime":"附赠动作","range":"自身","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"活化烈焰","nameEN":"Living Flame","description":"先决条件：唤魔师子职\n闪烁的烈焰朝射程内你选择的一个生物飞射而去。选择以下选项之一：\n治疗之焰。 目标恢复 2d6 生命值。\n灼烧之焰。对目标进行一次远程攻击检定。若命中，目标受到2d8火焰伤害。\n使用更高环阶的法术位。 法术位每高于 1 环两级，你便可额外选择一个目标（使用 3 环或 4 环法术位时为两个目标，使用 5 环或 6 环法术位时为三个目标，使用 7 环或 8 环法术位时为四个目标，使用 9 环法术位时为五个目标）。你可以为每个目标分别选择烈焰的效应。","sourceBook":"wow","id":"wow_wowsplLivingFlam","level":1,"classList":["术士"],"wowGate":"Evoker","school":"塑能","castingTime":"动作","range":"60尺","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"群体变形术","nameEN":"Mass Polymorph","description":"先决条件：法师子职\n你尝试将源自你的30尺光环区域内的任意数量的生物转化为相同的野兽。光环区域内的每个生物都必须进行一次感知豁免，豁免失败则将在持续时间内变形为野兽形态。不属于野兽、巨人、类人或怪兽的生物将自动豁免成功。\n新形态可以是任意你选择的挑战等级为0的野兽（推荐山羊）。每个目标的游戏数据被所选野兽的数据卡取代，但目标保留其阵营、性格、生物类型、生命值和生命值骰。\n每个目标将获得等同于该野兽形态生命值的临时生命值。如果目标失去了所有的临时生命值，法术将对其提前结束。\n目标能执行的动作受其新形态的解剖结构限制，且无法说话或施放法术。\n每个目标的装备都会融入新形态之中。该生物无法使用或以其他方式从这些装备中获益。","sourceBook":"wow","id":"wow_wowsplMassPolymo","level":9,"classList":["法师"],"wowGate":"Mage","school":"变化","castingTime":"动作","range":"自身","components":"V, S, M","duration":"1小时","ritual":false,"concentration":true},{"name":"恶魔变形","nameEN":"Metamorphosis","description":"先决条件：恶魔猎手子职\n念诵咒文，你汲取邪能或虚空魔法改造自身，呈现恶魔特征。直到法术结束，你获得以下由你选择的收益之一：\n噬灭。当你为造成力场伤害的法术、武器或特性投掷伤害时，你可以将伤害骰投出的1和2都视为3。\n浩劫。每当你使用近战武器以攻击检定命中生物时，目标额外受到1d6火焰伤害。\n复仇。你的具有+2加值，且法术持续时间内，你的生命值上限和你的当前生命值提升5。","sourceBook":"wow","id":"wow_wowsplMetamorpho","level":3,"classList":["游侠"],"wowGate":"Demon Hunter","school":"变化","castingTime":"附赠动作","range":"自身","components":"V, S, M","duration":"1分钟","ritual":false,"concentration":false},{"name":"月火术","nameEN":"Moonfire","description":"一束月光灼烧施法距离内你能看见的一个生物。目标进行一次敏捷豁免。豁免失败时，该生物受到2d8光耀伤害，在半径10尺的区域内发出微光光照且无法从隐形状态中获益，直至其下一回合结束。在该生物的下一回合结束时，它受到额外1d8光耀伤害，随后该法术结束。豁免成功时，该生物仅受一半的初始伤害。\n使用更高环阶的法术位。 法术位每高于 1 环一级，初始伤害和后续伤害均增加 1d8。","sourceBook":"wow","id":"wow_wowsplMoonfire00","level":1,"classList":["德鲁伊"],"wowGate":"Druid","school":"塑能","castingTime":"附赠动作","range":"60尺","components":"V","duration":"1轮","ritual":false,"concentration":false},{"name":"愈合祷言","nameEN":"Prayer of Mending","description":"先决条件：牧师子职\n你在射程内一名自愿生物身上放置神圣守护。结界会在目标下次受到伤害时启动，令目标恢复等于1d8+你的施法属性调整值点生命值。结界随后会跳转至30尺内你选择的另一位盟友身上，效果不变。若无盟友在范围内，法术结束；守护治疗五次后法术也会结束。\n使用更高环阶法术位。 法术位每高于 3 环一级，该法术便可额外治疗一次。","sourceBook":"wow","id":"wow_wowsplPrayerMend","level":3,"classList":["牧师"],"wowGate":"Priest","school":"防护","castingTime":"动作","range":"60尺","components":"V, M","duration":"1分钟","ritual":false,"concentration":false},{"name":"心灵惊骇","nameEN":"Psychic Horror","description":"先决条件：牧师子职\n射程内一个生物被虚空的心智幻象淹没，进行一次感知豁免。豁免失败时，目标受到 2d10 点心灵伤害，并陷入恐慌状态，持续 1 分钟。恐慌生物还会陷入震慑状态直至你的下一回合结束。目标在其每个回合结束时重复此豁免，豁免成功则结束此效应。豁免成功时，该生物仅受到一半伤害。\n使用更高环阶法术位。 法术位每高于 4 环一级，伤害增加 1d10。","sourceBook":"wow","id":"wow_wowsplPsychiHorr","level":4,"classList":["牧师"],"wowGate":"Priest","school":"惑控","castingTime":"动作","range":"30尺","components":"V, M","duration":"立即","ritual":false,"concentration":false},{"name":"火焰之雨","nameEN":"Rain of Fire","description":"地狱之火倾泻在以射程内一点为中心、半径 20 尺、高 40 尺的柱状区域内。直到法术结束，你可以在后续回合采取魔法动作，将柱状区域移动至多 60 尺。\n柱状区域出现时，其中的每个生物进行敏捷豁免，失败者受 3d8 点火焰伤害，成功者仅受一半伤害。当法术区域移入某生物的空间，或该生物进入法术区域或在其中结束回合时，它也进行此豁免。一个生物每回合只进行一次此豁免。\n你对该区域内的生物发动的法术攻击检定具有优势，且在命中时对目标额外造成1d6暗蚀伤害。\n使用更高环阶法术位。 法术位每高于 3 环一级，火焰伤害增加 1d8。","sourceBook":"wow","id":"wow_wowsplRainFire00","level":3,"classList":["魔契师"],"wowGate":"Warlock","school":"塑能","castingTime":"动作","range":"120尺","components":"V, S","duration":"1分钟","ritual":false,"concentration":true},{"name":"愈合","nameEN":"Regrowth","description":"三环 防护（德鲁伊）施法时间：动作施法距离：120尺法术成分：V持续时间：专注，至多1分钟施法距离内你能看见的一个生物恢复3d8生命值。持续时间内，每当你的回合开始时，目标恢复1d8生命值。一旦该法术恢复了至少24生命值，该法术提前结束。","sourceBook":"wow","id":"wow_wowsplRegrowth00","level":3,"classList":["德鲁伊"],"wowGate":"Druid","school":"防护","castingTime":"动作","range":"120尺","components":"V","duration":"1分钟","ritual":false,"concentration":true},{"name":"冷酷严冬","nameEN":"Remorseless Winter","description":"先决条件：死亡骑士子职\n你抽走附近生物的温热。每个由你选择的位于源自你的30尺光环区域内的生物都进行一次体质豁免，豁免失败者受6d6寒冷伤害，豁免成功则伤害减半。无论豁免是否成功，附着的不解寒霜都会阻碍其行动，其速度降为 10 尺直到其下个回合结束。\n使用更高环阶的法术位。 法术位每高于 3 环一级，伤害增加 1d6。","sourceBook":"wow","id":"wow_wowsplRemorsWint","level":3,"classList":["圣武士"],"wowGate":"Death Knight","school":"塑能","castingTime":"动作","range":"自身","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"营救","nameEN":"Rescue","description":"先决条件：唤魔师子职\n你传送至施法距离内一处你可见的未占据空间。你离开的空间 60 尺内的一名自愿生物，也传送到你的目的空间 5 尺内一处未被占据的空间。","sourceBook":"wow","id":"wow_wowsplRescue0000","level":5,"classList":["术士"],"wowGate":"Evoker","school":"咒法","castingTime":"附赠动作","range":"120尺","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"乌索克之吼","nameEN":"Roar of Ursoc","description":"你如同使用了荒野形态一般变形，但不消耗荒野形态的使用次数。直到你的下个回合开始，任何在你 5 尺内开始回合的生物，对除你之外生物的攻击检定均具有劣势。","sourceBook":"wow","id":"wow_wowsplRoarUrsoc0","level":2,"classList":["德鲁伊"],"wowGate":"Druid","school":"变化","castingTime":"附赠动作","range":"自身","components":"V","duration":"1轮","ritual":false,"concentration":false},{"name":"符文打击","nameEN":"Rune Strike","description":"先决条件：死亡骑士子职\n该目标会在此次攻击中额外受到2d8点暗蚀伤害。若目标为天族，则此伤害增加1d8。\n使用更高环阶法术位。 法术位每高于 1 环一级，该伤害增加 1d8。","sourceBook":"wow","id":"wow_wowsplRuneStrike","level":1,"classList":["圣武士"],"wowGate":"Death Knight","school":"塑能","castingTime":"附赠动作","range":"自身","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"天灾打击","nameEN":"Scourge Strike","description":"先决条件：死亡骑士子职\n该目标会在此次攻击中额外受到2d6点暗蚀伤害，且其必须成功通过一次体质豁免检定否则陷入中毒状态直至法术结束。中毒目标在其每个回合结束时重复此豁免，豁免成功则其身上的该法术结束。\n使用更高环阶的法术位。 法术位每高于1环一级，伤害增加1d6。","sourceBook":"wow","id":"wow_wowsplScourgStri","level":1,"classList":["圣武士"],"wowGate":"Death Knight","school":"死灵","castingTime":"附赠动作","range":"自身","components":"V","duration":"1分钟","ritual":false,"concentration":false},{"name":"毒蛇钉刺","nameEN":"Serpent Sting","description":"先决条件：猎人子职\n目标从该次攻击中受到额外4d6毒素伤害，并且目标陷入中毒状态，直至法术结束。该中毒目标在其每个回合结束时必须进行一次体质豁免。若豁免失败，则该生物受到2d6毒素伤害。若豁免成功，则法术结束。","sourceBook":"wow","id":"wow_wowsplSerpenStin","level":3,"classList":["游侠"],"wowGate":"Hunter","school":"死灵","castingTime":"附赠动作","range":"自身","components":"V","duration":"1分钟","ritual":false,"concentration":false},{"name":"暗言术：痛","nameEN":"Shadow Word: Pain","description":"先决条件：牧师子职\n你说出一个蕴含虚空力量的字词，使射程内一个生物遭受剧烈痛苦。目标进行一次感知豁免。豁免失败时，目标受到等于1d10加上你的施法属性调整值的心灵伤害，并在持续时间内被诅咒。豁免成功时，目标只受到一半伤害。\n直至诅咒结束。目标都会在其回合开始时受1d10心灵伤害。目标在其每个回合结束时重复此豁免，豁免成功则结束诅咒。\n使用更高环阶的法术位。 法术位每高于1环一级，法术的初始伤害增加1d10。","sourceBook":"wow","id":"wow_wowsplShadowWord","level":1,"classList":["牧师"],"wowGate":"Priest","school":"死灵","castingTime":"动作","range":"60尺","components":"V","duration":"1分钟","ritual":false,"concentration":false},{"name":"碎裂星辰","nameEN":"Shattering Star","description":"先决条件：唤魔师子职\n你向射程内一个生物呼出一道凝缩的能量矢。对目标进行远程法术攻击。命中时，目标受10d8点力场伤害，且附着的不解寒霜使其外壳变脆，其 AC 受 -2 减值直到你的下个回合开始。\n使用更高环阶法术位。 法术位每高于5环一级，伤害增加1d8。","sourceBook":"wow","id":"wow_wowsplShatteStar","level":5,"classList":["术士"],"wowGate":"Evoker","school":"塑能","castingTime":"动作","range":"90尺","components":"V, S","duration":"立即","ritual":false,"concentration":false},{"name":"锁链咒符","nameEN":"Sigil of Chains","description":"先决条件：恶魔猎手子职\n施法距离内你可见的地面上一点出现一道印记，其后爆发为半径20尺的球状区域。球状区域内的每名生物进行一次敏捷豁免。豁免失败时，生物受到5d6力场伤害，并被印记直线拉近至多10尺，且陷入束缚状态持续至你的下个回合结束。豁免成功时，生物受半伤，且其速度降低10尺，直至你的下个回合结束。","sourceBook":"wow","id":"wow_wowsplSigilChain","level":5,"classList":["游侠"],"wowGate":"Demon Hunter","school":"咒法","castingTime":"动作","range":"90尺","components":"V","duration":"1轮","ritual":false,"concentration":false},{"name":"烈焰咒符","nameEN":"Sigil of Flame","description":"先决条件：恶魔猎手子职\n你在空中刻下一个咒符，使其显现在你射程内一个你能看见的生物身上。目标进行一次体质豁免，豁免失败则受到 2d8 点火焰伤害，豁免成功则只受一半伤害。无论目标豁免成功与否，直到其下一回合结束，它都会以自身为中心散发出一个 10 尺的散发区域。在目标的下个回合开始时，目标和位于光环区域内的每名生物必须成功通过一次体质豁免，否则受到1d8火焰伤害。\n使用更高环阶的法术位。法术位每高于 2 环一阶，伤害（包括初始伤害和后续伤害）便增加 1d8。","sourceBook":"wow","id":"wow_wowsplSigilFlame","level":2,"classList":["游侠"],"wowGate":"Demon Hunter","school":"塑能","castingTime":"动作","range":"90尺","components":"V","duration":"立即","ritual":false,"concentration":false},{"name":"灵魂收割","nameEN":"Soul Reap","description":"先决条件：恶魔猎手子职\n你在现实的织物上切开一个洞，向射程内一个生物射出一道宇宙物质之矢。对目标进行一次远程法术攻击，目标无法从半身掩护和四分之三掩护中获得增益。命中时，你造成6d6力场伤害。\n如果你为此法术掷d6时掷出6，你可以再掷一枚d6并将其加入伤害。当你施展该法术时，你可以加入法术的d6数量上限等于你的施法属性调整值。\n使用更高环阶的法术位。法术位每高于3环一级，伤害增加1d6。","sourceBook":"wow","id":"wow_wowsplSoulReap00","level":3,"classList":["游侠"],"wowGate":"Demon Hunter","school":"死灵","castingTime":"动作","range":"60尺","components":"V, S","duration":"立即","ritual":false,"concentration":false},{"name":"星辰坠落","nameEN":"Starfall","description":"你召来坠落的星辰，轰击施法距离内一处半径30尺、高40尺的柱状区域内的生物。该区域内的每个生物都必须进行一次敏捷豁免，豁免失败的生物受到7d8光耀伤害，豁免成功的生物仅受半伤。\n直到你的下个回合开始，首次于某回合进入该柱状区域或在其中结束回合的生物，受到等同于你德鲁伊等级的光耀伤害。一个生物在一个回合中只能受到一次该伤害。","sourceBook":"wow","id":"wow_wowsplStarfall00","level":4,"classList":["德鲁伊"],"wowGate":"Druid","school":"塑能","castingTime":"动作","range":"120尺","components":"V, S, M","duration":"1轮","ritual":false,"concentration":false},{"name":"投掷利刃","nameEN":"Throw Glaive","description":"先决条件：恶魔猎手子职\n你造出一柄恶魔战刃，掷向射程内的一个生物或物体。对目标进行远程法术攻击。命中则目标受到1d8挥砍伤害加1d8火焰伤害，且战刃跳向位于该目标30尺内你选择的不同目标。对新目标进行新的攻击和伤害掷骰。\n以更高环阶法术位施展。 以高于 1 环的法术位施展此法术时，每升高一环，火焰伤害增加 1d8。战刃弹射的次数至多等于所消耗法术位的环阶；每次施展此法术时，每个生物最多只能成为一次目标。","sourceBook":"wow","id":"wow_wowsplThrowGlaiv","level":1,"classList":["游侠"],"wowGate":"Demon Hunter","school":"塑能","castingTime":"动作","range":"60尺","components":"V, S","duration":"立即","ritual":false,"concentration":false},{"name":"时间膨胀","nameEN":"Time Dilation","description":"先决条件：唤魔师子职\n目标受到的伤害减少4d8。在目标的每个回合结束时，目标失去1d8生命值，直至其累计失去4d8生命值（该4d8需独立于减伤掷骰单独投掷）。","sourceBook":"wow","id":"wow_wowsplTimeDilati","level":4,"classList":["术士"],"wowGate":"Evoker","school":"防护","castingTime":"反应","range":"60尺","components":"V, S","duration":"立即","ritual":false,"concentration":false},{"name":"宁静","nameEN":"Tranquility","description":"在法术持续时间内，自然之力在你周围60尺光环内流动。你选择的位于该光环内的生物获得对钝击、穿刺和挥砍伤害的抗性。作为附赠动作，你可以为光环区域内的每个盟友恢复2d8+你的施法属性调整值的生命值。\n使用更高环阶的法术位。 法术位每高于6环一级，生物额外恢复1d8生命值。","sourceBook":"wow","id":"wow_wowsplTranquilit","level":6,"classList":["德鲁伊"],"wowGate":"Druid","school":"防护","castingTime":"动作","range":"自身","components":"V","duration":"1分钟","ritual":false,"concentration":true},{"name":"生命之树","nameEN":"Tree of Life","description":"你变形成一株形似树人的生命之树形态。在此形态下，你获得以下收益。\n树木形态。 你变为大型。你的速度变为10尺且不能被降低，且困难地形不会消耗你额外的移动力。\n树皮肌肤。 你的护甲等级获得+2加值，并获得10点临时生命值。\n状态免疫。 你获得对麻痹和束缚状态的免疫。你无法在违背自身意愿的情况下被变形。\n生命之源。 当你使用法术位施放的法术为某个生物恢复生命值时，该生物在你施放该法术的回合额外恢复1d8点生命值。\n法术强化。 你的德鲁伊法术的法术豁免DC增加1，且你施放的德鲁伊法术的攻击检定具有优势。","sourceBook":"wow","id":"wow_wowsplTreeLife00","level":8,"classList":["德鲁伊"],"wowGate":"Druid","school":"变化","castingTime":"附赠动作","range":"自身","components":"V, S","duration":"1分钟","ritual":false,"concentration":false},{"name":"地壳激变","nameEN":"Upheaval","description":"先决条件：唤魔师子职\n炽热的石块喷涌而出，填充一个以射程内你可见的地面一点为原点、半径20尺、高10尺的柱状区域。该柱状区域内的每个生物进行一次敏捷豁免。豁免失败时，生物受到1d12钝击伤害加3d8火焰伤害，并被垂直推至柱状区域顶部，随后坠落。豁免成功时，生物仅受到一半伤害。\n闷燃的巨石会使柱状区域内的地面变为困难地形，直至你的下一回合结束。\n使用更高环阶的法术位。 法术位每高于4环一级，钝击伤害增加1d12。","sourceBook":"wow","id":"wow_wowsplUpheaval00","level":4,"classList":["术士"],"wowGate":"Evoker","school":"塑能","castingTime":"动作","range":"90尺","components":"V, S","duration":"立即","ritual":false,"concentration":false},{"name":"吸血鬼之血","nameEN":"Vampiric Blood","description":"先决条件：死亡骑士子职\n你的生命值上限在法术持续时间内提高10点。此外，每当你恢复生命值时，你都额外恢复1d6点生命值。\n使用更高环阶法术位。 法术位每高于 1 环一级，额外治疗量增加 1d6。","sourceBook":"wow","id":"wow_wowsplVampirBloo","level":1,"classList":["圣武士"],"wowGate":"Death Knight","school":"死灵","castingTime":"动作","range":"自身","components":"V","duration":"1分钟","ritual":false,"concentration":true},{"name":"虚空爆发","nameEN":"Void Eruption","description":"先决条件：牧师子职\n暗影般的虚空能量在以施法距离内一点为中心半径20尺的球状区域内爆发。每个位于该区域内的生物都进行一次体质豁免检定，豁免失败者受5d6暗蚀伤害，豁免成功则伤害减半。同时，你化为一具虚空形态，在持续时间内为你提供以下增益。\n虚空弩矢。在你的回合中，以一个附赠动作，你可以向60尺内一名生物掷出一道虚空能量箭。进行一次远程法术攻击；命中时，目标受到等于 2d6 加上你的施法属性调整值的黯蚀伤害。\n虚空潜行。 当你处于微光或黑暗区域时，你具有隐形状态。","sourceBook":"wow","id":"wow_wowsplVoidErupti","level":5,"classList":["牧师"],"wowGate":"Priest","school":"死灵","castingTime":"附赠动作","range":"120尺","components":"V","duration":"1分钟","ritual":false,"concentration":true},{"name":"愤怒","nameEN":"Wrath","description":"你向射程内一个目标掷出一枚能量球。对目标发动一次远程法术攻击。命中时，目标受到1d8闪电伤害，速度减少10尺，直至你的下一回合结束。\n戏法升级。 当你达到 5 级（2d8）、11 级（3d8）和 17 级（4d8）时，伤害增加 1d8。","sourceBook":"wow","id":"wow_wowsplWrath00000","level":0,"classList":["德鲁伊"],"wowGate":"Druid","school":"塑能","castingTime":"动作","range":"60尺","components":"V, S","duration":"立即","ritual":false,"concentration":false},{"name":"寻获坐骑（死亡骑士）","nameEN":"Find Steed (Death Knight)","description":"你召唤一个异界存在，其以忠诚坐骑的形态出现在范围内你选择的一处未占据空间。该生物使用异界坐骑的数据块。若你已拥有此法术召唤的坐骑，则新坐骑会取代旧坐骑。\n该坐骑形似你选择的一种大型可骑乘动物，例如马、骆驼、凶暴狼或麋鹿。每当你施放此法术时，选择该坐骑的生物类型——天界、妖精或邪魔——这决定了数据块中的某些特质。\n战斗。该坐骑是你和你盟友的盟友。战斗中，它与你的先攻值相同，且当你骑乘它时，它作为受控坐骑运作（如骑乘战斗规则所定义）。若你处于失能状态，该坐骑在你的回合后立即行动，并独立行动，专注于保护你。\n坐骑消失。若该坐骑生命值降至0或你死亡，它会消失。消失时，它会留下其穿戴或携带的任何物品。若你再次施放此法术，你决定是召唤消失的那只坐骑还是另一只。\n使用更高环阶法术位。使用法术位的环阶作为数据块中的法术环阶。\n除了在坐骑的特质和动作中注明的法术环阶用法外，以下属性也受影响。\n异界坐骑\nAC\n· 10 + 每法术环阶1\n·\nHP\n· 5 + 每法术环阶10（该坐骑拥有等于法术环阶数量的生命骰[d10]）\n·\n速度\n· 60尺，飞行60尺（需要4环或更高法术）\n·\nPB\n· 等于你的熟练加值\n·","sourceBook":"wow","id":"wow_x93zX3UhTwZQRYEe","level":2,"classList":["圣武士"],"wowGate":"Death Knight","school":"咒法","castingTime":"动作","range":"30尺","components":"V, S","duration":"立即","ritual":false,"concentration":false}]});
 if(!CLASS_DEFS.artificer){
   CLASS_ID_ORDER.push('artificer');SUPPORTED_CLASS_OPTIONS.push({id:'artificer',label:'奇械师',hitDie:8});MULTICLASS_PREREQS.artificer=[['int']];
   CLASS_DEFS.artificer={label:'奇械师',hitDie:8,primaryAbility:'int',spellList:'奇械师',spellAbility:'int',casting:'half',subclassLevel:3,subclassFeatureLevels:[3,5,9,15],subclasses:[],
@@ -13779,13 +13803,27 @@ arcanaConfigure=function(enabled){
   for(const s of bookAllSubs)SUBCLASS_LOOKUP[s.id]={classId:s.classId,label:s.name+' '+s.nameEN};
 };
 function collectedBookEnabled(code){return code==='AU'?arcanaEnabled:bookEnabled.has(({UA:'unearthed-arcana',FRHoF:'faerun'})[code]||code.toLowerCase());}
+function wowAllowed(s){
+ if(s.sourceBook!=='wow')return true;
+ const pick=state.pending||{};
+ const sub=id=>subclassSpellIdentity(id,state.classDataMap?.[id],pick)||bookSelected(id,pick)?.id;
+ switch(s.wowGate){
+ case 'Elf':return false;
+ case 'Evoker':return sub('sorcerer')==='draconic';
+ case 'Death Knight':return sub('paladin')==='wow_oath_ebon_blade';
+ case 'Demon Hunter':return sub('ranger')==='wow_demon_hunter';
+ case 'Hunter':return sub('ranger')!=='wow_demon_hunter';
+ case 'Paladin':return sub('paladin')!=='wow_oath_ebon_blade';
+ default:return true
+ }
+}
 const bookArcanaSpells=arcanaSpellList;
 /* __dndLevelupExpansionSyncV3 */
 arcanaSpellList=function(className,list){
   const ua=EB.books.find(b=>b.id==='unearthed-arcana'),enabled=bookEnabled.has(ua.id);
   const base=bookArcanaSpells(className,list).filter(s=>s.sourceBook!==ua.id||enabled).map(s=>enabled?(ua.spells.find(v=>v.nameEN===s.nameEN)||s):s);
   const artBase=(className==='奇械师' && Array.isArray(BOOK_LIBRARY.artificerSpells)) ? BOOK_LIBRARY.artificerSpells : [];
-  const extras=BOOK_LIBRARY.books.filter(b=>bookEnabled.has(b.id)).flatMap(b=>b.spells).filter(s=>s.classList.includes(className));
+  const extras=BOOK_LIBRARY.books.filter(b=>bookEnabled.has(b.id)).flatMap(b=>b.spells).filter(s=>s.classList.includes(className)&&wowAllowed(s));
   const keys=new Set(base.map(s=>choiceKey(s.name)));
   const merged=[...base];
   for(const sp of [...artBase,...extras]){
@@ -13798,14 +13836,18 @@ function bookConfigure(ids){bookEnabled.clear();for(const b of BOOK_LIBRARY.book
 function bookInit(){
   let enabled;
   try { enabled = JSON.parse((window.top?.localStorage || localStorage).getItem('dnd2024_enabled_books_v1') || 'null'); } catch {}
-  const sourceBooks={ftd:'FTD',mpmm:'MPMM',tce:'TCE',xge:'XGE','unearthed-arcana':'UA',faerun:'FRHoF',efa:'EFA',ravenloft:'RTHW','exploring-eberron':'EXE'};
-  const ids=BOOK_LIBRARY.books.filter(b=>(!Array.isArray(enabled)?!['unearthed-arcana','mpmm','tce','xge','ftd'].includes(b.id):enabled.includes(sourceBooks[b.id]))||!sourceBooks[b.id]).map(b=>b.id);
+  const sourceBooks={wow:'WOW',ftd:'FTD',mpmm:'MPMM',tce:'TCE',xge:'XGE','unearthed-arcana':'UA',faerun:'FRHoF',efa:'EFA',ravenloft:'RTHW','exploring-eberron':'EXE'};
+  const ids=BOOK_LIBRARY.books.filter(b=>(!Array.isArray(enabled)?!['wow','unearthed-arcana','mpmm','tce','xge','ftd'].includes(b.id):enabled.includes(sourceBooks[b.id]))||!sourceBooks[b.id]).map(b=>b.id);
   bookConfigure(ids);
   if(Array.isArray(enabled)) arcanaConfigure(enabled.includes('AU'));
 }
 function bookPrecheck(name,level){
   const feat=bookFeat(name);if(!feat)return null;
   if(!bookEnabled.has(feat.sourceBook))return {ok:false,reason:'未启用'+bookName(feat.sourceBook)};
+  if(feat.sourceBook==='wow'){
+ if(feat.prerequisite.includes('敏捷和感知')&&!(state.abilityScores.dex>=13&&state.abilityScores.wis>=13))return {ok:false,reason:'需要敏捷和感知均达到 13'};
+ if(feat.nameEN==='Inscription Adept'&&!/书法|制图|画家|绘画|画具|calligrapher|cartographer|painter/i.test(JSON.stringify(state.charObj?.熟练配置?.工具||state.charObj?.熟练||{})+JSON.stringify(state.charObj?.工具熟练||{})))return {ok:false,reason:feat.prerequisite};
+}
   const min=Number(feat.prerequisite.match(/等级\s*(\d+)/)?.[1]||0);if(level<min)return {ok:false,reason:'需要等级'+min+'+'};
   if(feat.sourceBook==='ua-lich'){
     if(feat.name==='巫妖之始'){
@@ -13831,6 +13873,7 @@ function bookPrecheck(name,level){
 }
 function bookPlan(plan,pending){
   if(!plan)return plan;
+  if(state.level===4&&/龙希尔|Dracthyr/i.test(state.charObj?.种族||''))plan.gained.push('龙族飞行（龙希尔）');
   const sub=bookSelected(plan.classNorm,pending);
   if(sub){
     const features=sub.features.filter(f=>f.level===plan.classTo);
@@ -13879,6 +13922,9 @@ function bookApply(finalize=false){
   const gift=bookAllFeats.find(f=>f.category==='黑暗赠礼'&&f.name===picks.book_dark_gift);
   if(gift&&bookEnabled.has('ravenloft'))c.特性.专长[gift.name]={描述:gift.description,来源:bookName(gift.sourceBook)+'·DM授予'};
   applyLichPath();
+  if(/龙希尔|Dracthyr/i.test(c.种族||'')&&Object.values(state.classLevels||{}).reduce((n,v)=>n+Number(v),0)>=5){
+    (c.特性.种族||={}).龙族飞行||={描述:"当你的角色等级达到5级时，你可以使用自然形态的翅膀进行短距离飞行。作为附赠动作，你跃入空中并获得等于你速度的飞行速度，持续10分钟。该特质一经使用，直至你完成一次长休，都不能再次使用。"};
+  }
   if(!finalize)subclassSpellApply();
   for(const [name,value]of Object.entries(c.施法?.法术书||{})){
     const spell=BOOK_LIBRARY.books.flatMap(b=>b.spells).find(s=>choiceKey(s.name)===choiceKey(name));
@@ -15355,6 +15401,7 @@ const SUBCLASS_SPELL_RULES={
     }
   ]
 }.rules;
+SUBCLASS_SPELL_RULES.push(...[{"id":"wow_discipline_domain","label":"戒律领域","classId":"cleric","branches":null,"rows":[{"level":3,"names":["复苏秘法","光导箭","魔化武器","虔诚护盾"]},{"level":5,"names":["愈合祷言","防护能量"]},{"level":7,"names":["信仰守卫","石肤术"]},{"level":9,"names":["原力法阵","湮灭波"]}]},{"id":"wow_shadow_domain","label":"暗影领域","classId":"cleric","branches":null,"rows":[{"level":3,"names":["疯狂冠冕","不谐低语","心灵尖刺","暗言术：痛"]},{"level":5,"names":["亡灵召唤术","汲血之触"]},{"level":7,"names":["艾伐黑触手","心灵惊骇"]},{"level":9,"names":["支配类人","虚空爆发"]}]},{"id":"wow_oath_ebon_blade","label":"黑锋之誓","classId":"paladin","branches":["鲜血","冰霜","不洁"],"rows":[{"level":3,"names":["死亡之握","吸血鬼之血","寒冰锁链","天灾打击"]},{"level":5,"names":["枯萎凋零","灵体武器","霜镰","衰弱射线"]},{"level":9,"names":["亡灵召唤术","吸血打击","冷酷严冬","降咒"]},{"level":13,"names":["行动自如","艾伐黑触手","冰风暴","枯萎术"]},{"level":17,"names":["原力法阵","白骨风暴","寒冰锥","疫病术"]}]},{"id":"wow_oath_holy","label":"神圣之誓","classId":"paladin","branches":null,"rows":[{"level":3,"names":["疗伤术","治愈真言"]},{"level":5,"names":["次等复原术","治疗祷言"]},{"level":9,"names":["解除魔法","群体治愈真言"]},{"level":13,"names":["生命灵光","防死结界"]},{"level":17,"names":["高等复原术","群体疗伤术"]}]},{"id":"wow_demon_hunter","label":"恶魔猎手","classId":"ranger","branches":["噬魂","浩劫","复仇"],"rows":[{"level":3,"names":["投掷利刃","吞噬灵魂","邪能冲撞","地狱火"]},{"level":5,"names":["烈焰咒符","迷踪步","眼棱","烈火烙印"]},{"level":9,"names":["恶魔变形","灵魂收割","闪现术","恶魔尖刺"]},{"level":13,"names":["混乱新星","坍缩之星","火焰护盾","放逐术"]},{"level":17,"names":["湮灭波","钢风斩","万箭齐发","锁链咒符"]}]}]);
 let subclassPending=null;
 // Canonical spell names come from the embedded spell index, including translated aliases.
 for(const id of ['abjurer','illusionist'])WIZARD_ALWAYS_PREPARED[id]=Object.fromEntries(SUBCLASS_SPELL_RULES.find(r=>r.id===id).rows.map(r=>[r.level,r.names]));
@@ -15375,6 +15422,10 @@ function subclassSpellRows(classId,level,data,pending={}){
   const element=pending.growth_ua_primordial_element?.[0]||state.charObj?.成长选择?.ua_primordial_element?.[0];
   const rows=rule?.elements?(rule.elements[element]||[]):rule?.terrain?(rule.terrain[terrain]||[]):(rule?.rows||[]);
   const out=rows.filter(r=>level>=r.level).map(r=>({...r,label:rule.label}));
+  if(rule?.branches){
+    const branch=rule.branches.indexOf(pending['ss_'+id]||data?.子职法术选择?.[id]);
+    for(const r of out)r.names=branch<0?[r.names[0]]:[r.names[0],r.names[branch+1]];
+  }
   const choices=data?.子职法术选择||{};
   if(classId==='bard'&&id==='lore'&&level>=6){let spells=unique([...(choices.魔法探秘||[]),...(pending.ss_lore||[])]);if(pending.ss_lore_to)spells=spells.filter(n=>n!==pending.ss_lore_from).concat(pending.ss_lore_to);out.push({level:6,names:spells,label:'魔法探秘'});}
   if(rule?.label==='皓月学院'&&level>=3)out.push({level:3,names:choices.月之戏法||[],label:'月之戏法'});
@@ -15422,6 +15473,7 @@ function subclassSpellPlan(plan,pending){
   const rule=SUBCLASS_SPELL_RULES.find(r=>r.classId===id&&r.id===sub);
   const single=(key,label,values,selected)=>{if(!pending[key])pending[key]=selected||values[0];plan.req.push({id:key,kind:'single',label,rebuild:true,options:values.map(value=>({value,label:value}))});};
   const picker=(key,label,count,sources,levels,extra={})=>plan.req.push({id:key,kind:'spell_picker',label,count,spellClass:sources[0],spellSources:sources,spellLevels:levels,...extra});
+  if(rule?.branches&&level>=3&&!data.子职法术选择?.[sub])single('ss_'+sub,rule.label+' · 法术分支（选择后固定）',rule.branches);
   if(sub==='land'&&level>=3)single('ss_terrain','大地结社：当前地形（长休可更换）',Object.keys(rule.terrain),data.结社地形);
   if(sub==='vestige_patron'&&level>3&&!state.charObj?.奥术书选择?.au_vestige_domain)single('au_vestige_domain','契灵领域',['生命','光明','诡术','战争']);
   const choices=data.子职法术选择||{};
@@ -15450,6 +15502,8 @@ function subclassSpellApply(){
   const previous=subclassSpellNames(id,Number(state.classLevels?.[id]||0),data);
   if(data){
     if(picks.ss_terrain)data.结社地形=picks.ss_terrain;
+    const wowId=subclassSpellIdentity(id,data,picks),spec=picks['ss_'+wowId];
+    if(spec&&SUBCLASS_SPELL_RULES.find(r=>r.id===wowId)?.branches?.includes(spec))(data.子职法术选择||={})[wowId]=spec;
     if(picks.ss_lore||picks.ss_lore_to||picks.ss_moon){
       const c=data.子职法术选择||(data.子职法术选择={});
       if(picks.ss_lore)c.魔法探秘=unique([...(c.魔法探秘||[]),...picks.ss_lore]);
@@ -15782,12 +15836,12 @@ function growthConfigPlan(pending){return cantripRecoveryPlan(growthPlan({classN
 let growthSaving=false;
 async function growthSaveConfig(){
   if(growthSaving)return;
-  const result=collect(true);if(!result.ok){setStatus(result.errors.join('；'),true);return;}
-  growthSaving=true;
+  const result=collect(true);if(!result.ok){document.getElementById('status-msg').dataset.validation='1';displayIssues(result,true);return;}
+  growthSaving=true;lockPlan(true);document.getElementById('btn-submit').disabled=true;setStatus('正在保存配置…');
   const original=cloneJson(state.charObj);
   try{arcanaSubmitting=result.selections;growthApply();briefRestoreDescriptions(state.charObj,original);state.statData.角色列表[state.activeId]=MvuLite.compactCharacter(state.charObj,state.activeId);if(!state.isDemo)await writeVariables({stat_data:state.statData});else localMockVars.stat_data=state.statData;state.statData=MvuLite.expandRoot(state.statData);rebuildFromState();renderUI();setStatus('配置已保存，等级、生命值和资源未变。');}
   catch(e){state.statData.角色列表[state.activeId]=original;Object.assign(state,extractCharacter(state.statData,state.activeId));setStatus('保存失败：'+e.message,true);}
-  finally{arcanaSubmitting=null;growthSaving=false;}
+  finally{arcanaSubmitting=null;growthSaving=false;lockPlan(false);document.getElementById('btn-submit').disabled=!state.plan;refreshIssues();}
 }
 function growthRenderMode(){
   const configButton=document.getElementById('hexblade-config-btn');
@@ -16951,13 +17005,14 @@ function featDuplicateCheck(name) {
         document.getElementById("hp-arrow").style.display="none";
         document.getElementById("hp-gain").textContent="";
         feature.innerHTML=state.classNorm===""
-          ? "<li>当前页面仅支持战士或法师升级。</li>"
+          ? "<li>未识别当前职业，请核对角色档案中的职业和等级。</li>"
           : (state.level>=DEMO_MAX_LEVEL
-            ? "<li>本 Demo 已到达 20 级终点。</li><li>若要重新演示，可切换到任意预设等级重新开始。</li>"
+            ? "<li>当前角色已达 20 级上限。</li>"
             : "<li>当前等级无可用升级方案。</li>");
         choices.innerHTML="<div class='muted'>无可选项</div>";
+        document.getElementById('level-issues').hidden=true;
         btn.disabled=true;
-        btn.textContent=state.level>=DEMO_MAX_LEVEL?"Demo 已完成":"无法升级";
+        btn.textContent=state.level>=DEMO_MAX_LEVEL?"已达等级上限":"无法升级";
         renderConfirmPreview();
         setStatus("");
         return;
@@ -16973,16 +17028,51 @@ function featDuplicateCheck(name) {
       document.getElementById("hp-arrow").style.display="inline";
       feature.innerHTML=state.plan.gained.length?state.plan.gained.map(x=>`<li>${renderExpansionFeature(x)}</li>`).join(""):"<li>本级无新特性。</li>";
       clearSpellSelectorState();
-      choices.innerHTML=state.plan.req.length?state.plan.req.map(renderReq).join(""):"<div class='muted'>本级无必选项，可直接升级。</div>";
+      choices.innerHTML=state.plan.req.length?state.plan.req.map(req=>'<div data-ux-id="'+esc(req.id)+'">'+renderReq(req)+'</div>').join(""):"<div class='muted'>本级无必选项，可直接升级。</div>";
       refreshHpPreview();
       renderConfirmPreview();
       btn.disabled=false; btn.textContent=state.targetLevel>state.plan.totalTo?"确认这一级并继续":"确认升级"; setStatus(state.isDemo?"Demo 数据已就绪":"数据已就绪");
       bindDynamic();
       growthRenderMode();
       dndChoiceSearch();
+      refreshIssues();
     }
 
-    function collect(strict){
+    function displayIssues(result,jump=false){
+ const list=document.getElementById('level-issues'),choices=document.getElementById('choices-container');
+ if(!list||!choices)return;
+ list.replaceChildren();list.hidden=result.ok;
+ for(const c of choices.querySelectorAll('.ux-required'))c.classList.remove('ux-required');
+ if(result.ok)return;
+ const title=document.createElement('strong');title.textContent='待处理 '+result.errors.length+' 项 · 点击定位';list.append(title);
+ let first;
+ result.errors.forEach((msg,i)=>{
+   const id=result.targets?.[i]||state.plan?.req.find(q=>msg.startsWith(q.label))?.id;
+   const block=[...choices.querySelectorAll('[data-ux-id]')].find(el=>el.dataset.uxId===id);
+   const target=block||choices;
+   if(block)block.classList.add('ux-required');
+   const btn=document.createElement('button');btn.type='button';btn.textContent=msg+' ›';
+   btn.onclick=()=>{
+     for(let el=target;el;el=el.parentElement)if(el.tagName==='DETAILS')el.open=true;
+     target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'instant'});
+     setStatus(msg,true);
+   };
+   list.append(btn);first??=btn;
+ });
+ if(jump)first?.click();
+}
+function refreshIssues(){
+ if(preparationMode||!state.plan||growthSaving||levelGrowthBusy)return;
+ const result=collect(true);
+ displayIssues(result);
+ const stat=document.getElementById('status-msg');
+ if(stat?.dataset.validation==='1'){
+   setStatus(result.ok?'必选项已完成，可以确认。':result.errors[0],!result.ok);
+   stat.dataset.validation=result.ok?'0':'1';
+ }
+}
+function collect(strict){
+ const targets=[];
       const out={next_class_choice:document.getElementById("next-class-select")?.value || state.pending?.next_class_choice || state.plan?.classNorm || state.classNorm}; const errors=[];
       if(!state.plan) return {ok:false,selections:out,errors:["无升级方案"]};
       let targetSub=state.subclassId;
@@ -17048,6 +17138,8 @@ function featDuplicateCheck(name) {
           const spec=resolveAbilityAllocationSpec(req.id);
           if(strict&&spec&&allocationSpent(alloc)!==(spec.points||0)) errors.push(`${feat}：需要分配 ${spec.points||0} 点属性值（当前 ${allocationSpent(alloc)}）`);
         }
+
+        while(targets.length<errors.length)targets.push(req.id);
       }
       if(strict&&state.plan.classNorm==="wizard"){
         const spellBuckets=["wizard_book_add","wizard_school_spell","wizard_cantrip_add","wizard_illusion_bonus_cantrip"];
@@ -17064,7 +17156,7 @@ function featDuplicateCheck(name) {
         }
       }
       if(strict) errors.push(...checkDuplicateSelections(state.plan,out),...growthValidate(state.plan,out));
-      return {ok:errors.length===0,selections:out,errors};
+      return {ok:errors.length===0,selections:out,errors,targets};
     }
 
     function pushUnique(obj,keys,vals,defKey){ const merged=unique([...pickListU(obj,keys,[]), ...vals]); setByKnownKey(obj,keys,merged,defKey); return merged; }
@@ -17573,6 +17665,12 @@ function levelGrowthPreview(selections={}){
       finally{growthSaving=false;btn.disabled=false;}
     }
 
+    function lockPlan(busy){
+ for(const node of document.querySelectorAll('.vtt-dialog .dialog-body,.vtt-dialog .dialog-header')){
+   node.inert=busy;
+   node.setAttribute('aria-busy',String(busy));
+ }
+}
     async function applyUpgrade(){
       if(levelGrowthBusy)return;
       if(preparationMode)return savePreparation();
@@ -17581,13 +17679,13 @@ function levelGrowthPreview(selections={}){
       if(!state.plan||!state.charObj||!SUPPORTED_CLASS_OPTIONS.some((meta)=>meta.id===state.plan.classNorm)) return;
       const {ok,selections,errors}=collect(true);
       arcanaSubmitting=ok?selections:null;
-      if(!ok){ setStatus(errors[0]||"选项校验失败",true); return; }
+      if(!ok){document.getElementById("status-msg").dataset.validation="1";displayIssues(collect(true),true); return; }
       try{
-        levelGrowthBusy=true;
+        levelGrowthBusy=true;lockPlan(true);
         levelGrowthBefore={character:cloneJson(state.charObj),levels:{...state.classLevels},subclasses:levelGrowthSubclasses(state.charObj,state.classLevels),baseGain:Number.isFinite(selections.hp_gain?.total)?selections.hp_gain.total:state.plan.hpGain,statData:cloneJson(state.statData)};
         setStatus("正在保存升级...");
         const submitBtn=document.getElementById("btn-submit");
-        if(submitBtn) submitBtn.disabled=true;
+        if(submitBtn){submitBtn.disabled=true;submitBtn.textContent='升级保存中…'}
         const planClass=state.plan.classNorm;
         const classTo=state.plan.classTo;
         const totalTo=state.plan.totalTo;
@@ -17879,9 +17977,9 @@ function levelGrowthPreview(selections={}){
         setStatus(`保存失败: ${e.message}`,true);
       }
       finally {
-        levelGrowthBefore=null;levelGrowthBusy=false;
+        levelGrowthBefore=null;levelGrowthBusy=false;lockPlan(false);
         const submitBtn=document.getElementById("btn-submit");
-        if(submitBtn) submitBtn.disabled=false;
+        if(submitBtn) submitBtn.disabled=!state.plan;refreshIssues();
       }
     }
 
@@ -18106,6 +18204,7 @@ function ebUpgradeGrant(label,names,ability){
 }
 const ebOldGrowthApply=growthApply;
 growthApply=function(){
+  if(!state.plan)return;
   ebOldGrowthApply();
   const c=state.charObj,picks=arcanaSubmitting||{},plan=state.plan,choices=c.成长选择||={};
   for(const req of plan.req.filter(r=>r.ebSave))choices[req.ebSave]=growthList(picks[req.id]);
@@ -18160,6 +18259,10 @@ const ebOldBookApply=bookApply;
 bookApply=function(finalize=false){ebOldBookApply(finalize);if(finalize)ebApplyCapstone();};
 
     function startApp(){
+ const area=document.getElementById('choices-container');
+ let timer;
+ const check=()=>{clearTimeout(timer);timer=setTimeout(refreshIssues,100)};
+ for(const event of ['change','input','click'])area.addEventListener(event,check,true);
       bookInit();
       const btn=document.getElementById("btn-submit");
       if(btn) btn.addEventListener("click", applyUpgrade);

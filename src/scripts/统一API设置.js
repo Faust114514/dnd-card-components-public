@@ -59,6 +59,10 @@
           }
         }
       }
+      const keys = JSON.parse(host.sessionStorage.getItem(STORAGE_KEY + '_keys') || '{}');
+      for (const [k, ep] of Object.entries({ ...base.modules, global: base.global })) {
+        if (keys[k]?.url === ep.baseUrl) ep.apiKey = keys[k].key;
+      }
       return base;
     } catch {
       return defaultConfig();
@@ -67,8 +71,18 @@
 
   function saveConfig(cfg) {
     try {
-      host.localStorage?.setItem(STORAGE_KEY, JSON.stringify(cfg));
-    } catch {}
+      const clean = JSON.parse(JSON.stringify(cfg));
+      const keys = {};
+      for (const [k, ep] of Object.entries({ ...clean.modules, global: clean.global })) {
+        if (ep.apiKey) keys[k] = { url: ep.baseUrl, key: ep.apiKey };
+        delete ep.apiKey;
+      }
+      host.sessionStorage.setItem(STORAGE_KEY + '_keys', JSON.stringify(keys));
+      host.localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function getCtx() {
@@ -453,7 +467,7 @@
                 </label>
                 <label class="dah-field">
                   <span>API Key</span>
-                  <input type="password" data-field="apiKey" value="${esc(ep.apiKey || '')}" placeholder="sk-..." />
+                  <input type="password" data-field="apiKey" value="${esc(ep.apiKey || '')}" placeholder="仅保留在当前标签页" />
                 </label>
                 <label class="dah-field">
                   <span>模型名称（Model）</span>
@@ -487,6 +501,10 @@
         bodyEl.querySelectorAll('input[data-field]').forEach((inp) => {
           inp.oninput = () => {
             const k = inp.dataset.field;
+            if (k === 'baseUrl' && ep.baseUrl !== inp.value) {
+              ep.apiKey = '';
+              bodyEl.querySelector('[data-field="apiKey"]').value = '';
+            }
             ep[k] = k === 'maxTokens' ? (Number(inp.value) || 4096) : inp.value;
           };
         });
@@ -534,12 +552,12 @@
     };
 
       modal.querySelector('[data-dah-save]').onclick = () => {
-        saveConfig(draft);
-        setStatus('✅ API 设置已保存并立即生效');
+        if (!saveConfig(draft)) return setStatus('设置未能完整保存，请检查浏览器存储权限与剩余空间。', true);
+        setStatus('✅ 设置已保存 · 自定义密钥仅在本标签页生效');
       };
 
       modal.querySelector('[data-dah-test]').onclick = async () => {
-        saveConfig(draft);
+        if (!saveConfig(draft)) return setStatus('设置未能完整保存，请检查浏览器存储权限与剩余空间。', true);
         setStatus('⏳ 正在测试连接...');
         try {
           const txt = await callAi({

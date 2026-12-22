@@ -14,6 +14,8 @@ expected_empty = []
 expected_added = []
 expected_v18 = []
 expected_shop = []
+expected_tactical = []
+tactical_ids = ['d5e20240-6d61-4700-9a11-7e5e20240002', '858ce202-1a43-4227-9412-4c26000af329', '858ce202-1a43-4227-9412-4c26000af320', '858ce202-1a43-4227-9412-4c26000af321', '858ce202-1a43-4227-9412-4c26000af350']
 shop_ids = {'b63c4ec0-2024-4d20-b630-000000000012', 'a1b2c3d4-7072-4772-8005-202400000005', 'b63c4ec0-2024-4d20-b630-000000000011'}
 ids = set()
 for group, kind in [('scripts', 'script'), ('regexes', 'regex')]:
@@ -28,8 +30,8 @@ for group, kind in [('scripts', 'script'), ('regexes', 'regex')]:
             assert text.strip(), path
             result = subprocess.run(['node', '--input-type=module', '--check'], input=text, text=True, encoding='utf-8', capture_output=True)
             assert result.returncode == 0, path + ': ' + result.stderr
-        if item['id'] in shop_ids or item['id'].startswith(('a1b2c3d4-7072-4772-8002-', 'a1b2c3d4-7072-4772-8003-', 'a1b2c3d4-7072-4772-8004-', 'b63c4ec0-2024-4d20-b630-')):
-            (expected_shop if item['id'] in shop_ids else expected_v18).append({'kind':kind, 'id':item['id'], 'name':item.get('name',item.get('scriptName')), 'path':path,
+        if item['id'] in tactical_ids or item['id'] in shop_ids or item['id'].startswith(('a1b2c3d4-7072-4772-8002-', 'a1b2c3d4-7072-4772-8003-', 'a1b2c3d4-7072-4772-8004-', 'b63c4ec0-2024-4d20-b630-')):
+            (expected_tactical if item['id'] in tactical_ids else expected_shop if item['id'] in shop_ids else expected_v18).append({'kind':kind, 'id':item['id'], 'name':item.get('name',item.get('scriptName')), 'path':path,
                                  'template':{k:v for k,v in item.items() if k!='source'}, **({} if text else {'empty':True})})
             continue
         if item['id'] in ['dnd-clean-old-battlecheck', 'dnd-clean-old-battle-map', 'dnd-clean-old-map-marker']:
@@ -40,6 +42,7 @@ for group, kind in [('scripts', 'script'), ('regexes', 'regex')]:
         dest.append({'kind': kind, 'id': item['id'], 'name': item.get('name', item.get('scriptName')), 'path': path})
 assert latest['v18_components'] == expected_v18 and len(expected_v18) == 5
 assert latest['shop_components'] == expected_shop and len(expected_shop) == 3
+assert latest['tactical_components'] == expected_tactical and len(expected_tactical) == 5
 assert latest['components'] == expected
 assert latest['empty_regexes'] == expected_empty
 assert latest['added_regexes'] == expected_added

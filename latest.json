@@ -1,10 +1,12 @@
 {
   "format": 1,
-  "version": "vf.0.6.35",
+  "version": "vf.0.7.0",
   "minimum_card_version": "vf.0.3.0",
   "notes": [
-    "合入作者新版交互商店、档案仓储和装备编辑、战场队伍管理及 DM 主持方式。",
-    "从旧版安装后刷新，再检查并安装一次，补齐商店与世界书规则。"
+    "合入作者 6.1 测试版。保留模组地图，另设冒险模组与独立战术地图，两套战役可切换。",
+    "内置凡戴尔与战术引擎，其他章节、高清图和完整图鉴按需加载。",
+    "人物分步导航、档案、魔兽资料、力竭和 2024 判定、商店与资源库更新。",
+    "0.6.x 先停用旧更新器并导入本版更新器，再检查安装。旧存档不换整卡。"
   ],
   "components": [
     {
@@ -431,5 +433,128 @@
       "empty": true
     }
   ],
-  "worldbook_shop_path": "src/worldbook/交互商店与战场规则.json"
+  "worldbook_shop_path": "src/worldbook/交互商店与战场规则.json",
+  "tactical_components": [
+    {
+      "kind": "script",
+      "id": "d5e20240-6d61-4700-9a11-7e5e20240002",
+      "name": "战术地图",
+      "path": "src/scripts/战术地图.js",
+      "template": {
+        "type": "script",
+        "enabled": true,
+        "name": "战术地图",
+        "id": "d5e20240-6d61-4700-9a11-7e5e20240002",
+        "info": "自动加载酒馆本地战术地图，同步状态栏角色、战斗资源和可见单位坐标。",
+        "button": {
+          "enabled": true,
+          "buttons": [
+            {
+              "name": "冒险模组",
+              "visible": true
+            },
+            {
+              "name": "战术地图",
+              "visible": true
+            }
+          ]
+        },
+        "data": {},
+        "export_with": {
+          "data": true,
+          "button": true
+        }
+      }
+    },
+    {
+      "kind": "regex",
+      "id": "858ce202-1a43-4227-9412-4c26000af329",
+      "name": "战术遭遇 · 怪物图鉴",
+      "path": "src/regexes/战术遭遇 · 怪物图鉴.html",
+      "template": {
+        "disabled": false,
+        "findRegex": "/<SCMonster:([一-龥A-Za-z 0-9·-]{1,48}):([1-8])\\/>/g",
+        "id": "858ce202-1a43-4227-9412-4c26000af329",
+        "markdownOnly": true,
+        "maxDepth": 3,
+        "minDepth": null,
+        "placement": [
+          2
+        ],
+        "promptOnly": false,
+        "runOnEdit": true,
+        "scriptName": "战术遭遇 · 怪物图鉴",
+        "substituteRegex": 0,
+        "trimStrings": []
+      }
+    },
+    {
+      "kind": "regex",
+      "id": "858ce202-1a43-4227-9412-4c26000af320",
+      "name": "战术遭遇 · 地精伏击",
+      "path": "src/regexes/战术遭遇 · 地精伏击.html",
+      "template": {
+        "disabled": false,
+        "findRegex": "/<SCEncounter:ambush\\/>/g",
+        "id": "858ce202-1a43-4227-9412-4c26000af320",
+        "markdownOnly": true,
+        "maxDepth": 3,
+        "minDepth": null,
+        "placement": [
+          2
+        ],
+        "promptOnly": false,
+        "runOnEdit": true,
+        "scriptName": "战术遭遇 · 地精伏击",
+        "substituteRegex": 0,
+        "trimStrings": []
+      }
+    },
+    {
+      "kind": "regex",
+      "id": "858ce202-1a43-4227-9412-4c26000af321",
+      "name": "战术遭遇 · 克拉戈藏身处",
+      "path": "src/regexes/战术遭遇 · 克拉戈藏身处.html",
+      "template": {
+        "disabled": false,
+        "findRegex": "/<SCEncounter:hideout\\/>/g",
+        "id": "858ce202-1a43-4227-9412-4c26000af321",
+        "markdownOnly": true,
+        "maxDepth": 3,
+        "minDepth": null,
+        "placement": [
+          2
+        ],
+        "promptOnly": false,
+        "runOnEdit": true,
+        "scriptName": "战术遭遇 · 克拉戈藏身处",
+        "substituteRegex": 0,
+        "trimStrings": []
+      }
+    },
+    {
+      "kind": "regex",
+      "id": "858ce202-1a43-4227-9412-4c26000af350",
+      "name": "冒险日志 · 隐藏主持标记",
+      "path": "src/regexes/冒险日志 · 隐藏主持标记.txt",
+      "template": {
+        "disabled": false,
+        "findRegex": "/<SCLog:(?:任务|人物|线索|地点|区域)\\|[^<>\\n|]{1,96}\\/>/g",
+        "id": "858ce202-1a43-4227-9412-4c26000af350",
+        "markdownOnly": true,
+        "maxDepth": null,
+        "minDepth": null,
+        "placement": [
+          2
+        ],
+        "promptOnly": false,
+        "runOnEdit": true,
+        "scriptName": "冒险日志 · 隐藏主持标记",
+        "substituteRegex": 0,
+        "trimStrings": []
+      },
+      "empty": true
+    }
+  ],
+  "worldbook_tactical_path": "src/worldbook/战术与检定规则.json"
 }

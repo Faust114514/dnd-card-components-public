@@ -262,11 +262,7 @@
 
     let shopName = attrs.name || attrs.title || attrs['店名'] || '冒险者行商铺';
     let keeper = attrs.keeper || attrs.npc || attrs.owner || attrs['店主'] || '';
-    let discount = Number(attrs.discount ?? attrs['折扣'] ?? 1);
-    if (!Number.isFinite(discount) || discount <= 0) discount = 1;
-    // If LLM wrote discount="85" or "8.5" instead of 0.85, normalize sensibly
-    if (discount > 10 && discount <= 100) discount = discount / 100;
-    else if (discount > 2 && discount < 10 && String(attrs.discount || '').includes('折')) discount = discount / 10;
+    let rate = attrs.discount ?? attrs['折扣'];
 
     let buyback = Number(attrs.buyback ?? attrs['收购'] ?? attrs['回收'] ?? 0.5);
     if (!Number.isFinite(buyback) || buyback <= 0 || buyback > 1) buyback = 0.5;
@@ -282,6 +278,7 @@
         const k = metaM[1], v = metaM[2].trim();
         if (k === '店名' || k === '店铺') shopName = v;
         else if (k === '店主' || k === '掌柜') keeper = v;
+        else if (k === '折扣') rate ??= v;
         else if (k === '简介' || k === '说明') note = v;
         continue;
       }
@@ -327,6 +324,11 @@
       });
     }
 
+    // 0.85, 85, 85% and 8.5折 all mean that the buyer pays 85% of the price.
+    let discount = Number(String(rate ?? 1).replace(/[折%％]$/, ''));
+    if (!Number.isFinite(discount) || discount <= 0) discount = 1;
+    else if (/[％%]$/.test(rate) || (discount > 10 && discount <= 100)) discount /= 100;
+    else if (/折$/.test(rate) || (discount > 2 && discount <= 10)) discount /= 10;
     const shopId = 'shop_' + shopName.replace(/\s+/g, '_') + '_' + rawItems.length;
     const items = rawItems.map((it, idx) => enrichShopItem(it, idx, discount));
     return { shopId, shopName, keeper, discount, buyback, note, items };
@@ -419,6 +421,10 @@
     return result;
   }
 
+  function isItemInUse(obj) {
+    return [obj.已装备, obj.isEquipped, obj.已同调, obj.isAttuned].some(x => /^(true|1|是|已同调|已装备)$/i.test(String(x)));
+  }
+
   // Extract sellable unequipped items from a character's stat_data entry (supports both compact flat 物品 and categorized 物品.{武器,护甲,奇物,杂物})
   function listCharacterSellableItems(charObj, buyback = 0.5, shopItems = []) {
     const rawItems = charObj?.物品;
@@ -429,7 +435,7 @@
 
     const pushEntry = (bucket, key, val) => {
       const obj = (val && typeof val === 'object') ? val : { 描述: String(val || '') };
-      if (obj.已装备) return; // Don't list currently equipped gear in sell list to prevent accidental sale
+      if (isItemInUse(obj)) return; // Don't list currently equipped gear in sell list to prevent accidental sale
       const qty = Math.max(1, Number(obj.数量) || 1);
       const cleanBase = String(key).replace(/（.*?）|·+$/g, '').replace(/^\+\d+\s*/, '').trim();
       const shopMatch = shopItems.find((s) => s.name === key || s.cleanBaseName === cleanBase);
@@ -498,7 +504,6 @@
         p.伤害公式 = wp.dmg;
         p.伤害类型 = wp.type;
         p.映射属性 = wp.stat;
-        p.熟练 = true;
         if (shopItem.magicBonus) p.魔法加值 = shopItem.magicBonus;
       } else if (bucketName === '护甲') {
         const ar = shopItem.arPreset || { armorType: '轻甲', ac: 11, stealthDis: false, dexCap: 99 };
@@ -515,7 +520,7 @@
     // Stack consumables & misc items if same name exists; keep weapons/armor stackable by 数量 too if unequipped
     if (Object.prototype.hasOwnProperty.call(targetMap, shopItem.name)) {
       const ex = targetMap[shopItem.name];
-      if (ex && typeof ex === 'object' && !ex.已装备) {
+      if (ex && typeof ex === 'object' && !isItemInUse(ex)) {
         ex.数量 = (Number(ex.数量) || 1) + qty;
         return;
       }
@@ -549,24 +554,36 @@
     return actual;
   }
 
-  function sendOrFillReceipt(text, autoSend = true) {
-    const ta = doc.querySelector('#send_textarea, textarea#send_textarea');
-    if (ta) {
-      ta.value = ta.value && !autoSend ? ta.value + (ta.value.endsWith('\n') ? '' : '\n') + text : text;
-      ta.dispatchEvent(new Event('input', { bubbles: true }));
-      if (autoSend) {
-        const sendBtn = doc.querySelector('#send_but, #mes_send');
-        sendBtn?.click();
-      } else {
-        ta.focus();
-      }
-    }
-  }
+  function sendOrFillReceipt(text,autoSend){
+   const ta=doc.getElementById('send_textarea');
+   function tip(msg){
+     if(host.toastr?.info){host.toastr.info(msg);return}
+     const el=doc.createElement('div');el.setAttribute('role','status');
+     el.style.cssText='position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:2147483647;color:#fff0cf;background:#28212a;padding:12px;border-radius:8px;pointer-events:none';
+     el.textContent=msg;doc.body.append(el);setTimeout(()=>el.remove(),4200);
+   }
+   if(!ta||ta.disabled||ta.readOnly){
+     host.prompt('聊天输入框暂不可用。可复制下方内容，关闭后保留当前面板。',text);return false;
+   }
+   const draft=ta.value;
+   if(draft.trim()&&draft.endsWith(text)){tip('这条内容已经在输入框中，请核对后发送。');return true}
+   const hasDraft=!!draft.trim();
+   ta.value=hasDraft?draft+(draft.endsWith('\n')?'':'\n')+text:text;
+   ta.dispatchEvent(new host.Event('input',{bubbles:true}));ta.focus();
+   const send=doc.querySelector('#send_but,#mes_send');
+   if(hasDraft)tip('已追加到原草稿，未自动发送。请核对后发送。');
+   else if(!autoSend)tip('已填入聊天框，尚未发送。');
+   else if(!send||send.disabled||send.getAttribute('aria-disabled')==='true'||!send.getClientRects().length)
+     tip('发送按钮暂不可用，内容已留在聊天框。');
+   else send.click();
+   return true;
+ }
 
   let modalEl = null;
   let checkoutPending = false;
 
   async function openShopModal(shopData, opts = {}) {
+    if (checkoutPending) return;
     if (!modalEl || !modalEl.isConnected) {
       doc.getElementById('dnd-shop-modal')?.remove();
       modalEl = doc.createElement('div');
@@ -608,7 +625,14 @@
           .dsm-hd,.dsm-bar,.dsm-tabs,.dsm-filters,.dsm-ft{padding-left:12px;padding-right:12px}
         }
       </style>
-      <div class="dsm-shell"></div>`;
+      <style>
+ #dnd-shop-modal .dsm-receipt{max-height:18dvh;overflow:auto;overflow-wrap:anywhere}
+ #dnd-shop-modal .dsm-shell{overflow-y:auto}
+ #dnd-shop-modal .dsm-body{min-height:136px}
+ #dnd-shop-modal .dsm-shell>*:not(.dsm-body){flex-shrink:0}
+ #dnd-shop-modal .dsm-ft{position:sticky;bottom:0;z-index:1}
+ @media(max-height:560px){#dnd-shop-modal .dsm-body{overflow:visible;flex:none}#dnd-shop-modal .dsm-ft{position:static}#dnd-shop-modal .dsm-receipt{max-height:none}}
+ </style><div class="dsm-shell"></div>`;
       doc.body.appendChild(modalEl);
       modalEl.addEventListener('click', (e) => { if (e.target === modalEl) closeShopModal(); });
     }
@@ -616,13 +640,13 @@
     const shopChatId = currentChatId();
     let bundle = await loadStatDataBundle();
     const charNames = Object.keys(bundle.roster).filter((k) => k !== '$meta');
-    let activeChar = (opts.actor && charNames.includes(opts.actor)) ? opts.actor : (bundle.activeId || charNames[0] || '');
+    let activeChar = (opts.actor && charNames.includes(opts.actor)) ? opts.actor : (charNames.includes(bundle.activeId)?bundle.activeId:charNames[0]||'');
     let tab = opts.initialTab === 'sell' ? 'sell' : 'buy';
     let catFilter = '全部';
     let searchQ = '';
     const buyCart = new Map(); // item.id -> qty
     const sellCart = new Map(); // sellIdx -> qty
-    let lastReceipt = '';
+    let lastReceipt = '',scrollY=0;
 
     if (opts.quickBuyItemId) {
       buyCart.set(opts.quickBuyItemId, 1);
@@ -632,7 +656,7 @@
     const getSoldCount = (item) => Number(bundle.shopState?.[shopData.shopId]?.sold?.[item.name] || 0);
     const getRemStock = (item) => item.maxStock == null ? null : Math.max(0, item.maxStock - getSoldCount(item));
 
-    const render = () => {
+    const render = (reset=false) => {
       const shell = modalEl.querySelector('.dsm-shell');
       const charObj = bundle.roster?.[activeChar] || {};
       const coins = charObj?.钱币 || {};
@@ -666,15 +690,17 @@
       const netDeltaCp = sellTotalCp - buyTotalCp; // negative = pay money
       const canAfford = walletCp + netDeltaCp >= 0;
       const discPct = Math.round(shopData.discount * 100);
-      const discLabel = discPct === 100 ? '原价' : (discPct < 100 ? (discPct + '% 优惠') : (discPct + '% 溢价'));
+      const discLabel = discPct === 100 ? '原价' : (discPct < 100 ? ('优惠 '+(100-discPct)+'%') : ('溢价 '+(discPct-100)+'%'));
 
       const filteredBuy = shopData.items.filter((it) => {
         if (catFilter !== '全部' && it.category !== catFilter) return false;
-        if (searchQ && !((it.name + ' ' + it.en + ' ' + it.desc).toLowerCase().includes(searchQ))) return false;
+        if (searchQ && !((it.name + ' ' + it.en + ' ' + it.desc).toLowerCase().includes(searchQ.trim().toLowerCase()))) return false;
         return true;
       });
-      const filteredSell = sellables.filter((it) => !searchQ || (it.name + ' ' + it.desc).toLowerCase().includes(searchQ));
+      const filteredSell = sellables.filter((it) => !searchQ || (it.name + ' ' + it.desc).toLowerCase().includes(searchQ.trim().toLowerCase()));
 
+      scrollY=reset?0:(shell.querySelector('.dsm-body')?.scrollTop||0);
+      const hint=!activeChar?'未读取到角色。请先创建角色或载入存档。':!buyCount&&!sellCount?(tab==='sell'?'点 ＋ 选择要出售的物品。':'点 ＋ 加入清单，直购会立即结算一件。'):canAfford?'结算后余额 '+formatCp(walletCp+netDeltaCp):'可减少待购数量，或出售物品抵扣。';
       shell.innerHTML = `
         <div class="dsm-hd">
           <div>
@@ -717,7 +743,7 @@
         <div class="dsm-filters">
           ${tab === 'buy'
             ? ['全部', '武器', '护甲', '消耗品', '奇物', '杂物'].map((c) => `<button type="button" class="dsm-pill ${catFilter === c ? 'active' : ''}" data-dsm-cat="${c}">${c}</button>`).join('')
-            : '<span style="font-size:11.5px;color:#9da5b4;">仅显示当前未穿戴的背包物品（已穿戴装备请先卸下再出售）</span>'}
+            : '<span style="font-size:11.5px;color:#9da5b4;">已装备或已同调的物品不显示，请先卸下并解除同调。</span>'}
           <input type="text" class="dsm-inp" data-dsm-search value="${esc(searchQ)}" placeholder="搜索物品..." style="margin-left:auto;width:170px;" />
         </div>
 
@@ -755,11 +781,11 @@
                           <button type="button" class="dsm-btn" data-buy-sub="${esc(it.id)}" ${inCart <= 0 ? 'disabled' : ''} style="padding:3px 8px;">−</button>
                           <span style="min-width:24px;text-align:center;font-weight:700;color:${inCart > 0 ? '#ffe6ad' : '#8f96a3'};">${inCart}</span>
                           <button type="button" class="dsm-btn" data-buy-add="${esc(it.id)}" ${rem !== null && inCart >= rem ? 'disabled' : ''} style="padding:3px 8px;">＋</button>
-                          <button type="button" class="dsm-btn dsm-btn-primary" data-buy-now="${esc(it.id)}" ${walletCp < it.finalPriceCp ? 'disabled title="余额不足"' : ''} style="padding:4px 9px;">直购1件</button>
+                          <button type="button" class="dsm-btn dsm-btn-primary" data-buy-now="${esc(it.id)}" ${!activeChar || walletCp < it.finalPriceCp ? 'disabled title="余额不足"' : ''} style="padding:4px 9px;">${!activeChar?'无角色':walletCp<it.finalPriceCp?'差 '+formatCp(it.finalPriceCp-walletCp):'直购 1 件'}</button>
                         `}
                     </div>
                   </div>`;
-              }).join('') : '<div style="grid-column:1/-1;text-align:center;padding:24px;color:#8f96a3;">没有匹配的商品</div>')
+              }).join('') : '<div style="grid-column:1/-1;text-align:center;padding:24px;color:#8f96a3;">没有匹配的商品 <button class="dsm-btn" data-reset-filter>清除筛选</button></div>')
             : (filteredSell.length ? filteredSell.map((sIt, idx) => {
                 const realIdx = sellables.indexOf(sIt);
                 const inSell = sellCart.get(realIdx) || 0;
@@ -796,7 +822,7 @@
           </div>
         ` : ''}
 
-        <div class="dsm-ft">
+        <div data-shop-feedback role="status" style="padding:7px 16px;color:#e7cf9c;font-size:13px;line-height:1.5;overflow-wrap:anywhere">${hint}</div><div class="dsm-ft">
           <div style="font-size:12.5px;">
             <span>待购：<b>${buyCount}</b> 件（-${formatCp(buyTotalCp)}）</span>
             <span style="margin:0 6px;color:#555;">|</span>
@@ -808,11 +834,13 @@
           </div>
           <div style="display:flex;gap:8px;">
             <button type="button" class="dsm-btn" data-dsm-clear ${!buyCount && !sellCount ? 'disabled' : ''}>清空选择</button>
-            <button type="button" class="dsm-btn dsm-btn-primary" data-dsm-checkout ${(!buyCount && !sellCount) || !canAfford || !activeChar ? 'disabled' : ''}>✅ 确认交易结算</button>
+            <button type="button" class="dsm-btn dsm-btn-primary" data-dsm-checkout ${(!buyCount && !sellCount) || !canAfford || !activeChar ? 'disabled' : ''}>${!activeChar?'未载入角色':!buyCount&&!sellCount?'请先选择物品':!canAfford?'余额不足':'确认结算'}</button>
           </div>
         </div>
       `;
 
+      shell.querySelector('.dsm-body').scrollTop = scrollY;
+      const note = shell.querySelector('[data-shop-feedback]');
       shell.querySelector('[data-dsm-close]')?.addEventListener('click', closeShopModal);
       shell.querySelector('[data-dsm-haggle]')?.addEventListener('click', () => {
         closeShopModal();
@@ -825,21 +853,32 @@
         });
       });
       shell.querySelector('[data-dsm-char]')?.addEventListener('change', (ev) => {
-        activeChar = ev.target.value;
+        if((sellCart.size||buyCart.size)&&!host.confirm('切换角色会清空待购和待售清单，继续吗？')){ev.target.value=activeChar;return}
+        activeChar=ev.target.value;buyCart.clear();lastReceipt='';
         sellCart.clear();
         render();
       });
       shell.querySelectorAll('[data-dsm-tab]').forEach((b) => {
-        b.addEventListener('click', () => { tab = b.dataset.dsmTab; render(); });
+        b.addEventListener('click', () => { tab = b.dataset.dsmTab;searchQ='';render(true); });
       });
       shell.querySelectorAll('[data-dsm-cat]').forEach((b) => {
-        b.addEventListener('click', () => { catFilter = b.dataset.dsmCat; render(); });
+        b.addEventListener('click', () => { catFilter = b.dataset.dsmCat; render(true); });
       });
-      shell.querySelector('[data-dsm-search]')?.addEventListener('input', (ev) => {
-        searchQ = String(ev.target.value || '').trim().toLowerCase();
-        render();
-        shell.querySelector('[data-dsm-search]')?.focus();
+      const search = shell.querySelector('[data-dsm-search]');
+      const update = () => {
+        const pos = search.selectionStart;
+        searchQ = search.value;
+        render(true);
+        const next = shell.querySelector('[data-dsm-search]');
+        next.focus({ preventScroll: true });
+        next.setSelectionRange(pos, pos);
+      };
+      search.addEventListener('input', e => { if (!e.isComposing) update(); });
+      search.addEventListener('compositionend', () => { if (search.isConnected) update(); });
+      search.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && search.value) { e.stopPropagation(); search.value = ''; update(); }
       });
+      shell.querySelector('[data-reset-filter]')?.addEventListener('click', () => { searchQ = ''; catFilter = '全部'; render(true); });
       shell.querySelectorAll('[data-buy-add]').forEach((b) => {
         b.addEventListener('click', () => {
           const id = b.dataset.buyAdd;
@@ -877,7 +916,19 @@
         if (!bEntries.length && !sEntries.length) return;
 
         if (checkoutPending) return;
+        if (singleBuyId && sellCart.size) {
+          note.textContent = '已有待售物品，请先结算或清空，避免直购改变背包顺序。';
+          return;
+        }
+        if (singleBuyId && buyCart.has(singleBuyId)) {
+          note.textContent = '这件商品已加入清单，请用下方确认结算，避免重复购买。';
+          return;
+        }
         checkoutPending = true;
+        shell.inert = true;
+        shell.setAttribute('aria-busy', 'true');
+        note.textContent = '正在结算，请稍候…';
+        let committed = false;
         try {
           const boughtLabels = [];
           const soldLabels = [];
@@ -900,7 +951,7 @@
               const already = Number(soldMap[it.name] || 0);
               const rem = it.maxStock == null ? q : Math.max(0, it.maxStock - already);
               const take = Math.min(q, rem);
-              if (take <= 0) continue;
+              if (take !== q) throw new Error(it.name + ' 库存已变化，请重新选择数量。');
               localBuyCp += it.finalPriceCp * take;
               validBuys.push({ it, take });
             }
@@ -910,7 +961,9 @@
             for (const [sIdx, q] of sEntries) {
               const selected = sellables[sIdx];
               const sIt = selected && curSellables.find((entry) => entry.bucket === selected.bucket && entry.key === selected.key);
-              if (!sIt || q <= 0) continue;
+              if (!sIt || sIt.unitSellCp !== selected.unitSellCp || q > sIt.qty || q <= 0) {
+                throw new Error('背包已变化，请重新选择待售物品。');
+              }
               const take = Math.min(q, sIt.qty);
               localSellCp += sIt.unitSellCp * take;
               validSells.push({ sIt, take });
@@ -922,7 +975,8 @@
 
             for (const { sIt, take } of validSells) {
               const removed = removeSoldItemFromChar(ch, sIt, take);
-              if (removed > 0) soldLabels.push(sIt.name + (removed > 1 ? '×' + removed : ''));
+              if (removed !== take) throw new Error('出售数量有变化，请重新选择。');
+              soldLabels.push(sIt.name + (removed > 1 ? '×' + removed : ''));
             }
             for (const { it, take } of validBuys) {
               addBoughtItemToChar(ch, it, take);
@@ -932,6 +986,8 @@
             spentCp = localBuyCp;
             earnedCp = localSellCp;
           }, shopChatId);
+          committed = true;
+          if (currentChatId() !== shopChatId) throw new Error('聊天已切换');
 
           if (!singleBuyId) {
             buyCart.clear();
@@ -941,9 +997,24 @@
           const parts = [];
           if (boughtLabels.length) parts.push('购入 ' + boughtLabels.join('、') + '（-' + formatCp(spentCp) + '）');
           if (soldLabels.length) parts.push('出售 ' + soldLabels.join('、') + '（+' + formatCp(earnedCp) + '）');
-          lastReceipt = '【商店交易已结算】' + activeChar + ' 在「' + shopData.shopName + '」' + parts.join('，') + '，系统已自动完成扣款与背包更新。';
+          lastReceipt = '【商店交易已结算】' + activeChar + ' 在「' + shopData.shopName + '」' + parts.join('，') + '，已更新钱包和背包。';
           render();
+        } catch (err) {
+          if (committed) {
+            note.textContent = '交易已写入，刷新失败。请关闭商店重新核对，勿重复结算。';
+            shell.querySelectorAll('[data-buy-now],[data-dsm-checkout]').forEach(b => b.disabled = true);
+            return;
+          }
+          const message = String(err.message || err);
+          if (/变化/.test(message)) {
+            sellCart.clear();
+            bundle = await loadStatDataBundle();
+            render();
+          }
+          shell.querySelector('[data-shop-feedback]').textContent = '未结算 · ' + message;
         } finally {
+          shell.inert = false;
+          shell.removeAttribute('aria-busy');
           checkoutPending = false;
         }
       };
@@ -969,8 +1040,7 @@
       shell.querySelector('[data-dsm-send-receipt]')?.addEventListener('click', () => {
         if (!lastReceipt || currentChatId() !== shopChatId) return;
         const auto = getAutoSend();
-        closeShopModal();
-        sendOrFillReceipt(lastReceipt, auto);
+        if(sendOrFillReceipt(lastReceipt,auto))closeShopModal();
       });
     };
 
@@ -980,7 +1050,7 @@
   }
 
   function closeShopModal() {
-    if (!modalEl) return;
+    if (!modalEl || checkoutPending) return;
     modalEl.removeAttribute('data-open');
     modalEl.style.display = 'none';
   }

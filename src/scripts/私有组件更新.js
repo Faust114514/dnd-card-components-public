@@ -14,7 +14,9 @@ function hasOriginalCharacterPattern(rule) {
 }
 
 function buildDndComponentUpdate(card, manifest, sources, updaterId) {
-  const extraIds = new Set(['a1b2c3d4-7072-4772-8002-202400000002','a1b2c3d4-7072-4772-8003-202400000003','a1b2c3d4-7072-4772-8004-202400000004','b63c4ec0-2024-4d20-b630-000000000001','b63c4ec0-2024-4d20-b630-000000000002','a1b2c3d4-7072-4772-8005-202400000005','b63c4ec0-2024-4d20-b630-000000000011','b63c4ec0-2024-4d20-b630-000000000012']);
+  const extraIds = new Set([
+    'd5e20240-6d61-4700-9a11-7e5e20240002','858ce202-1a43-4227-9412-4c26000af329','858ce202-1a43-4227-9412-4c26000af320','858ce202-1a43-4227-9412-4c26000af321','858ce202-1a43-4227-9412-4c26000af350',
+    'a1b2c3d4-7072-4772-8002-202400000002','a1b2c3d4-7072-4772-8003-202400000003','a1b2c3d4-7072-4772-8004-202400000004','b63c4ec0-2024-4d20-b630-000000000001','b63c4ec0-2024-4d20-b630-000000000002','a1b2c3d4-7072-4772-8005-202400000005','b63c4ec0-2024-4d20-b630-000000000011','b63c4ec0-2024-4d20-b630-000000000012']);
   const allowed = new Set([
     ...extraIds,
     '998cb3fe-cd53-44dd-a118-1437232659b6','fa7510ec-d99f-4d86-9ad5-18c6d625887b','785d4054-38d8-4f15-9edc-9954cbedea78',
@@ -29,10 +31,10 @@ function buildDndComponentUpdate(card, manifest, sources, updaterId) {
     'battle-check-1774752962048','d7a9c17d-960e-4a56-9e17-0c77e86c71a8','1c6924c3-1308-430b-b62c-e2ce7e0d1814','b179c655-147d-4572-a6ea-1c0326363009',
   ]);
   const legacy = card.data.character_version === 'vf.0.2.21';
-  if (!legacy && !/^vf\.0\.(?:3|4|5|6)\.\d+$/.test(card.data.character_version)) throw Error('本更新器支持 vf.0.2.21、vf.0.3.x、vf.0.4.x、vf.0.5.x 与 vf.0.6.x 卡');
+  if (!legacy && !/^vf\.0\.(?:3|4|5|6|7)\.\d+$/.test(card.data.character_version)) throw Error('本更新器支持 vf.0.2.21、vf.0.3.x、vf.0.4.x、vf.0.5.x、vf.0.6.x 与 vf.0.7.x 卡');
   const emptyRegexes = manifest.empty_regexes ?? [];
   if (!Array.isArray(emptyRegexes) || emptyRegexes.some(item => item?.kind !== 'regex')) throw Error('空替换规则清单无效');
-  if (manifest.format !== 1 || !/^vf\.0\.(?:3|4|5|6)\.\d+$/.test(manifest.version) || manifest.minimum_card_version !== 'vf.0.3.0' || !Array.isArray(manifest.components)) throw Error('更新清单不适用于本卡');
+  if (manifest.format !== 1 || !/^vf\.0\.(?:3|4|5|6|7)\.\d+$/.test(manifest.version) || manifest.minimum_card_version !== 'vf.0.3.0' || !Array.isArray(manifest.components)) throw Error('更新清单不适用于本卡');
   if (legacy && !manifest.legacy_card_versions?.includes('vf.0.2.21')) throw Error('此发布尚未提供 vf.0.2.21 接入支持');
   const current = card.data.extensions;
   const helper = structuredClone(current.tavern_helper), regexes = structuredClone(current.regex_scripts);
@@ -130,6 +132,14 @@ function buildDndComponentUpdate(card, manifest, sources, updaterId) {
       if (!target) throw Error('未找到战斗地图规则：' + id);
       // Only replace the faulty shipped pattern; retain personal settings.
       if (target.findRegex === previous) { target.findRegex = next; changed.push(target.scriptName + '匹配范围'); }
+    }
+  }
+  if (dndVersionIsNewer(manifest.version, 'vf.0.6.35')) {
+    for (const r of regexes) {
+      if (['0d8967e6-d2e8-4afb-9770-d22e332c301c','918ecc02-7af0-4700-89c5-cbf05735c7e9'].includes(r.id) && r.findRegex === 'levelup') {
+        r.findRegex = String.raw`/^\s*(?:levelup|<dnd-levelup\s*\/>)\s*$/i`;
+        changed.push(r.scriptName + '匹配范围');
+      }
     }
   }
   const removedInstruction = manifest.removed_post_history_instruction;
@@ -410,6 +420,23 @@ function dndVersionIsNewer(next, current) {
       entries.push({uid, name:template.comment, content:template.content, before:entry?.content, template:{...template,uid},
         action:!entry ? 'add' : entry.content === template.content ? 'current' : kept.includes(uid) ? 'keep' : ''});
     }
+    if (candidate.worldbook_tactical_path) {
+      if (candidate.worldbook_tactical_path !== 'src/worldbook/战术与检定规则.json') throw Error('战术规则路径无效');
+      const release = JSON.parse(await github(candidate.worldbook_tactical_path, candidate.version)); guard(start);
+      for (const patch of release.patches) {
+        if (![4,10,781420,781421,781422,781503].includes(patch.uid)) throw Error('未知的战术规则');
+        const old = entries.find(r => (r.template?.uid ?? r.uid) === patch.uid);
+        const uid = old?.uid ?? patch.uid, entry = book.entries[uid];
+        if (!entry && !old) continue;
+        const before = entry?.content;
+        const action = !entry ? 'add' : before === patch.content ? 'current' : kept.includes(uid) ? 'keep' :
+          before === patch.previous || ['current','replace'].includes(old?.action) ? 'replace' : '';
+        if (old) {
+          Object.assign(old, {content:patch.content, before, action});
+          if (old.template) old.template = {...old.template, content:patch.content};
+        } else entries.push({...patch, before, action});
+      }
+    }
     bookPlan = {name, entries, pending: entries.some(entry => entry.action === 'add' || entry.action === 'replace' || entry.action === 'remove' || !entry.action)};
     const box = dialog.querySelector('.dpu-worldbook'), title = doc.createElement('p');
     title.textContent = '世界书 · ' + name; box.append(title);
@@ -442,7 +469,7 @@ function dndVersionIsNewer(next, current) {
       guard(start);
       const candidate = JSON.parse(await github('latest.json', 'main')); guard(start);
       if (!candidate || !Array.isArray(candidate.components)) throw Error('更新清单格式无效');
-      for (const item of [...(candidate.v18_components || []), ...(candidate.shop_components || [])]) {
+      for (const item of [...(candidate.v18_components || []), ...(candidate.shop_components || []), ...(candidate.tactical_components || [])]) {
         (item.empty ? candidate.empty_regexes : candidate.components).push(item);
       }
       const placeholders = Object.fromEntries(candidate.components.map(item => [item.path, item.kind === 'script' ? '/* validate manifest */' : '']));
