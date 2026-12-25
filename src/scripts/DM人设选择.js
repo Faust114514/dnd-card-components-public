@@ -1,5 +1,10 @@
+async function dmReadBook(api,name){
+ if(!name)return null;
+ try{return await api('getWorldbook')(name)}
+ catch{return null}
+}
 function mountOpeningFlow(host, api) {
-  const BOOK = api('getCharWorldbookNames')('current').primary, STORE = 'dnd_setup_flow';
+  const BOOK = api('getCharWorldbookNames')('current')?.primary, STORE = 'dnd_setup_flow';
   const MARKER = /<!--\s*dnd-setup-complete\s*-->/;
   const isFlow = entry => /^开始流程v17(?:（|$)/.test(entry.name || entry.comment || '');
   const context = () => host.SillyTavern.getContext();
@@ -22,7 +27,7 @@ function mountOpeningFlow(host, api) {
         return {...current, [STORE]: {...current[STORE], completed: true}};
       }, {type: 'chat'}); check();
     }
-    const entries = await api('getWorldbook')(BOOK); check();
+    const entries = await dmReadBook(api,BOOK); check(); if (!entries) return;
     const flows = entries.filter(isFlow);
     if (!flows.length) return;
     if (flows.some(e => e.enabled !== enabled || e.strategy?.type !== 'constant' || e.position?.type !== 'at_depth' || e.position?.role !== 'system' || e.position?.depth !== 0)) {
@@ -104,17 +109,17 @@ function createDmNativeSync(models,host,api,identity,isDisposed){
     check();
     const vars=await api('getVariables')({type:'chat'});check();
     const meta=vars[META]||{};
-    const names=await api('getWorldbookNames')();check();
-    const book=api('getCharWorldbookNames')('current').primary;
-    if(!book||!names.includes(book))throw Error('未找到当前角色绑定的世界书，请先导入并绑定角色卡内嵌世界书');
+    const book=api('getCharWorldbookNames')('current')?.primary;
     let previousEntries,newEntries,first,opening,swipe;
     const backups={...(meta.openingBackups||{})};
     try{
-      previousEntries=await api('getWorldbook')(book);check();
-      const untouched=previousEntries.filter(e=>!dmPersonaId(e));
-      newEntries=[...untouched,...models.map(m=>entryFor(m,selection,previousEntries.find(e=>dmPersonaId(e)===m.id)))];
-      if(JSON.stringify(previousEntries)!==JSON.stringify(newEntries)){
-        await api('updateWorldbookWith')(book,()=>{check();return newEntries;},{render:'debounced'});check();
+      previousEntries=await dmReadBook(api,book);check();
+      if(previousEntries){
+        const untouched=previousEntries.filter(e=>!dmPersonaId(e));
+        newEntries=[...untouched,...models.map(m=>entryFor(m,selection,previousEntries.find(e=>dmPersonaId(e)===m.id)))];
+        if(JSON.stringify(previousEntries)!==JSON.stringify(newEntries)){
+          await api('updateWorldbookWith')(book,()=>{check();return newEntries;},{render:'debounced'});check();
+        }
       }
       const messages=await api('getChatMessages')(0,{include_swipes:true});check();
       first=messages[0];swipe=first?.swipe_id??0;
@@ -131,11 +136,13 @@ function createDmNativeSync(models,host,api,identity,isDisposed){
           if(actual?.message!==opening)throw Error('首楼写入未生效，请重试');
         }
       }
-      const actualEntries=await api('getWorldbook')(book);check();
-      const active=actualEntries.filter(e=>dmPersonaId(e)&&e.enabled);
-      if(active.length!==(selection.enabled?1:0)||selection.enabled&&dmPersonaId(active[0])!==selection.id)throw Error('人设条目开关未同步，请重试');
-      await commit({worldbook:book,scope:'character',openingBackups:backups,openingWritten:!!opening});check();
-      return {worldbook:book,openingWritten:!!opening};
+      if(previousEntries){
+        const actualEntries=await api('getWorldbook')(book);check();
+        const active=actualEntries.filter(e=>dmPersonaId(e)&&e.enabled);
+        if(active.length!==(selection.enabled?1:0)||selection.enabled&&dmPersonaId(active[0])!==selection.id)throw Error('人设条目开关未同步，请重试');
+      }
+      await commit({worldbook:previousEntries?book:null,scope:previousEntries?'character':'chat',openingBackups:backups,openingWritten:!!opening});check();
+      return {worldbook:previousEntries?book:null,openingWritten:!!opening};
     }catch(error){
       if(!isDisposed()&&identity()===key){
         // Roll back our own partial changes, retaining unrelated edits and all character variables.
@@ -180,7 +187,7 @@ function mountDmPersonas(models){
         const personaId=dmPersonaId(list[i]);
         if(!personaId)continue;
         template??=list[i];
-        if(personaId===selection.id){if(list[i].world===api('getCharWorldbookNames')('current').primary)selectedEntry=list[i];else selectedEntry??=list[i];}
+        if(personaId===selection.id){if(list[i].world===api('getCharWorldbookNames')('current')?.primary)selectedEntry=list[i];else selectedEntry??=list[i];}
         list.splice(i,1);
       }
     }
